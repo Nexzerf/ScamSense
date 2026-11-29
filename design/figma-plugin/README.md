@@ -1,25 +1,22 @@
-# ScamSense – Figma file + finishing plugin
+# ScamSense – Figma plugin (สร้างดีไซน์ทั้งแอป)
 
-Design file (UI, components, prototype): https://www.figma.com/design/Gvz0rSqskBiyejnTgk2W2X
+ปลั๊กอินนี้สร้างดีไซน์ของแอป ScamSense ทั้งหมดลงในไฟล์ Figma ที่เปิดอยู่ ใช้เวลาประมาณ 10–30 วินาที
 
-- **📱 App screens** – 17 screens (411×891 dp) built from the components, with prototype
-  interactions and 4 flows (open app → check message, transfer check, call-guard setup,
-  scam-call alert). Present ▶ and pick a flow.
-- **🧩 Components** – icons (Material Rounded), logo, Button, IconButton, AppBar, ListRow,
-  Chip, RiskBadge, Switch, TabBar, CheckRow, ChoiceTile, Gauge, ScoreRing, HistoryItem,
-  TextField, StopCallout, StepProgress. Switch / Chip / ChoiceTile toggle when clicked.
-- **🎨 Foundations** – colour variables and text styles from `ui/theme` (IBM Plex Sans Thai).
+- 📱 **App screens** – 17 หน้าจอ (411×891 dp) พร้อม prototype 50+ interaction และ 4 flow
+- 🧩 **Components** – ไอคอน 47 ตัว, โลโก้, Button, ListRow, TabBar, Chip, Switch, Gauge ฯลฯ
+  (Switch / Chip / ChoiceTile กดสลับได้ใน Present)
+- 🎨 **Foundations** – สี (Variables) และตัวอักษร (Text styles) ฟอนต์ IBM Plex Sans Thai
 
-## Run the finishing plugin (one time)
+## วิธีใช้ (ต้องใช้ Figma แอปบนคอมพิวเตอร์)
 
-The Figma Starter plan limited how many automated edits could be made, so a few last
-touches are packaged as this plugin:
+1. แตกไฟล์ zip
+2. เปิด **Figma Desktop** แล้วสร้างไฟล์ Design ใหม่ที่ว่าง (New design file)
+3. เมนู ☰ → **Plugins → Development → Import plugin from manifest…**
+   แล้วเลือกไฟล์ `manifest.json` ในโฟลเดอร์ที่แตกออกมา
+4. เมนู ☰ → **Plugins → Development → ScamSense – App design**
+5. รอจนขึ้นข้อความ "สร้างเสร็จแล้ว" แล้วกด **▶ Present** และเลือก flow ที่มุมซ้าย
 
-1. Open the file in the **Figma desktop app**.
-2. Menu → Plugins → Development → **Import plugin from manifest…** → pick
-   `design/figma-plugin/manifest.json`.
-3. Menu → Plugins → Development → **ScamSense – Finish design file**.
-
-It colours the History filter dots, fixes two text wraps, lays out the Components
-sections, adds row titles on the Screens page and builds the Foundations page. Safe to run
-again; it skips what is already done.
+หมายเหตุ
+- ใช้ไฟล์ใหม่ที่ว่างทุกครั้ง ถ้าไฟล์มีดีไซน์ ScamSense อยู่แล้ว ปลั๊กอินจะไม่สร้างซ้ำ
+- แพลน Starter ของ Figma มีได้ไฟล์ละ 3 หน้า ถ้าสร้างหน้าเพิ่มไม่ได้ ปลั๊กอินจะวางทุกอย่างในหน้าเดียว
+- ไอคอนมาจาก Material Design Icons (Apache License 2.0)

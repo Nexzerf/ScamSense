@@ -1,0 +1,688 @@
+// ScamSense — builds the whole app design in the open Figma file:
+// colour variables, text styles, icons, logo, components, 17 screens and the prototype.
+// Run it in an empty design file (Figma desktop: Plugins → Development → Import plugin from manifest).
+// Mirrors the Android app (app/src/main/java/com/scamsense/app/ui).
+
+const FONT = 'IBM Plex Sans Thai';
+const W = 411, H = 891; // phone frame, dp
+const PAGE_NAMES = { screens: '📱 App screens', components: '🧩 Components', foundations: '🎨 Foundations' };
+
+// ------------------------------------------------------------------ helpers
+const hex = h => { const n = parseInt(h.slice(1), 16); return { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 }; };
+const WHITE = { type: 'SOLID', color: { r: 1, g: 1, b: 1 } };
+let V = {}, R = {}, TS = {}, ICON = {}, FLOAT = null;
+const paint = v => figma.variables.setBoundVariableForPaint({ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }, 'color', v);
+const fill = (n, v) => { n.fills = v === 'white' ? [WHITE] : v ? [paint(v)] : []; return n; };
+const radius = (n, v) => { for (const k of ['topLeftRadius', 'topRightRadius', 'bottomLeftRadius', 'bottomRightRadius']) n.setBoundVariable(k, v); };
+function al(dir, name, gap) {
+  const f = figma.createFrame(); f.name = name || 'Auto layout'; f.layoutMode = dir; f.itemSpacing = gap || 0;
+  f.primaryAxisSizingMode = 'AUTO'; f.counterAxisSizingMode = 'AUTO'; f.fills = []; f.clipsContent = false; return f;
+}
+function pad(f, a, b, c, d) { f.paddingTop = a; f.paddingRight = b === undefined ? a : b; f.paddingBottom = c === undefined ? a : c; f.paddingLeft = d === undefined ? (b === undefined ? a : b) : d; return f; }
+function add(parent, child, fillW) { parent.appendChild(child); if (fillW !== false && parent.layoutMode && parent.layoutMode !== 'NONE' && 'layoutSizingHorizontal' in child) child.layoutSizingHorizontal = 'FILL'; return child; }
+async function text(chars, style, color, width) {
+  const t = figma.createText(); await t.setTextStyleIdAsync(TS[style].id); t.characters = chars; fill(t, color);
+  if (width) { t.resize(width, t.height); t.textAutoResize = 'HEIGHT'; }
+  return t;
+}
+function icon(name, color, size) {
+  const i = ICON[name].createInstance(); i.resize(size || 24, size || 24);
+  for (const g of i.findAll(n => n.name === 'glyph')) g.fills = color === 'white' ? [WHITE] : [paint(color)];
+  return i;
+}
+const variant = (set, name) => set.children.find(n => n.name === name);
+async function setPage(p) { await figma.setCurrentPageAsync(p); }
+
+// ------------------------------------------------------------------ 1. pages
+async function setupPages() {
+  if (figma.root.children.some(p => p.name === PAGE_NAMES.screens)) throw new Error('ไฟล์นี้มี ScamSense อยู่แล้ว ให้เปิดไฟล์ใหม่ที่ว่างแล้วรันอีกครั้ง');
+  const first = figma.root.children[0];
+  const empty = figma.root.children.length === 1 && first.children.length === 0;
+  let screens = first;
+  if (!empty) { try { screens = figma.createPage(); } catch (e) { screens = figma.currentPage; } }
+  screens.name = PAGE_NAMES.screens;
+  let components = null, foundations = null;
+  try { components = figma.createPage(); components.name = PAGE_NAMES.components; } catch (e) { components = null; }
+  try { foundations = figma.createPage(); foundations.name = PAGE_NAMES.foundations; } catch (e) { foundations = null; }
+  // Page limit (Figma Starter allows 3): fall back to the screens page.
+  return { screens, components: components || screens, foundations: foundations || screens, shared: !components };
+}
+
+// ------------------------------------------------------------------ 2. tokens
+async function createTokens() {
+  const col = figma.variables.createVariableCollection('ScamSense / Color');
+  const mode = col.modes[0].modeId; col.renameMode(mode, 'Light');
+  const colors = {
+    'primary': '#1F5EFF', 'on-primary': '#FFFFFF', 'primary-container': '#E6EEFF', 'on-primary-container': '#0A1F66',
+    'background': '#F4F5F7', 'surface': '#FFFFFF', 'surface-variant': '#F1F3F6', 'on-surface': '#0B1530',
+    'on-surface-variant': '#5B6475', 'outline': '#A9B0BD', 'outline-variant': '#ECEEF2',
+    'risk/danger': '#C81E1E', 'risk/danger-container': '#FEE2E2', 'risk/on-danger-container': '#7F1D1D',
+    'risk/warning': '#B45309', 'risk/warning-container': '#FEF3C7', 'risk/on-warning-container': '#78350F',
+    'risk/safe': '#15803D', 'risk/safe-container': '#DCFCE7', 'risk/on-safe-container': '#14532D',
+    'alert/red': '#C81E1E', 'alert/red-deep': '#7F1212', 'alert/green': '#0F7A4A', 'alert/green-deep': '#0A4A30',
+    'brand/logo-fold': '#AFC4FF', 'brand/logo-tip': '#FF5A4E', 'brand/gradient-start': '#3B7BFF', 'brand/gradient-end': '#1546D9',
+  };
+  const key = { 'primary': 'primary', 'on-primary': 'onPrimary', 'primary-container': 'primaryC', 'on-primary-container': 'onPrimaryC', 'background': 'bg', 'surface': 'surface', 'surface-variant': 'surfaceV', 'on-surface': 'on', 'on-surface-variant': 'onV', 'outline': 'outline', 'outline-variant': 'outlineV', 'risk/danger': 'danger', 'risk/danger-container': 'dangerC', 'risk/on-danger-container': 'onDangerC', 'risk/warning': 'warn', 'risk/warning-container': 'warnC', 'risk/on-warning-container': 'onWarnC', 'risk/safe': 'safe', 'risk/safe-container': 'safeC', 'risk/on-safe-container': 'onSafeC', 'alert/red': 'red', 'alert/red-deep': 'redD', 'alert/green': 'green', 'alert/green-deep': 'greenD', 'brand/logo-fold': 'fold', 'brand/logo-tip': 'tip' };
+  for (const [name, h] of Object.entries(colors)) {
+    const v = figma.variables.createVariable(name, col, 'COLOR'); v.setValueForMode(mode, hex(h));
+    v.scopes = /(^|\/)on-/.test(name) ? ['TEXT_FILL', 'SHAPE_FILL', 'STROKE_COLOR'] : ['FRAME_FILL', 'SHAPE_FILL', 'STROKE_COLOR', 'TEXT_FILL'];
+    if (key[name]) V[key[name]] = v;
+  }
+  const dim = figma.variables.createVariableCollection('ScamSense / Size');
+  const dm = dim.modes[0].modeId; dim.renameMode(dm, 'Default');
+  for (const [name, val, scopes, k] of [['space/screen', 20, ['GAP'], 'screen'], ['space/section', 14, ['GAP'], 'section'], ['radius/card', 24, ['CORNER_RADIUS'], 'card'], ['radius/row', 20, ['CORNER_RADIUS'], 'row'], ['radius/pill', 28, ['CORNER_RADIUS'], 'pill'], ['radius/chip', 14, ['CORNER_RADIUS'], 'chip']]) {
+    const v = figma.variables.createVariable(name, dim, 'FLOAT'); v.setValueForMode(dm, val); v.scopes = scopes; R[k] = v;
+  }
+  const ramp = [
+    ['display', 'Display/Small', 34, 'Bold', 1.3], ['headM', 'Headline/Medium', 26, 'Bold', 1.4], ['headS', 'Headline/Small', 23, 'SemiBold', 1.4],
+    ['titleL', 'Title/Large', 21, 'SemiBold', 1.5], ['titleM', 'Title/Medium', 19, 'SemiBold', 1.5], ['titleS', 'Title/Small', 17, 'Medium', 1.5],
+    ['bodyL', 'Body/Large', 18, 'Regular', 1.6], ['bodyM', 'Body/Medium', 16, 'Regular', 1.55], ['bodyS', 'Body/Small', 14, 'Regular', 1.5],
+    ['labelL', 'Label/Large', 17, 'SemiBold', 1.4], ['labelM', 'Label/Medium', 15, 'Medium', 1.4], ['labelS', 'Label/Small', 13, 'Medium', 1.4],
+  ];
+  for (const [k, name, size, weight, lh] of ramp) {
+    const t = figma.createTextStyle(); t.name = name; t.fontName = { family: FONT, style: weight }; t.fontSize = size;
+    t.lineHeight = { unit: 'PIXELS', value: Math.round(size * lh) }; TS[k] = t;
+  }
+  FLOAT = figma.createEffectStyle(); FLOAT.name = 'Elevation/Floating';
+  FLOAT.effects = [{ type: 'DROP_SHADOW', color: { r: 0.04, g: 0.08, b: 0.19, a: 0.12 }, offset: { x: 0, y: 6 }, radius: 20, spread: 0, visible: true, blendMode: 'NORMAL' }];
+}
+
+// ------------------------------------------------------------------ 3. icons + brand
+const LOGO = [['M89.06,16.00 L75.86,16.00 L75.86,31.70 L79.24,31.70 Z', 'tip'], ['M72.34,16.00 L39.38,16.00 L47.01,31.70 L72.34,31.70 Z', 'bar'], ['M36.54,17.38 L18.45,40.40 L38.96,39.71 L44.17,33.09 Z', 'fold'], ['M18.54,43.09 L34.25,60.54 L41.25,44.84 L39.05,42.40 Z', 'bar'], ['M37.19,61.85 L63.82,61.85 L70.81,46.15 L44.18,46.15 Z', 'fold'], ['M66.75,63.16 L68.95,65.60 L89.46,64.91 L73.75,47.46 Z', 'bar'], ['M69.04,68.29 L63.83,74.91 L71.46,90.62 L89.55,67.60 Z', 'fold'], ['M60.99,76.30 L30.01,76.30 L20.20,92.00 L68.62,92.00 Z', 'bar']];
+let APP_ICON = null;
+function createIcons(x0, y0) {
+  const section = figma.createSection(); section.name = 'Icons (Material Rounded, 24)'; section.x = x0; section.y = y0;
+  let i = 0;
+  for (const [name, paths] of Object.entries(ICONS)) {
+    const frame = figma.createNodeFromSvg('<svg width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">' + paths.map(d => '<path d="' + d + '" fill="#000"/>').join('') + '</svg>');
+    const comp = figma.createComponent(); comp.name = 'icon/' + name; comp.resize(24, 24); comp.fills = [];
+    for (const v of [...frame.children]) { comp.appendChild(v); v.fills = [paint(V.on)]; v.name = 'glyph'; v.constraints = { horizontal: 'SCALE', vertical: 'SCALE' }; }
+    frame.remove(); section.appendChild(comp); comp.x = 40 + (i % 12) * 56; comp.y = 60 + Math.floor(i / 12) * 56; ICON[name] = comp; i++;
+  }
+  section.resizeWithoutConstraints(40 + 12 * 56, 60 + Math.ceil(i / 12) * 56 + 20);
+  // brand
+  const brand = figma.createSection(); brand.name = 'Brand'; brand.x = x0; brand.y = y0 + section.height + 60;
+  const mark = figma.createComponent(); mark.name = 'brand/mark (Ribbon S)'; mark.fills = [];
+  const lf = figma.createNodeFromSvg('<svg width="72" height="78" viewBox="18 14 73 80" xmlns="http://www.w3.org/2000/svg">' + LOGO.map(l => '<path d="' + l[0] + '" fill="#000"/>').join('') + '</svg>');
+  mark.resize(lf.width, lf.height);
+  [...lf.children].forEach((c, k) => { mark.appendChild(c); c.name = LOGO[k][1]; c.fills = LOGO[k][1] === 'bar' ? [WHITE] : [paint(LOGO[k][1] === 'fold' ? V.fold : V.tip)]; c.constraints = { horizontal: 'SCALE', vertical: 'SCALE' }; });
+  lf.remove(); brand.appendChild(mark); mark.x = 40; mark.y = 60;
+  mark.description = 'ScamSense logo: white bars, light-blue folds, red tip = the call that was caught.';
+  const tile = figma.createComponent(); tile.name = 'brand/app-icon'; tile.resize(120, 120); tile.cornerRadius = 30;
+  tile.fills = [{ type: 'GRADIENT_LINEAR', gradientTransform: [[1, 1, -0.5], [-1, 1, 0.5]], gradientStops: [{ position: 0, color: { r: 0.231, g: 0.482, b: 1, a: 1 } }, { position: 1, color: { r: 0.082, g: 0.275, b: 0.851, a: 1 } }] }];
+  const inst = mark.createInstance(); tile.appendChild(inst); inst.resize(64, 64 * mark.height / mark.width); inst.x = (120 - inst.width) / 2; inst.y = (120 - inst.height) / 2; inst.constraints = { horizontal: 'SCALE', vertical: 'SCALE' };
+  brand.appendChild(tile); tile.x = 160; tile.y = 40; brand.resizeWithoutConstraints(320, 200);
+  APP_ICON = tile;
+  return { right: x0 + section.width };
+}
+
+// ------------------------------------------------------------------ 4. components
+const C = {}, P = {}; // components, property keys
+function sectionAt(name, x) { const s = figma.createSection(); s.name = name; s.x = x; s.y = 0; return s; }
+function placer(section) { let y = 60; return n => { section.appendChild(n); n.x = 40; n.y = y; y += n.height + 48; section.resizeWithoutConstraints(Math.max(section.width, n.width + 80), y); }; }
+function grid(set, dir) { set.layoutMode = dir || 'HORIZONTAL'; set.itemSpacing = 20; pad(set, 20); set.primaryAxisSizingMode = 'AUTO'; set.counterAxisSizingMode = 'AUTO'; }
+const trans = { type: 'SMART_ANIMATE', easing: { type: 'EASE_OUT' }, duration: 0.2 };
+const toggleTo = id => [{ trigger: { type: 'ON_CLICK' }, actions: [{ type: 'NODE', destinationId: id, navigation: 'CHANGE_TO', transition: trans, preserveScrollPosition: false }] }];
+function chipFrame(size) { const c = figma.createFrame(); c.name = 'IconChip'; c.layoutMode = 'HORIZONTAL'; c.primaryAxisAlignItems = 'CENTER'; c.counterAxisAlignItems = 'CENTER'; c.primaryAxisSizingMode = 'FIXED'; c.counterAxisSizingMode = 'FIXED'; c.resize(size, size); radius(c, R.chip); fill(c, V.surfaceV); return c; }
+
+async function createComponentsA(x) {
+  const section = sectionAt('UI components', x); const place = placer(section);
+  // Button
+  const vs = [];
+  for (const kind of ['Primary', 'Outline', 'Tonal', 'Text']) {
+    const b = figma.createComponent(); b.name = 'Kind=' + kind; b.layoutMode = 'HORIZONTAL'; b.primaryAxisAlignItems = 'CENTER'; b.counterAxisAlignItems = 'CENTER';
+    b.itemSpacing = 10; b.paddingLeft = b.paddingRight = 24; b.primaryAxisSizingMode = 'FIXED'; b.counterAxisSizingMode = 'AUTO'; b.resize(320, 56); b.minHeight = 56; radius(b, R.pill);
+    const fg = kind === 'Primary' ? V.onPrimary : kind === 'Tonal' ? V.onPrimaryC : V.primary;
+    fill(b, kind === 'Primary' ? V.primary : kind === 'Tonal' ? V.primaryC : null);
+    if (kind === 'Outline') { b.strokes = [paint(V.primary)]; b.strokeWeight = 1.5; }
+    const ic = icon('search', fg, 22); ic.name = 'Icon'; b.appendChild(ic);
+    const t = await text('ตรวจสอบเลย', 'labelL', fg); t.name = 'Label'; b.appendChild(t); vs.push(b);
+  }
+  C.button = figma.combineAsVariants(vs, section); C.button.name = 'Button'; grid(C.button, 'VERTICAL');
+  P.bLabel = C.button.addComponentProperty('Label', 'TEXT', 'ตรวจสอบเลย');
+  P.bIcon = C.button.addComponentProperty('Icon', 'INSTANCE_SWAP', ICON.search.id);
+  P.bShow = C.button.addComponentProperty('Show icon', 'BOOLEAN', true);
+  for (const v of C.button.children) { v.findOne(n => n.name === 'Label').componentPropertyReferences = { characters: P.bLabel }; v.findOne(n => n.name === 'Icon').componentPropertyReferences = { mainComponent: P.bIcon, visible: P.bShow }; }
+  C.button.description = 'Big rounded button (min 56 dp, label always visible). Primary = the one main action per screen.';
+  place(C.button);
+  // IconButton
+  const ib = figma.createComponent(); ib.name = 'IconButton'; ib.layoutMode = 'HORIZONTAL'; ib.primaryAxisAlignItems = 'CENTER'; ib.counterAxisAlignItems = 'CENTER'; ib.primaryAxisSizingMode = 'FIXED'; ib.counterAxisSizingMode = 'FIXED'; ib.resize(44, 44); ib.cornerRadius = 22; fill(ib, V.surface);
+  const ibi = icon('arrow_back', V.on, 24); ibi.name = 'Icon'; ib.appendChild(ibi);
+  P.ibIcon = ib.addComponentProperty('Icon', 'INSTANCE_SWAP', ICON.arrow_back.id); ibi.componentPropertyReferences = { mainComponent: P.ibIcon };
+  C.iconBtn = ib; place(ib);
+  // AppBar
+  const ab = figma.createComponent(); ab.name = 'AppBar'; ab.layoutMode = 'HORIZONTAL'; ab.counterAxisAlignItems = 'CENTER'; ab.itemSpacing = 12; pad(ab, 8, 16); ab.primaryAxisSizingMode = 'FIXED'; ab.counterAxisSizingMode = 'AUTO'; ab.resize(W, 60); fill(ab, null);
+  const back = ib.createInstance(); back.name = 'Back'; ab.appendChild(back);
+  const at = await text('ผลการตรวจข้อความ', 'titleM', V.on); at.name = 'Title'; ab.appendChild(at); at.layoutSizingHorizontal = 'FILL';
+  const act = ib.createInstance(); act.name = 'Action'; act.setProperties({ [P.ibIcon]: ICON.close.id }); ab.appendChild(act);
+  P.abTitle = ab.addComponentProperty('Title', 'TEXT', 'ผลการตรวจข้อความ'); P.abAction = ab.addComponentProperty('Show action', 'BOOLEAN', true);
+  at.componentPropertyReferences = { characters: P.abTitle }; act.componentPropertyReferences = { visible: P.abAction };
+  C.appBar = ab; place(ab);
+  // ListRow
+  const lr = figma.createComponent(); lr.name = 'ListRow'; lr.layoutMode = 'HORIZONTAL'; lr.counterAxisAlignItems = 'CENTER'; lr.itemSpacing = 14; pad(lr, 14, 12, 14, 16);
+  lr.primaryAxisSizingMode = 'FIXED'; lr.counterAxisSizingMode = 'AUTO'; lr.resize(371, 72); fill(lr, V.surface); radius(lr, R.row);
+  const ch = chipFrame(40); const lri = icon('link', V.primary, 22); lri.name = 'Icon'; ch.appendChild(lri); lr.appendChild(ch);
+  const col = al('VERTICAL', 'Text');
+  const lt = await text('ลิงก์', 'titleS', V.on); lt.name = 'Title'; col.appendChild(lt);
+  const ls = await text('เว็บที่ถูกส่งมา', 'bodyS', V.onV); ls.name = 'Subtitle'; col.appendChild(ls);
+  lr.appendChild(col); col.layoutSizingHorizontal = 'FILL'; for (const t of [lt, ls]) { t.layoutSizingHorizontal = 'FILL'; t.textAutoResize = 'HEIGHT'; }
+  const chev = icon('chevron_right', V.onV, 24); chev.name = 'Chevron'; lr.appendChild(chev);
+  P.lrTitle = lr.addComponentProperty('Title', 'TEXT', 'ลิงก์'); P.lrSub = lr.addComponentProperty('Subtitle', 'TEXT', 'เว็บที่ถูกส่งมา');
+  P.lrIcon = lr.addComponentProperty('Icon', 'INSTANCE_SWAP', ICON.link.id); P.lrShowSub = lr.addComponentProperty('Show subtitle', 'BOOLEAN', true); P.lrChev = lr.addComponentProperty('Show chevron', 'BOOLEAN', true);
+  lt.componentPropertyReferences = { characters: P.lrTitle }; ls.componentPropertyReferences = { characters: P.lrSub, visible: P.lrShowSub };
+  lri.componentPropertyReferences = { mainComponent: P.lrIcon }; chev.componentPropertyReferences = { visible: P.lrChev };
+  C.listRow = lr; place(lr);
+  // Chip (interactive)
+  const chips = [];
+  for (const sel of [false, true]) {
+    const c = figma.createComponent(); c.name = 'Selected=' + sel; c.layoutMode = 'HORIZONTAL'; c.counterAxisAlignItems = 'CENTER'; c.itemSpacing = 6; pad(c, 10, 16);
+    c.primaryAxisSizingMode = 'AUTO'; c.counterAxisSizingMode = 'AUTO'; radius(c, R.pill); fill(c, sel ? V.primary : V.surface);
+    if (!sel) { c.strokes = [paint(V.outlineV)]; c.strokeWeight = 1; }
+    const dot = figma.createEllipse(); dot.name = 'Dot'; dot.resize(8, 8); fill(dot, V.danger); c.appendChild(dot);
+    const t = await text('ทั้งหมด 4', 'labelM', sel ? V.onPrimary : V.on); t.name = 'Label'; c.appendChild(t); chips.push(c);
+  }
+  C.chip = figma.combineAsVariants(chips, section); C.chip.name = 'Chip'; grid(C.chip);
+  P.chLabel = C.chip.addComponentProperty('Label', 'TEXT', 'ทั้งหมด 4'); P.chDot = C.chip.addComponentProperty('Show dot', 'BOOLEAN', false);
+  for (const v of C.chip.children) { v.findOne(n => n.name === 'Label').componentPropertyReferences = { characters: P.chLabel }; v.findOne(n => n.name === 'Dot').componentPropertyReferences = { visible: P.chDot }; }
+  place(C.chip);
+  // RiskBadge
+  const badges = [];
+  for (const [lvl, label, c, cc, oc] of [['Danger', 'อันตราย', V.danger, V.dangerC, V.onDangerC], ['Warning', 'น่าสงสัย', V.warn, V.warnC, V.onWarnC], ['Safe', 'ความเสี่ยงต่ำ', V.safe, V.safeC, V.onSafeC]]) {
+    const b = figma.createComponent(); b.name = 'Level=' + lvl; b.layoutMode = 'HORIZONTAL'; b.counterAxisAlignItems = 'CENTER'; b.itemSpacing = 6; pad(b, 6, 14);
+    b.primaryAxisSizingMode = 'AUTO'; b.counterAxisSizingMode = 'AUTO'; radius(b, R.pill); fill(b, cc);
+    const d = figma.createEllipse(); d.name = 'Dot'; d.resize(8, 8); fill(d, c); b.appendChild(d);
+    const t = await text(label, 'labelM', oc); t.name = 'Label'; b.appendChild(t); badges.push(b);
+  }
+  C.badge = figma.combineAsVariants(badges, section); C.badge.name = 'RiskBadge'; grid(C.badge);
+  C.badge.description = 'Risk colours only mean risk (never decoration); a label always goes with the colour.';
+  place(C.badge);
+  // Switch (interactive)
+  const sws = [];
+  for (const on of [false, true]) {
+    const s = figma.createComponent(); s.name = 'On=' + on; s.resize(52, 32); s.cornerRadius = 16; fill(s, on ? V.primary : V.surfaceV); s.strokes = [paint(on ? V.primary : V.outline)]; s.strokeWeight = 2;
+    const k = figma.createEllipse(); k.name = 'Knob'; const d = on ? 24 : 16; k.resize(d, d); k.x = on ? 52 - 4 - d : 8; k.y = (32 - d) / 2; fill(k, on ? V.onPrimary : V.outline); s.appendChild(k); sws.push(s);
+  }
+  C.sw = figma.combineAsVariants(sws, section); C.sw.name = 'Switch'; grid(C.sw); place(C.sw);
+  for (const [set, a, b] of [[C.sw, 'On=false', 'On=true'], [C.chip, 'Selected=false', 'Selected=true']]) {
+    const va = variant(set, a), vb = variant(set, b); await va.setReactionsAsync(toggleTo(vb.id)); await vb.setReactionsAsync(toggleTo(va.id));
+  }
+  return x + section.width + 80;
+}
+
+async function createComponentsB(x) {
+  const section = sectionAt('UI components 2', x); const place = placer(section);
+  // TabBar
+  const tabs = [['Home', 'หน้าหลัก', 'home'], ['History', 'ประวัติ', 'history'], ['Settings', 'ตั้งค่า', 'settings']];
+  const tv = [];
+  for (const [sel] of tabs) {
+    const bar = figma.createComponent(); bar.name = 'Selected=' + sel; bar.layoutMode = 'HORIZONTAL'; bar.counterAxisAlignItems = 'CENTER'; bar.itemSpacing = 6; pad(bar, 8);
+    bar.primaryAxisSizingMode = 'FIXED'; bar.counterAxisSizingMode = 'AUTO'; bar.resize(379, 64); bar.cornerRadius = 36; fill(bar, V.surface); await bar.setEffectStyleIdAsync(FLOAT.id);
+    for (const [k, label, ic] of tabs) {
+      const on = k === sel; const item = al('HORIZONTAL', 'Tab/' + k, 8); item.primaryAxisAlignItems = 'CENTER'; item.counterAxisAlignItems = 'CENTER'; pad(item, 12, 16); item.cornerRadius = 28;
+      if (on) fill(item, V.primary);
+      item.appendChild(icon(ic, on ? V.onPrimary : V.onV, 24)); if (on) item.appendChild(await text(label, 'labelM', V.onPrimary));
+      bar.appendChild(item); item.layoutSizingHorizontal = 'FILL';
+    }
+    tv.push(bar);
+  }
+  C.tabBar = figma.combineAsVariants(tv, section); C.tabBar.name = 'TabBar'; grid(C.tabBar, 'VERTICAL');
+  C.tabBar.description = 'Floating pill tab bar. Selected tab = blue pill with label; others icon-only with a content description.';
+  place(C.tabBar);
+  // CheckRow
+  const crs = [];
+  for (const done of [true, false]) {
+    const r = figma.createComponent(); r.name = 'Done=' + done; r.layoutMode = 'HORIZONTAL'; r.counterAxisAlignItems = 'CENTER'; r.itemSpacing = 12; r.paddingTop = r.paddingBottom = 6;
+    r.primaryAxisSizingMode = 'FIXED'; r.counterAxisSizingMode = 'AUTO'; r.resize(335, 52); fill(r, null);
+    const ch = chipFrame(40); const ci = icon('shield', V.onV, 22); ci.name = 'Icon'; ch.appendChild(ci); r.appendChild(ch);
+    const col = al('VERTICAL', 'Text');
+    const t = await text('ตัวช่วยฟังสาย', 'titleS', V.on); t.name = 'Title'; col.appendChild(t);
+    const s = await text(done ? 'ทำงานอยู่' : 'ยังไม่ทำงาน', 'bodyS', V.onV); s.name = 'Subtitle'; col.appendChild(s);
+    r.appendChild(col); col.layoutSizingHorizontal = 'FILL'; for (const x2 of [t, s]) { x2.layoutSizingHorizontal = 'FILL'; x2.textAutoResize = 'HEIGHT'; }
+    const mark = icon(done ? 'check_circle' : 'radio_button_unchecked', done ? V.safe : V.outline, 24); mark.name = 'Status'; r.appendChild(mark); crs.push(r);
+  }
+  C.check = figma.combineAsVariants(crs, section); C.check.name = 'CheckRow'; grid(C.check, 'VERTICAL');
+  P.crTitle = C.check.addComponentProperty('Title', 'TEXT', 'ตัวช่วยฟังสาย'); P.crSub = C.check.addComponentProperty('Subtitle', 'TEXT', 'ทำงานอยู่'); P.crIcon = C.check.addComponentProperty('Icon', 'INSTANCE_SWAP', ICON.shield.id);
+  for (const v of C.check.children) { v.findOne(n => n.name === 'Title').componentPropertyReferences = { characters: P.crTitle }; v.findOne(n => n.name === 'Subtitle').componentPropertyReferences = { characters: P.crSub }; v.findOne(n => n.name === 'Icon').componentPropertyReferences = { mainComponent: P.crIcon }; }
+  place(C.check);
+  // ChoiceTile (interactive)
+  const cts = [];
+  for (const sel of [false, true]) {
+    const c = figma.createComponent(); c.name = 'Selected=' + sel; c.layoutMode = 'VERTICAL'; c.primaryAxisAlignItems = 'CENTER'; c.counterAxisAlignItems = 'CENTER'; c.itemSpacing = 6; c.paddingTop = c.paddingBottom = 14;
+    c.primaryAxisSizingMode = 'AUTO'; c.counterAxisSizingMode = 'FIXED'; c.resize(105, 86); radius(c, R.row); fill(c, sel ? V.primary : V.surfaceV);
+    const ic = icon('brightness_auto', sel ? V.onPrimary : V.on, 24); ic.name = 'Icon'; c.appendChild(ic);
+    const t = await text('ตามเครื่อง', 'labelM', sel ? V.onPrimary : V.on); t.name = 'Label'; c.appendChild(t); cts.push(c);
+  }
+  C.choice = figma.combineAsVariants(cts, section); C.choice.name = 'ChoiceTile'; grid(C.choice);
+  P.ctLabel = C.choice.addComponentProperty('Label', 'TEXT', 'ตามเครื่อง'); P.ctIcon = C.choice.addComponentProperty('Icon', 'INSTANCE_SWAP', ICON.brightness_auto.id);
+  for (const v of C.choice.children) { v.findOne(n => n.name === 'Label').componentPropertyReferences = { characters: P.ctLabel }; v.findOne(n => n.name === 'Icon').componentPropertyReferences = { mainComponent: P.ctIcon }; }
+  place(C.choice);
+  await variant(C.choice, 'Selected=false').setReactionsAsync(toggleTo(variant(C.choice, 'Selected=true').id));
+  // Gauge
+  const gvs = [];
+  for (const [lvl, score, c] of [['Danger', 100, V.danger], ['Warning', 30, V.warn], ['Safe', 0, V.safe]]) {
+    const g = figma.createComponent(); g.name = 'Level=' + lvl; g.resize(230, 200); fill(g, null); g.clipsContent = false;
+    const S = 0.75 * Math.PI, E = 2.25 * Math.PI, endA = S + (E - S) * Math.max(score, 0.5) / 100;
+    const track = figma.createEllipse(); track.name = 'Track'; track.resize(190, 190); track.x = 20; track.y = 8; fill(track, V.surfaceV); track.arcData = { startingAngle: S, endingAngle: E, innerRadius: 0.9 }; g.appendChild(track);
+    const prog = figma.createEllipse(); prog.name = 'Progress'; prog.resize(190, 190); prog.x = 20; prog.y = 8; fill(prog, c); prog.arcData = { startingAngle: S, endingAngle: endA, innerRadius: 0.9 }; g.appendChild(prog);
+    const knob = figma.createEllipse(); knob.name = 'Knob'; knob.resize(18, 18); knob.x = 115 + 90.25 * Math.cos(endA) - 9; knob.y = 103 + 90.25 * Math.sin(endA) - 9; knob.fills = [WHITE]; knob.strokes = [paint(c)]; knob.strokeWeight = 4; g.appendChild(knob);
+    const row = al('HORIZONTAL', 'Score', 2); row.counterAxisAlignItems = 'BASELINE';
+    const num = await text(String(score), 'display', V.on); num.name = 'Value'; row.appendChild(num); row.appendChild(await text('/100', 'bodyM', V.onV));
+    g.appendChild(row); row.x = 115 - row.width / 2; row.y = 99 - row.height / 2;
+    const lab = await text('คะแนนความเสี่ยง', 'bodyS', V.onV); g.appendChild(lab); lab.x = 115 - lab.width / 2; lab.y = 174; gvs.push(g);
+  }
+  C.gauge = figma.combineAsVariants(gvs, section); C.gauge.name = 'Gauge'; grid(C.gauge, 'VERTICAL');
+  C.gauge.description = 'Risk score arc (270°); colour = risk level. In the app it counts up from 0.';
+  place(C.gauge);
+  // ScoreRing
+  const srs = [];
+  for (const [lvl, score, c] of [['Danger', 100, V.danger], ['Warning', 30, V.warn], ['Safe', 10, V.safe]]) {
+    const s = figma.createComponent(); s.name = 'Level=' + lvl; s.resize(52, 52); fill(s, null);
+    const tr = figma.createEllipse(); tr.resize(52, 52); fill(tr, V.surfaceV); tr.arcData = { startingAngle: 0, endingAngle: 2 * Math.PI, innerRadius: 0.84 }; s.appendChild(tr);
+    const pr = figma.createEllipse(); pr.resize(52, 52); fill(pr, c); pr.arcData = { startingAngle: -Math.PI / 2, endingAngle: -Math.PI / 2 + 2 * Math.PI * score / 100, innerRadius: 0.84 }; s.appendChild(pr);
+    const n = await text(String(score), 'labelL', V.on); s.appendChild(n); n.x = 26 - n.width / 2; n.y = 26 - n.height / 2; srs.push(s);
+  }
+  C.ring = figma.combineAsVariants(srs, section); C.ring.name = 'ScoreRing'; grid(C.ring); place(C.ring);
+  // HistoryItem
+  const his = [];
+  for (const [lvl, kind, prev, time] of [['Danger', 'ข้อความ', 'ติดต่อจากสถานีตำรวจ บัญชีของท่านพัวพันคดีฟอกเงิน ต้องโอนเงินไปบั…', 'เมื่อสักครู่'], ['Warning', 'ลิงก์', 'bit.ly/3xYz9', '1 ชั่วโมงที่แล้ว'], ['Safe', 'เบอร์โทร', '•••-•••-678', '2 ชั่วโมงที่แล้ว']]) {
+    const h = figma.createComponent(); h.name = 'Level=' + lvl; h.layoutMode = 'HORIZONTAL'; h.counterAxisAlignItems = 'CENTER'; h.itemSpacing = 12; pad(h, 14, 10, 14, 14);
+    h.primaryAxisSizingMode = 'FIXED'; h.counterAxisSizingMode = 'AUTO'; h.resize(371, 96); fill(h, V.surface); radius(h, R.row);
+    h.appendChild(variant(C.ring, 'Level=' + lvl).createInstance());
+    const col = al('VERTICAL', 'Text', 4); const top = al('HORIZONTAL', 'Meta', 8); top.counterAxisAlignItems = 'CENTER';
+    top.appendChild(variant(C.badge, 'Level=' + lvl).createInstance()); top.appendChild(await text(kind, 'labelS', V.onV)); col.appendChild(top);
+    const p = await text(prev, 'bodyM', V.on); p.name = 'Preview'; col.appendChild(p);
+    col.appendChild(await text(time, 'labelS', V.onV));
+    h.appendChild(col); col.layoutSizingHorizontal = 'FILL'; p.layoutSizingHorizontal = 'FILL'; p.textAutoResize = 'HEIGHT'; p.maxLines = 2; p.textTruncation = 'ENDING';
+    h.appendChild(icon('chevron_right', V.onV, 24)); his.push(h);
+  }
+  C.history = figma.combineAsVariants(his, section); C.history.name = 'HistoryItem'; grid(C.history, 'VERTICAL'); place(C.history);
+  // TextField
+  const tf = figma.createComponent(); tf.name = 'TextField'; tf.layoutMode = 'VERTICAL'; tf.itemSpacing = 4; pad(tf, 14, 16); tf.primaryAxisSizingMode = 'AUTO'; tf.counterAxisSizingMode = 'FIXED'; tf.resize(371, 64); fill(tf, V.surface); radius(tf, R.row);
+  const tfl = await text('ข้อความที่ได้รับ', 'labelS', V.onV); tf.appendChild(tfl);
+  const tfv = await text('วางหรือพิมพ์ข้อความที่นี่', 'bodyM', V.on); tf.appendChild(tfv); tfv.layoutSizingHorizontal = 'FILL'; tfv.textAutoResize = 'HEIGHT';
+  P.tfLabel = tf.addComponentProperty('Label', 'TEXT', 'ข้อความที่ได้รับ'); P.tfValue = tf.addComponentProperty('Value', 'TEXT', 'วางหรือพิมพ์ข้อความที่นี่');
+  tfl.componentPropertyReferences = { characters: P.tfLabel }; tfv.componentPropertyReferences = { characters: P.tfValue };
+  C.field = tf; place(tf);
+  // StopCallout
+  const co = figma.createComponent(); co.name = 'StopCallout'; co.layoutMode = 'HORIZONTAL'; co.counterAxisAlignItems = 'CENTER'; co.itemSpacing = 12; pad(co, 16);
+  co.primaryAxisSizingMode = 'FIXED'; co.counterAxisSizingMode = 'AUTO'; co.resize(371, 80); fill(co, V.dangerC); radius(co, R.row);
+  const cc = chipFrame(40); cc.cornerRadius = 20; fill(cc, V.danger); cc.appendChild(icon('block', V.onPrimary, 22)); co.appendChild(cc);
+  const ccol = al('VERTICAL', 'Text');
+  const cot = await text('หยุด! อย่าทำตามข้อความนี้', 'titleS', V.onDangerC); ccol.appendChild(cot);
+  const cob = await text('อย่าโอนเงิน กดลิงก์ หรือบอกรหัสใด ๆ', 'bodyS', V.onDangerC); ccol.appendChild(cob);
+  co.appendChild(ccol); ccol.layoutSizingHorizontal = 'FILL'; for (const t of [cot, cob]) { t.layoutSizingHorizontal = 'FILL'; t.textAutoResize = 'HEIGHT'; }
+  C.callout = co; place(co);
+  // StepProgress
+  const sps = [];
+  for (let step = 1; step <= 4; step++) {
+    const sp = figma.createComponent(); sp.name = 'Step=' + step; sp.layoutMode = 'HORIZONTAL'; sp.itemSpacing = 6; sp.primaryAxisSizingMode = 'FIXED'; sp.counterAxisSizingMode = 'AUTO'; sp.resize(371, 6); fill(sp, null);
+    for (let i = 1; i <= 4; i++) { const seg = figma.createFrame(); seg.name = 'Segment'; seg.resize(80, 6); seg.cornerRadius = 3; fill(seg, i <= step ? V.primary : V.surfaceV); sp.appendChild(seg); seg.layoutSizingHorizontal = 'FILL'; }
+    sps.push(sp);
+  }
+  C.steps = figma.combineAsVariants(sps, section); C.steps.name = 'StepProgress'; grid(C.steps, 'VERTICAL'); place(C.steps);
+}
+
+// ------------------------------------------------------------------ 5. screen building blocks
+const btn = (kind, label, ic) => { const b = variant(C.button, 'Kind=' + kind).createInstance(); const p = { [P.bLabel]: label, [P.bShow]: !!ic }; if (ic) p[P.bIcon] = ICON[ic].id; b.setProperties(p); b.name = 'Button/' + label; return b; };
+const row = (title, sub, ic, chevron) => { const r = C.listRow.createInstance(); r.setProperties({ [P.lrTitle]: title, [P.lrSub]: sub || '', [P.lrShowSub]: !!sub, [P.lrIcon]: ICON[ic].id, [P.lrChev]: chevron !== false }); r.name = 'Row/' + title; return r; };
+const appBar = (title, action) => { const a = C.appBar.createInstance(); a.setProperties({ [P.abTitle]: title, [P.abAction]: !!action }); a.name = 'AppBar'; return a; };
+const check = (done, title, sub, ic) => { const r = variant(C.check, 'Done=' + done).createInstance(); r.setProperties({ [P.crTitle]: title, [P.crSub]: sub, [P.crIcon]: ICON[ic].id }); return r; };
+const chip = (label, sel, dotColor) => { const c = variant(C.chip, 'Selected=' + sel).createInstance(); c.setProperties({ [P.chLabel]: label, [P.chDot]: !!dotColor }); if (dotColor) { const d = c.findOne(n => n.name === 'Dot'); if (d) d.fills = [paint(dotColor)]; } return c; };
+function screen(name, x, y, opts) {
+  opts = opts || {};
+  const s = figma.createFrame(); s.name = name; s.resize(W, H); s.x = x; s.y = y; fill(s, opts.bg || V.bg); s.clipsContent = true;
+  s.layoutMode = 'VERTICAL'; s.primaryAxisSizingMode = 'FIXED'; s.counterAxisSizingMode = 'FIXED'; s.paddingTop = 28;
+  if (opts.scroll) s.overflowDirection = 'VERTICAL';
+  return s;
+}
+function body(parent, gap, bottom) { const b = al('VERTICAL', 'Content', gap === undefined ? 14 : gap); b.paddingLeft = b.paddingRight = 20; b.paddingTop = 8; b.paddingBottom = bottom || 24; add(parent, b); return b; }
+function card(name, gap, p) { const c = al('VERTICAL', name, gap === undefined ? 12 : gap); pad(c, p || 18); fill(c, V.surface); radius(c, R.card); return c; }
+function tabBar(s, sel) { const t = variant(C.tabBar, 'Selected=' + sel).createInstance(); t.name = 'TabBar'; s.appendChild(t); t.layoutPositioning = 'ABSOLUTE'; t.x = 16; t.y = H - 64 - 18; t.constraints = { horizontal: 'CENTER', vertical: 'MAX' }; s.numberOfFixedChildren = 1; return t; }
+const tabItem = (bar, k) => bar.findOne(n => n.name === 'Tab/' + k);
+function circle(size, color, children) { const c = al('HORIZONTAL', 'Circle'); c.primaryAxisAlignItems = 'CENTER'; c.counterAxisAlignItems = 'CENTER'; c.primaryAxisSizingMode = 'FIXED'; c.counterAxisSizingMode = 'FIXED'; c.resize(size, size); c.cornerRadius = size / 2; if (color) fill(c, color); for (const k of children || []) c.appendChild(k); return c; }
+async function statusLine(ok, label, color) { const l = al('HORIZONTAL', 'Status', 8); l.counterAxisAlignItems = 'CENTER'; const d = figma.createEllipse(); d.resize(8, 8); fill(d, color || (ok ? V.safe : V.warn)); l.appendChild(d); l.appendChild(await text(label, 'bodyM', V.onV)); return l; }
+async function toggleRow(title, sub, on) { const r = al('HORIZONTAL', 'Toggle/' + title, 12); r.counterAxisAlignItems = 'CENTER'; r.paddingTop = r.paddingBottom = 6; const t = al('VERTICAL', 'Text'); t.appendChild(await text(title, 'titleS', V.on)); t.appendChild(await text(sub, 'bodyS', V.onV)); r.appendChild(t); t.layoutGrow = 1; r.appendChild(variant(C.sw, 'On=' + on).createInstance()); return r; }
+async function stepHeader(n, title, done) { const r = al('HORIZONTAL', 'StepHeader', 10); r.counterAxisAlignItems = 'CENTER'; r.paddingTop = 8; r.appendChild(circle(28, done ? V.primary : V.primaryC, [await text(String(n), 'labelM', done ? V.onPrimary : V.onPrimaryC)])); r.appendChild(await text(title, 'titleM', V.on)); return r; }
+
+// ------------------------------------------------------------------ 6. screens
+const S = {}, HOT = {};
+async function buildScreens() {
+  const col = i => i * 480, ROW = [0, 1100, 2200];
+  // 01 Splash
+  const sp = screen('01 · Splash', col(0), ROW[0]); sp.primaryAxisAlignItems = 'CENTER'; sp.counterAxisAlignItems = 'CENTER'; sp.itemSpacing = 12; sp.paddingBottom = 40;
+  const logo = figma.createFrame(); logo.name = 'Logo'; logo.resize(190, 190); logo.fills = [];
+  const arc = figma.createEllipse(); arc.resize(190, 190); fill(arc, V.primary); arc.arcData = { startingAngle: -1.6, endingAngle: -0.55, innerRadius: 0.97 }; logo.appendChild(arc);
+  const ai = APP_ICON.createInstance(); ai.resize(140, 140); ai.x = 25; ai.y = 25; logo.appendChild(ai); sp.appendChild(logo);
+  sp.appendChild(await text('ScamSense', 'display', V.on)); sp.appendChild(await text('ผู้ช่วยรู้ทันมิจฉาชีพ สำหรับคุณและครอบครัว', 'bodyL', V.onV));
+  const gap = figma.createFrame(); gap.resize(10, 120); gap.fills = []; sp.appendChild(gap);
+  const bar = figma.createFrame(); bar.name = 'Progress'; bar.resize(260, 8); bar.cornerRadius = 4; fill(bar, V.surfaceV); const bi = figma.createRectangle(); bi.resize(170, 8); bi.cornerRadius = 4; fill(bi, V.primary); bar.appendChild(bi); sp.appendChild(bar);
+  sp.appendChild(await text('กำลังเตรียมฐานข้อมูลกลโกง…', 'bodyS', V.onV));
+  S.splash = sp;
+
+  // 02 Home
+  const home = screen('02 · Home', col(1), ROW[0], { scroll: true }); const hb = body(home, 14, 110);
+  const head = al('HORIZONTAL', 'Header'); head.counterAxisAlignItems = 'CENTER'; const brand = await text('ScamSense', 'headM', V.on); head.appendChild(brand); brand.layoutGrow = 1;
+  const gear = C.iconBtn.createInstance(); gear.setProperties({ [P.ibIcon]: ICON.settings.id }); gear.name = 'Settings button'; head.appendChild(gear); add(hb, head); HOT.gear = gear;
+  const dial = card('SpeakDial', 14); dial.counterAxisAlignItems = 'CENTER';
+  const d = figma.createFrame(); d.name = 'Dial'; d.resize(210, 210); d.fills = [];
+  const t1 = figma.createEllipse(); t1.resize(210, 210); fill(t1, V.surfaceV); t1.arcData = { startingAngle: 0.75 * Math.PI, endingAngle: 2.25 * Math.PI, innerRadius: 0.93 }; d.appendChild(t1);
+  const t2 = figma.createEllipse(); t2.resize(210, 210); fill(t2, V.primary); t2.arcData = { startingAngle: 0.75 * Math.PI, endingAngle: 1.75 * Math.PI, innerRadius: 0.93 }; d.appendChild(t2);
+  const mic = al('VERTICAL', 'Mic button', 2); mic.primaryAxisAlignItems = 'CENTER'; mic.counterAxisAlignItems = 'CENTER'; mic.primaryAxisSizingMode = 'FIXED'; mic.counterAxisSizingMode = 'FIXED'; mic.resize(140, 140); mic.cornerRadius = 70; fill(mic, V.primaryC);
+  mic.appendChild(icon('mic', V.primary, 36)); mic.appendChild(await text('แตะแล้วพูด', 'labelL', V.onPrimaryC)); d.appendChild(mic); mic.x = 35; mic.y = 35; HOT.mic = mic;
+  dial.appendChild(d);
+  const hint = await text('พูดหรือวางข้อความที่ได้รับ เพื่อตรวจว่าเป็นมิจฉาชีพไหม', 'bodyM', V.onV, 320); hint.textAlignHorizontal = 'CENTER'; add(dial, hint);
+  HOT.type = add(dial, btn('Primary', 'พิมพ์หรือวางข้อความ', 'edit')); add(hb, dial);
+  add(hb, await text('ตรวจอย่างอื่น', 'titleM', V.on));
+  HOT.rowLink = add(hb, row('ลิงก์', 'เว็บที่ถูกส่งมา', 'link')); HOT.rowPhone = add(hb, row('เบอร์โทร', 'เบอร์ที่โทรเข้ามา', 'call')); HOT.rowTx = add(hb, row('ก่อนโอนเงิน', 'ตอบ 3 ข้อ รู้ทันที', 'payments'));
+  const rh = al('HORIZONTAL', 'Recent header'); rh.counterAxisAlignItems = 'CENTER'; const rt = await text('ล่าสุด', 'titleM', V.on); rh.appendChild(rt); rt.layoutGrow = 1;
+  HOT.seeAll = await text('ดูทั้งหมด', 'labelM', V.primary); rh.appendChild(HOT.seeAll); add(hb, rh);
+  HOT.recent = add(hb, variant(C.history, 'Level=Danger').createInstance());
+  add(hb, await text('การป้องกัน', 'titleM', V.on));
+  HOT.rowGuard = add(hb, row('ป้องกันสายโทร', 'ยังไม่เปิด', 'shield')); HOT.rowCare = add(hb, row('ผู้ดูแล', 'ลูกสาว สมใจ', 'family_restroom')); add(hb, row('สายด่วน 1441', 'ศูนย์ปราบปรามอาชญากรรมทางเทคโนโลยี', 'support_agent'));
+  HOT.homeTabs = tabBar(home, 'Home'); S.home = home;
+
+  // 03 Check message
+  const chk = screen('03 · Check message', col(2), ROW[0]); add(chk, appBar('ตรวจข้อความ', false)); const cb = body(chk);
+  const field = card('Message field', 6, 16); field.minHeight = 170; field.appendChild(await text('ข้อความที่ได้รับ', 'labelS', V.onV));
+  add(field, await text('ติดต่อจากสถานีตำรวจ บัญชีของท่านพัวพันคดีฟอกเงิน ต้องโอนเงินไปบัญชีปลอดภัยเพื่อตรวจสอบ ห้ามวางสาย ห้ามบอกใคร', 'bodyL', V.on, 330)); add(cb, field);
+  const pair = al('HORIZONTAL', 'Input actions', 12); add(pair, btn('Outline', 'วางข้อความ', 'content_paste')); add(pair, btn('Outline', 'พูด', 'mic')); add(cb, pair);
+  HOT.analyze = add(cb, btn('Primary', 'ตรวจสอบเลย', 'search'));
+  add(cb, await text('ลองตัวอย่าง', 'titleS', V.onV));
+  const ex = al('HORIZONTAL', 'Examples', 8); ex.layoutWrap = 'WRAP'; ex.counterAxisSpacing = 8;
+  ex.appendChild(chip('ตัวอย่าง: อ้างเป็นตำรวจ', true)); ex.appendChild(chip('ตัวอย่าง: พัสดุ', false)); ex.appendChild(chip('ตัวอย่าง: ข้อความปกติ', false)); add(cb, ex);
+  S.check = chk;
+
+  // 04 Analyzing
+  const an = screen('04 · Analyzing', col(3), ROW[0]); add(an, appBar('ตรวจข้อความ', false)); const ab = body(an, 10); ab.primaryAxisAlignItems = 'CENTER'; ab.counterAxisAlignItems = 'CENTER'; ab.paddingTop = 150;
+  const orb = figma.createFrame(); orb.name = 'Brand orb'; orb.resize(170, 170); orb.fills = [];
+  const r1 = figma.createEllipse(); r1.resize(170, 170); fill(r1, V.primary); r1.arcData = { startingAngle: 0.1, endingAngle: 1.5, innerRadius: 0.95 }; orb.appendChild(r1);
+  const dk = figma.createEllipse(); dk.resize(132, 132); dk.x = 19; dk.y = 19; dk.fills = [{ type: 'SOLID', color: hex('#0A1838') }]; orb.appendChild(dk);
+  const ai2 = APP_ICON.createInstance(); ai2.resize(92, 92); ai2.x = 39; ai2.y = 39; orb.appendChild(ai2); ab.appendChild(orb);
+  ab.appendChild(await text('กำลังตรวจสอบ…', 'titleL', V.on));
+  const cap = await text('ตรวจคำอันตราย ลิงก์ เบอร์โทร และเทียบกับกลโกงที่รู้จัก', 'bodyM', V.onV, 300); cap.textAlignHorizontal = 'CENTER'; ab.appendChild(cap);
+  S.analyzing = an;
+
+  // 05/06 Results
+  async function infoRow(chars) { const r = al('HORIZONTAL', 'Info', 10); r.counterAxisAlignItems = 'CENTER'; pad(r, 12); r.cornerRadius = 16; fill(r, V.surfaceV); r.appendChild(icon('info', V.onV, 20)); const t = await text(chars, 'titleS', V.on); r.appendChild(t); t.layoutSizingHorizontal = 'FILL'; t.textAutoResize = 'HEIGHT'; return r; }
+  async function result(name, x, level, summary) {
+    const s = screen(name, x, ROW[0], { scroll: true }); add(s, appBar('ผลการตรวจข้อความ', true)); const b = body(s);
+    const hero = card('Verdict', 10); hero.counterAxisAlignItems = 'CENTER';
+    hero.appendChild(variant(C.gauge, 'Level=' + level).createInstance()); hero.appendChild(variant(C.badge, 'Level=' + level).createInstance());
+    const sm = await text(summary, 'bodyM', V.onV, 320); sm.textAlignHorizontal = 'CENTER'; add(hero, sm); add(b, hero);
+    return { s, b, hero };
+  }
+  const rd = await result('05 · Result – danger', col(4), 'Danger', 'หยุดก่อน! นี่คือรูปแบบของมิจฉาชีพ อย่าทำตาม อย่าโอนเงิน และอย่าให้ข้อมูลใด ๆ');
+  add(rd.hero, await infoRow('ลักษณะ: แก๊งคอลเซ็นเตอร์อ้างเป็นตำรวจ'));
+  add(rd.b, C.callout.createInstance()); add(rd.b, btn('Primary', 'แจ้งเตือน ลูกสาว สมใจ', 'chat'));
+  const acts = al('VERTICAL', 'Actions', 8); add(acts, row('โทรสายด่วน 1441 (24 ชม.)', null, 'call')); add(acts, row('ส่งให้ลูกหลานดู', null, 'share')); add(rd.b, acts);
+  add(rd.b, await text('ทำไมจึงได้ผลนี้', 'titleM', V.on));
+  const why = al('VERTICAL', 'Signals', 8);
+  for (const [t, dd] of [['อ้างเป็นเจ้าหน้าที่ / ตำรวจ', 'มิจฉาชีพมักอ้างเป็นหน่วยงานรัฐเพื่อให้กลัว'], ['ให้โอนเงินไป "บัญชีปลอดภัย"', 'ไม่มีหน่วยงานจริงขอให้โอนเงินเพื่อตรวจสอบ'], ['ห้ามวางสาย ห้ามบอกใคร', 'กดดันให้รีบและปิดบังคนรอบตัว']]) add(why, row(t, dd, 'error_outline', false));
+  add(rd.b, why); add(rd.b, await text('ควรทำอย่างไรต่อ', 'titleM', V.on));
+  const adv = card('Advice', 8); for (const t of ['1. อย่าโอนเงิน และอย่าบอกรหัส OTP', '2. วางสาย แล้วโทรถามหน่วยงานจากเบอร์ทางการเอง', '3. โทรสายด่วน 1441 หรือบอกลูกหลาน']) add(adv, await text(t, 'bodyM', V.on, 330)); add(rd.b, adv);
+  HOT.againD = add(rd.b, btn('Outline', 'ตรวจรายการอื่น', 'search')); S.danger = rd.s;
+  const rs = await result('06 · Result – safe', col(5), 'Safe', 'ยังไม่พบสัญญาณอันตราย แต่ถ้ามีคนขอเงินหรือรหัส ให้ระวังไว้เสมอ');
+  add(rs.b, row('ส่งให้ลูกหลานดู', null, 'share')); add(rs.b, await text('ทำไมจึงได้ผลนี้', 'titleM', V.on));
+  add(rs.b, row('ไม่พบคำหรือรูปแบบที่เป็นอันตราย', 'ตรวจคำ ลิงก์ เบอร์โทร และความคล้ายกลโกงที่รู้จักแล้ว', 'info', false));
+  add(rs.b, await text('สิ่งที่ตรวจ', 'titleM', V.on)); const q = card('Input', 12, 16); add(q, await text('"พรุ่งนี้แม่จะไปหาที่บ้านนะ ทำกับข้าวไว้ด้วย คิดถึงหลาน"', 'bodyM', V.onV, 330)); add(rs.b, q);
+  HOT.againS = add(rs.b, btn('Primary', 'ตรวจรายการอื่น', 'search')); S.safe = rs.s;
+
+  // 07 History
+  const hs = screen('07 · History', col(0), ROW[1], { scroll: true }); const hsb = body(hs, 14, 110);
+  add(hsb, await text('ประวัติ', 'display', V.on));
+  const sum = card('Summary', 10); add(sum, await text('ตรวจไปแล้ว', 'bodyM', V.onV));
+  const big = al('HORIZONTAL', 'Count', 6); big.counterAxisAlignItems = 'BASELINE'; big.appendChild(await text('4', 'display', V.on)); big.appendChild(await text('ครั้ง', 'titleM', V.on)); add(sum, big, false);
+  const stats = al('HORIZONTAL', 'Stats', 8);
+  for (const [l, n, c] of [['อันตราย', '1', V.danger], ['น่าสงสัย', '2', V.warn], ['ปลอดภัย', '1', V.safe]]) {
+    const t = al('VERTICAL', 'Stat', 2); pad(t, 12); t.cornerRadius = 16; fill(t, V.surfaceV); t.appendChild(await statusLine(true, l, c)); t.appendChild(await text(n, 'titleL', V.on)); add(stats, t, false); t.layoutGrow = 1;
+  }
+  add(sum, stats);
+  const lock = al('HORIZONTAL', 'Privacy', 6); lock.counterAxisAlignItems = 'CENTER'; lock.appendChild(icon('lock', V.onV, 16)); lock.appendChild(await text('เข้ารหัส เก็บในเครื่องนี้เท่านั้น', 'labelS', V.onV)); add(sum, lock, false); add(hsb, sum);
+  const filters = al('HORIZONTAL', 'Filters', 8); filters.layoutWrap = 'WRAP'; filters.counterAxisSpacing = 8;
+  filters.appendChild(chip('ทั้งหมด 4', true)); filters.appendChild(chip('อันตราย 1', false, V.danger)); filters.appendChild(chip('น่าสงสัย 2', false, V.warn)); filters.appendChild(chip('ความเสี่ยงต่ำ 1', false, V.safe)); add(hsb, filters);
+  add(hsb, await text('วันนี้', 'titleS', V.onV));
+  HOT.histDanger = add(hsb, variant(C.history, 'Level=Danger').createInstance()); add(hsb, variant(C.history, 'Level=Warning').createInstance()); HOT.histSafe = add(hsb, variant(C.history, 'Level=Safe').createInstance());
+  add(hsb, btn('Text', 'ลบประวัติทั้งหมด', null));
+  HOT.historyTabs = tabBar(hs, 'History'); S.history = hs;
+
+  // 08 Settings
+  const st = screen('08 · Settings', col(1), ROW[1], { scroll: true }); const sb = body(st, 14, 110);
+  add(sb, await text('ตั้งค่า', 'display', V.on)); add(sb, await statusLine(true, 'ผู้ดูแล: ลูกสาว สมใจ'), false); add(sb, await statusLine(false, 'ป้องกันสายโทร: ยังไม่เปิด'), false);
+  add(sb, await text('ผู้ดูแล / ลูกหลาน', 'titleM', V.on));
+  const cg = card('Caregiver', 12); const person = al('HORIZONTAL', 'Person', 14); person.counterAxisAlignItems = 'CENTER';
+  person.appendChild(circle(52, V.primaryC, [await text('ล', 'titleL', V.onPrimaryC)]));
+  const who = al('VERTICAL', 'Who'); who.appendChild(await text('ลูกสาว สมใจ', 'titleM', V.on)); who.appendChild(await text('0812345678', 'bodyL', V.onV)); who.appendChild(await text('somjai@gmail.com', 'bodyM', V.onV)); person.appendChild(who); who.layoutGrow = 1;
+  const ed = btn('Text', 'แก้ไข', 'edit'); person.appendChild(ed); ed.layoutSizingHorizontal = 'HUG'; ed.paddingLeft = ed.paddingRight = 8; add(cg, person);
+  add(cg, await toggleRow('ส่ง SMS แจ้งอัตโนมัติ', 'เมื่อเจอสายมิจฉาชีพ จะส่งข้อความหาคนนี้ทันที', true)); add(sb, cg);
+  add(sb, await text('ป้องกันสายโทร', 'titleM', V.on)); HOT.setGuard = add(sb, row('ยังไม่เปิด', 'กรองสาย และฟังระหว่างคุย', 'shield'));
+  for (const [title, items] of [['ขนาดตัวอักษร', [['ปกติ', 'text_fields', false], ['ใหญ่', 'text_fields', true], ['ใหญ่มาก', 'text_fields', false]]], ['ธีม', [['ตามเครื่อง', 'brightness_auto', true], ['สว่าง', 'light_mode', false], ['มืด', 'dark_mode', false]]]]) {
+    add(sb, await text(title, 'titleM', V.on)); const r = al('HORIZONTAL', title, 8);
+    for (const [l, ic, sel] of items) { const c = variant(C.choice, 'Selected=' + sel).createInstance(); c.setProperties({ [P.ctLabel]: l, [P.ctIcon]: ICON[ic].id }); r.appendChild(c); c.layoutGrow = 1; }
+    add(sb, r);
+  }
+  add(sb, await text('ความเป็นส่วนตัว', 'titleM', V.on)); const pv = card('Privacy'); add(pv, await toggleRow('บันทึกประวัติการตรวจ', 'เก็บแบบเข้ารหัสในเครื่องนี้เท่านั้น', true)); add(sb, pv);
+  HOT.settingsTabs = tabBar(st, 'Settings'); S.settings = st;
+
+  // 10 Call guard
+  const g = screen('10 · Call guard', col(2), ROW[1], { scroll: true }); add(g, appBar('ป้องกันสายโทร', false)); const gb = body(g, 12);
+  const lvl = card('Protection level', 10); const lh = al('HORIZONTAL', 'Header'); const lt = await text('ระดับการป้องกัน', 'titleS', V.on); lh.appendChild(lt); lt.layoutGrow = 1; lh.appendChild(await text('พร้อม 1/2', 'labelM', V.primary)); add(lvl, lh);
+  const pb = figma.createFrame(); pb.name = 'Bar'; pb.resize(335, 8); pb.cornerRadius = 4; fill(pb, V.surfaceV); const pbi = figma.createRectangle(); pbi.resize(167, 8); pbi.cornerRadius = 4; fill(pbi, V.primary); pb.appendChild(pbi); add(lvl, pb); add(gb, lvl);
+  add(gb, await stepHeader(1, 'เปิดการกรองสาย', false));
+  const s1 = card('Screening', 10); add(s1, check(false, 'กรองสายก่อนเครื่องดัง', 'ยังไม่ได้เปิด', 'shield')); add(s1, btn('Primary', 'เปิดการกรองสาย', 'shield'));
+  add(s1, check(false, 'การแจ้งเตือน', 'เปิดเพื่อให้รู้ว่าบล็อกสายใดไป', 'notifications')); add(s1, btn('Outline', 'อนุญาตการแจ้งเตือน', 'notifications')); add(gb, s1);
+  add(gb, await stepHeader(2, 'ฟังระหว่างคุย', true));
+  const s2 = card('Live listening', 6); add(s2, await text('ฟังเสียงปลายสายของเบอร์แปลก แล้วเตือนหรือวางสายให้ ไม่บันทึกเสียง', 'bodyM', V.onV, 335));
+  for (const [t, dd, ic] of [['จับคู่ในแอปแล้ว', 'ทำครั้งเดียว ไม่ต้องจับคู่ใหม่', 'link'], ['ตัวช่วยฟังสาย', 'ทำงานอยู่ ไม่ต้องเชื่อมใหม่จนกว่าจะปิดเปิดเครื่อง', 'hearing'], ['รู้ว่ารับสายหรือวางสายแล้ว', 'อนุญาตแล้ว', 'call'], ['เริ่มฟังเองได้ทันทีที่มีสาย', 'อนุญาตแล้ว', 'battery_charging_full'], ['เตือนเต็มจอทับหน้าโทร', 'อนุญาตแล้ว', 'fullscreen'], ['โมเดลแปลงเสียงภาษาไทย', 'ติดตั้งแล้ว (133 MB)', 'hearing']]) add(s2, check(true, t, dd, ic));
+  const models = al('HORIZONTAL', 'Model', 8); for (const [l, sel] of [['แม่นยำ', false], ['เร็ว', false], ['ภาษาไทย', true]]) { const c = chip(l, sel); models.appendChild(c); c.layoutGrow = 1; c.primaryAxisAlignItems = 'CENTER'; } add(s2, models);
+  add(s2, btn('Outline', 'ทดสอบการฟัง: กดแล้วพูด 6 วินาที', 'hearing'));
+  add(s2, await toggleRow('เปิดฟังระหว่างคุย', 'พร้อมใช้กับสายถัดไป', true)); add(s2, await toggleRow('วางสายอัตโนมัติ', 'เมื่อแน่ใจว่าเป็นมิจฉาชีพ (แตะยกเลิกได้)', true)); add(gb, s2);
+  HOT.pair = add(gb, btn('Tonal', 'ตั้งค่าทีละขั้น (5 ขั้น)', 'link')); S.guard = g;
+
+  // 11 Pairing wizard
+  async function wizard(n, x, ic, title, text1, action, status) {
+    const w = screen('11 · Pairing wizard ' + n + '/5', x, ROW[1]); w.paddingTop = 36; w.paddingLeft = w.paddingRight = 20; w.paddingBottom = 24; w.itemSpacing = 14;
+    const top = al('HORIZONTAL', 'Top', 12); top.counterAxisAlignItems = 'CENTER';
+    const close = C.iconBtn.createInstance(); close.setProperties({ [P.ibIcon]: ICON.close.id }); close.name = 'Close'; top.appendChild(close);
+    const tc = al('VERTICAL', 'Title'); tc.appendChild(await text('ตั้งค่าการฟังสาย', 'titleM', V.on)); tc.appendChild(await text('ขั้นที่ ' + n + ' จาก 5', 'bodyS', V.onV)); top.appendChild(tc); add(w, top);
+    const seg = al('HORIZONTAL', 'Progress', 6); for (let i = 1; i <= 5; i++) { const s = figma.createFrame(); s.resize(60, 6); s.cornerRadius = 3; fill(s, i <= n ? V.primary : V.surfaceV); seg.appendChild(s); s.layoutGrow = 1; } add(w, seg);
+    const mid = al('VERTICAL', 'Step', 12); mid.counterAxisAlignItems = 'CENTER'; mid.paddingTop = 40;
+    mid.appendChild(circle(104, V.primaryC, [icon(ic, V.primary, 48)]));
+    const tt = await text(title, 'headS', V.on, 371); tt.textAlignHorizontal = 'CENTER'; add(mid, tt);
+    const bd = await text(text1, 'bodyL', V.onV, 371); bd.textAlignHorizontal = 'CENTER'; add(mid, bd);
+    add(mid, btn('Outline', action, null));
+    if (status) { const s = al('HORIZONTAL', 'Status', 8); s.counterAxisAlignItems = 'CENTER'; pad(s, 10, 16); s.cornerRadius = 20; fill(s, V.safeC); s.appendChild(icon('check_circle', V.safe, 20)); s.appendChild(await text(status, 'labelM', V.onSafeC)); mid.appendChild(s); }
+    add(w, mid); mid.layoutGrow = 1;
+    const nav = al('HORIZONTAL', 'Nav', 12); nav.counterAxisAlignItems = 'CENTER'; let back = null;
+    if (n > 1) { back = btn('Text', 'ย้อนกลับ', null); nav.appendChild(back); back.layoutSizingHorizontal = 'HUG'; }
+    const sp2 = al('HORIZONTAL', 'Spacer'); nav.appendChild(sp2); sp2.layoutGrow = 1;
+    const next = btn('Primary', 'ถัดไป', null); nav.appendChild(next); next.resize(200, 56); add(w, nav);
+    return { w, close, back, next };
+  }
+  const w1 = await wizard(1, col(3), 'info', 'เปิดโหมดนักพัฒนา', 'ในหน้าเกี่ยวกับโทรศัพท์ แตะ "หมายเลขบิลด์" ติดกัน 7 ครั้ง จนขึ้นว่าเป็นนักพัฒนาแล้ว (บางรุ่นอยู่ใน "เวอร์ชัน")', 'เปิดหน้าเกี่ยวกับโทรศัพท์', null);
+  const w2 = await wizard(2, col(4), 'wifi', 'ต่อ Wi‑Fi', 'ต่อ Wi‑Fi ที่บ้าน หรือฮอตสปอตก็ได้ ไม่ต้องมีอินเทอร์เน็ต', 'เปิดการตั้งค่า Wi‑Fi', 'ต่อ Wi‑Fi แล้ว');
+  S.w1 = w1.w; S.w2 = w2.w; HOT.w1 = w1; HOT.w2 = w2;
+
+  // 09 Transfer check
+  async function txStep(n, title, sub, build, nextLabel) {
+    const s = screen('09 · Transfer check ' + n + '/4', col(n - 1), ROW[2]); add(s, appBar('ตรวจก่อนโอนเงิน', false));
+    const b = body(s, 14); b.paddingTop = 4;
+    add(b, variant(C.steps, 'Step=' + n).createInstance()); b.appendChild(await text('ขั้นที่ ' + n + ' จาก 4', 'bodyS', V.onV));
+    const head2 = al('VERTICAL', 'Title', 2); head2.paddingTop = 10; head2.appendChild(await text(title, 'headS', V.on)); head2.appendChild(await text(sub, 'bodyM', V.onV, 371)); add(b, head2);
+    await build(b);
+    const nav = al('HORIZONTAL', 'Nav bar', 12); nav.counterAxisAlignItems = 'CENTER'; pad(nav, 16, 20); fill(nav, V.bg); let back = null;
+    if (n > 1) { back = btn('Text', 'ย้อนกลับ', null); nav.appendChild(back); back.layoutSizingHorizontal = 'HUG'; }
+    const sp2 = al('HORIZONTAL', 'Spacer'); nav.appendChild(sp2); sp2.layoutGrow = 1;
+    const next = btn('Primary', nextLabel || 'ถัดไป', null); nav.appendChild(next); next.resize(180, 56);
+    s.appendChild(nav); nav.layoutPositioning = 'ABSOLUTE'; nav.primaryAxisSizingMode = 'FIXED'; nav.resize(W, nav.height); nav.x = 0; nav.y = H - nav.height - 8; nav.constraints = { horizontal: 'STRETCH', vertical: 'MAX' }; s.numberOfFixedChildren = 1;
+    return { s, back, next };
+  }
+  const field2 = (label, value) => { const f = C.field.createInstance(); f.setProperties({ [P.tfLabel]: label, [P.tfValue]: value }); return f; };
+  const tx1 = await txStep(1, 'จะโอนเงินเท่าไร', 'ไม่ใส่ก็ได้', async b => add(b, field2('จำนวนเงิน (บาท)', '฿ 50,000')));
+  const tx2 = await txStep(2, 'รู้จักผู้รับเงินไหม', 'เคยเจอตัวจริง หรือเป็นญาติ/เพื่อนที่ติดต่อได้', async b => {
+    for (const [ic, t, dd, sel] of [['person', 'รู้จัก', 'เคยเจอตัว หรือเป็นญาติ/เพื่อน', false], ['person_search', 'ไม่รู้จัก', 'รู้จักแค่ทางโทรศัพท์หรือออนไลน์', true]]) {
+      const c = al('HORIZONTAL', 'Choice/' + t, 14); c.counterAxisAlignItems = 'CENTER'; pad(c, 18); radius(c, R.row); fill(c, sel ? V.primaryC : V.surface); c.strokes = [paint(sel ? V.primary : V.outlineV)]; c.strokeWeight = sel ? 2 : 1;
+      c.appendChild(icon(ic, sel ? V.primary : V.onV, 28)); const cl = al('VERTICAL', 'Text'); cl.appendChild(await text(t, 'titleM', V.on)); cl.appendChild(await text(dd, 'bodyS', V.onV)); c.appendChild(cl); cl.layoutGrow = 1; add(b, c);
+    }
+  });
+  const tx3 = await txStep(3, 'มีเหตุการณ์เหล่านี้ไหม', 'เลือกแล้ว 2 ข้อ', async b => {
+    const list = al('VERTICAL', 'Situations', 8);
+    for (const [l, on] of [['ถูกบอกให้โอนเงินไป "บัญชีปลอดภัย" หรือเพื่อ "ตรวจสอบเงิน"', true], ['ผู้ติดต่ออ้างเป็นตำรวจ เจ้าหน้าที่รัฐ หรือธนาคาร', true], ['มีคนโทรหรือแชทมาบอกให้โอน', false], ['ถูกบอกว่าห้ามบอกใคร หรือห้ามวางสาย', false], ['ถูกเร่งให้โอนด่วน ไม่มีเวลาคิด', false], ['ถูกขอให้ติดตั้งแอปหรือแชร์หน้าจอ', false]]) {
+      const r = al('HORIZONTAL', 'Situation', 12); r.counterAxisAlignItems = 'CENTER'; pad(r, 12, 16); radius(r, R.row); fill(r, on ? V.primaryC : V.surface);
+      r.appendChild(icon(on ? 'check_box' : 'check_box_outline_blank', on ? V.primary : V.outline, 24)); const t = await text(l, 'bodyM', V.on); r.appendChild(t); t.layoutGrow = 1; t.textAutoResize = 'HEIGHT'; add(list, r);
+    }
+    add(b, list);
+  });
+  const tx4 = await txStep(4, 'เขาบอกว่าอะไร', 'ไม่บังคับ ใส่แล้วช่วยให้ตรวจแม่นขึ้น', async b => add(b, field2('เขาบอกว่าอะไร (ไม่บังคับ)', 'โทรมาบอกว่าเป็นตำรวจ บัญชีพัวพันคดี ให้โอนไปตรวจสอบ')), 'ประเมินความเสี่ยง');
+  S.tx = [tx1, tx2, tx3, tx4];
+
+  // 13/14 Scam alert
+  async function alertScreen(name, x, safe) {
+    const a = screen(name, x, ROW[2]);
+    a.fills = [{ type: 'GRADIENT_LINEAR', gradientTransform: [[0, 1, 0], [-1, 0, 1]], gradientStops: [{ position: 0, color: Object.assign(hex(safe ? '#0F7A4A' : '#C81E1E'), { a: 1 }) }, { position: 1, color: Object.assign(hex(safe ? '#0A4A30' : '#7F1212'), { a: 1 }) }] }];
+    a.paddingTop = 36; a.paddingLeft = a.paddingRight = 24; a.paddingBottom = 24; a.itemSpacing = 14;
+    const top = al('HORIZONTAL', 'Top'); top.counterAxisAlignItems = 'CENTER'; const brand2 = await text('ScamSense', 'titleS', 'white'); brand2.opacity = 0.85; top.appendChild(brand2); brand2.layoutGrow = 1; const x2 = icon('close', 'white', 24); x2.name = 'Close'; top.appendChild(x2); add(a, top);
+    const mid = al('VERTICAL', 'Message', 12); mid.counterAxisAlignItems = 'CENTER'; mid.primaryAxisAlignItems = 'CENTER';
+    const o2 = circle(104, null, [icon(safe ? 'verified_user' : 'gpp_maybe', 'white', 60)]); o2.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 0.22 }];
+    const o1 = circle(140, null, [o2]); o1.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 0.16 }]; o1.name = 'Pulse'; mid.appendChild(o1);
+    const h = await text(safe ? 'วางสายให้แล้ว' : 'หยุด! สายนี้คือมิจฉาชีพ', 'headM', 'white', 363); h.textAlignHorizontal = 'CENTER'; add(mid, h);
+    const sub = await text(safe ? 'คุณปลอดภัยแล้ว อย่าโทรกลับเบอร์นี้ และอย่าทำตามที่เขาบอก' : 'อย่าโอนเงิน อย่าบอกรหัส OTP เลขบัญชี หรือเลขบัตรประชาชน', 'titleM', 'white', 363); sub.textAlignHorizontal = 'CENTER'; add(mid, sub);
+    const glass = n2 => { const f = al('VERTICAL', n2, 2); pad(f, 16); f.cornerRadius = 22; f.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 0.14 }]; return f; };
+    const info = glass('Caught'); info.appendChild(await text('เบอร์ 02-123-4567', 'titleM', 'white')); info.appendChild(await text('แก๊งคอลเซ็นเตอร์อ้างเป็นตำรวจ', 'bodyL', 'white')); const heard = await text('ได้ยินว่า: ให้โอนเงินไป "บัญชีปลอดภัย"', 'bodyM', 'white'); heard.opacity = 0.8; info.appendChild(heard); add(mid, info);
+    const sms = glass('Caregiver told'); sms.layoutMode = 'HORIZONTAL'; sms.itemSpacing = 12; sms.counterAxisAlignItems = 'CENTER'; sms.appendChild(icon('check_circle', 'white', 24)); sms.appendChild(await text('ส่งข้อความแจ้ง ลูกสาว สมใจ แล้ว', 'bodyL', 'white')); add(mid, sms);
+    add(a, mid); mid.layoutGrow = 1;
+    const acc = safe ? hex('#0F7A4A') : hex('#C81E1E');
+    async function whiteBtn(label, ic) { const b = al('HORIZONTAL', 'Button/' + label, 10); b.primaryAxisAlignItems = 'CENTER'; b.counterAxisAlignItems = 'CENTER'; b.paddingTop = b.paddingBottom = 18; b.cornerRadius = 32; b.fills = [WHITE]; const i2 = icon(ic, V.on, 26); for (const g2 of i2.findAll(n2 => n2.name === 'glyph')) g2.fills = [{ type: 'SOLID', color: acc }]; b.appendChild(i2); const t = await text(label, 'titleL', null); t.fills = [{ type: 'SOLID', color: acc }]; b.appendChild(t); return b; }
+    async function ghost(label, ic) { const b = al('HORIZONTAL', 'Button/' + label, 10); b.primaryAxisAlignItems = 'CENTER'; b.counterAxisAlignItems = 'CENTER'; b.paddingTop = b.paddingBottom = 14; b.cornerRadius = 28; b.strokes = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 0.7 }]; b.strokeWeight = 1.5; b.appendChild(icon(ic, 'white', 22)); b.appendChild(await text(label, 'titleS', 'white')); return b; }
+    const res = { a, close: x2 };
+    if (!safe) {
+      res.hang = add(a, await whiteBtn('วางสายเลย (4)', 'call_end'));
+      res.keep = await text('ยกเลิก ฉันรู้จักคนนี้', 'titleS', 'white'); res.keep.textAlignHorizontal = 'CENTER'; add(a, res.keep);
+    } else {
+      add(a, await whiteBtn('โทรหา ลูกสาว สมใจ', 'call')); add(a, await ghost('ส่งอีเมลแจ้ง ลูกสาว สมใจ', 'mail')); add(a, await ghost('โทรสายด่วน 1441', 'support_agent'));
+      res.done = await text('ปิด', 'titleS', 'white'); res.done.textAlignHorizontal = 'CENTER'; add(a, res.done);
+    }
+    return res;
+  }
+  S.alert = await alertScreen('13 · Scam alert – countdown', col(4), false);
+  S.hung = await alertScreen('14 · Scam alert – hung up', col(5), true);
+
+  // titles above the rows
+  const titles = [[ROW[0], 'เปิดแอป → ตรวจข้อความ → ผลการตรวจ'], [ROW[1], 'ประวัติ · ตั้งค่า · ป้องกันสายโทร · ตั้งค่าการฟังสายทีละขั้น'], [ROW[2], 'ตรวจก่อนโอนเงิน (4 ขั้น) · เตือนเต็มจอเมื่อเจอสายมิจฉาชีพ']];
+  for (const [y, t] of titles) { const tx = await text(t, 'headS', V.on); tx.name = 'Row title'; tx.x = 0; tx.y = y - 70; }
+  const note = await text('กด ▶ Present แล้วเลือก Flow: 1 เปิดแอป · 2 ตรวจก่อนโอนเงิน · 3 ตั้งค่าป้องกันสายโทร · 4 สายมิจฉาชีพ  |  ปุ่ม แถว แท็บ สวิตช์ และชิปกดได้จริง · หน้าโหลดไปหน้าหลักเอง · กำลังตรวจไปหน้าผลเอง · เตือนเต็มจอวางสายเองใน 4 วินาที', 'bodyL', V.onV, 2811);
+  note.name = 'How to present'; note.x = 0; note.y = -140;
+}
+
+// ------------------------------------------------------------------ 7. prototype
+async function wire(page) {
+  const ease = { type: 'EASE_OUT' };
+  const T = {
+    push: { type: 'SLIDE_IN', direction: 'LEFT', matchLayers: false, easing: ease, duration: 0.3 },
+    pop: { type: 'SLIDE_OUT', direction: 'RIGHT', matchLayers: false, easing: ease, duration: 0.25 },
+    up: { type: 'MOVE_IN', direction: 'TOP', matchLayers: false, easing: ease, duration: 0.3 },
+    down: { type: 'MOVE_OUT', direction: 'BOTTOM', matchLayers: false, easing: ease, duration: 0.3 },
+    fade: { type: 'DISSOLVE', easing: ease, duration: 0.2 },
+    smart: { type: 'SMART_ANIMATE', easing: { type: 'EASE_IN_AND_OUT' }, duration: 0.35 },
+  };
+  const go = (frame, t) => ({ type: 'NODE', destinationId: frame.id, navigation: 'NAVIGATE', transition: t || T.push, preserveScrollPosition: false });
+  const click = a => [{ trigger: { type: 'ON_CLICK' }, actions: [a] }];
+  const after = (sec, a) => [{ trigger: { type: 'AFTER_TIMEOUT', timeout: sec }, actions: [a] }];
+  const BACK = { type: 'BACK' };
+  let n = 0;
+  async function on(node, reactions) { if (!node) return; await node.setReactionsAsync(reactions); n++; }
+  const part = (screenFrame, name) => { const bar = screenFrame.findOne(x => x.name === 'AppBar'); return bar && bar.findOne(x => x.name === name); };
+
+  await on(S.splash, after(1.2, go(S.home, T.fade)));
+  await on(S.analyzing, after(1.5, go(S.danger, T.fade)));
+  await on(S.alert.a, after(4, go(S.hung.a, T.smart)));
+  await on(HOT.gear, click(go(S.settings, T.fade)));
+  await on(HOT.type, click(go(S.check))); await on(HOT.mic, click(go(S.check)));
+  await on(HOT.rowLink, click(go(S.check))); await on(HOT.rowPhone, click(go(S.check)));
+  await on(HOT.rowTx, click(go(S.tx[0].s))); await on(HOT.rowGuard, click(go(S.guard)));
+  await on(HOT.rowCare, click(go(S.settings, T.fade))); await on(HOT.seeAll, click(go(S.history, T.fade))); await on(HOT.recent, click(go(S.danger)));
+  for (const [bar, map] of [[HOT.homeTabs, { History: S.history, Settings: S.settings }], [HOT.historyTabs, { Home: S.home, Settings: S.settings }], [HOT.settingsTabs, { Home: S.home, History: S.history }]])
+    for (const [k, dest] of Object.entries(map)) await on(tabItem(bar, k), click(go(dest, T.fade)));
+  await on(part(S.check, 'Back'), click(BACK)); await on(HOT.analyze, click(go(S.analyzing, T.fade)));
+  for (const s of [S.danger, S.safe]) { await on(part(s, 'Back'), click(BACK)); await on(part(s, 'Action'), click(go(S.home, T.pop))); }
+  await on(HOT.againD, click(go(S.home, T.pop))); await on(HOT.againS, click(go(S.home, T.pop)));
+  await on(HOT.histDanger, click(go(S.danger))); await on(HOT.histSafe, click(go(S.safe)));
+  await on(HOT.setGuard, click(go(S.guard)));
+  await on(part(S.guard, 'Back'), click(BACK)); await on(HOT.pair, click(go(S.w1, T.up)));
+  await on(HOT.w1.close, click(go(S.guard, T.down))); await on(HOT.w1.next, click(go(S.w2, T.smart)));
+  await on(HOT.w2.close, click(go(S.guard, T.down))); await on(HOT.w2.back, click(go(S.w1, T.smart))); await on(HOT.w2.next, click(go(S.guard, T.fade)));
+  const tx = S.tx;
+  await on(part(tx[0].s, 'Back'), click(BACK));
+  for (let i = 0; i < 4; i++) {
+    if (i > 0) { await on(tx[i].back, click(go(tx[i - 1].s, T.smart))); await on(part(tx[i].s, 'Back'), click(go(S.home, T.pop))); }
+    await on(tx[i].next, click(i < 3 ? go(tx[i + 1].s, T.smart) : go(S.analyzing, T.fade)));
+  }
+  await on(S.alert.hang, click(go(S.hung.a, T.smart))); await on(S.alert.keep, click(go(S.home, T.fade))); await on(S.alert.close, click(go(S.home, T.fade)));
+  await on(S.hung.close, click(go(S.home, T.fade))); await on(S.hung.done, click(go(S.home, T.fade)));
+  page.flowStartingPoints = [
+    { nodeId: S.splash.id, name: '1 · เปิดแอป → ตรวจข้อความ' },
+    { nodeId: tx[0].s.id, name: '2 · ตรวจก่อนโอนเงิน' },
+    { nodeId: S.guard.id, name: '3 · ตั้งค่าป้องกันสายโทร' },
+    { nodeId: S.alert.a.id, name: '4 · สายมิจฉาชีพ (เตือนเต็มจอ)' },
+  ];
+  return n;
+}
+
+// ------------------------------------------------------------------ 8. foundations page
+async function foundations(x, y) {
+  const root = al('VERTICAL', 'Foundations', 40); pad(root, 48); root.cornerRadius = 24; root.fills = [WHITE]; root.x = x; root.y = y;
+  root.appendChild(await text('ScamSense · Foundations', 'display', V.on));
+  root.appendChild(await text('สีและตัวอักษรตรงกับโค้ดแอป (ui/theme/Color.kt, Type.kt) · ฟอนต์ IBM Plex Sans Thai · สีความเสี่ยงใช้บอกระดับความเสี่ยงเท่านั้น', 'bodyL', V.onV));
+  const cols = await figma.variables.getLocalVariableCollectionsAsync(); const col = cols.find(c => c.name === 'ScamSense / Color');
+  const vars = []; for (const id of col.variableIds) vars.push(await figma.variables.getVariableByIdAsync(id));
+  for (const [title, pred] of [['Brand & surfaces', n => n.indexOf('/') < 0], ['Risk (ใช้บอกความเสี่ยงเท่านั้น)', n => n.indexOf('risk/') === 0], ['Scam alert & logo', n => n.indexOf('alert/') === 0 || n.indexOf('brand/') === 0]]) {
+    root.appendChild(await text(title, 'titleL', V.on));
+    const g = al('HORIZONTAL', title, 16); g.layoutWrap = 'WRAP'; g.counterAxisSpacing = 20; g.primaryAxisSizingMode = 'FIXED'; g.resize(1100, 10);
+    for (const v of vars.filter(v => pred(v.name))) {
+      const cell = al('VERTICAL', v.name, 6); const sw = figma.createRectangle(); sw.resize(120, 72); sw.cornerRadius = 14; sw.fills = [paint(v)]; sw.strokes = [{ type: 'SOLID', color: hex('#E5E7EB') }]; sw.strokeWeight = 1; cell.appendChild(sw);
+      const val = v.valuesByMode[Object.keys(v.valuesByMode)[0]];
+      cell.appendChild(await text(v.name, 'labelS', V.on)); cell.appendChild(await text('#' + [val.r, val.g, val.b].map(c => Math.round(c * 255).toString(16).padStart(2, '0')).join('').toUpperCase(), 'bodyS', V.onV));
+      g.appendChild(cell);
+    }
+    root.appendChild(g);
+  }
+  root.appendChild(await text('Typography', 'titleL', V.on));
+  const ramp = al('VERTICAL', 'Type ramp', 14);
+  for (const st of Object.values(TS)) {
+    const r = al('HORIZONTAL', st.name, 24); r.counterAxisAlignItems = 'CENTER';
+    const meta = await text(st.name + '\n' + st.fontSize + '/' + Math.round(st.lineHeight.value) + ' · ' + st.fontName.style, 'labelS', V.onV, 200); r.appendChild(meta);
+    const sample = figma.createText(); await sample.setTextStyleIdAsync(st.id); sample.characters = 'หยุด! สายนี้คือมิจฉาชีพ ScamSense 1441'; sample.fills = [paint(V.on)]; r.appendChild(sample);
+    ramp.appendChild(r);
+  }
+  root.appendChild(ramp);
+}
+
+// ------------------------------------------------------------------ main
+(async () => {
+  try {
+    for (const s of ['Bold', 'SemiBold', 'Medium', 'Regular']) await figma.loadFontAsync({ family: FONT, style: s });
+  } catch (e) {
+    figma.closePlugin('ไม่พบฟอนต์ IBM Plex Sans Thai — เปิดใน Figma ที่ต่ออินเทอร์เน็ต แล้วลองใหม่'); return;
+  }
+  try {
+    const pages = await setupPages();
+    await createTokens();
+    // components (on their page, or to the right of the screens when pages are limited)
+    await setPage(pages.components);
+    const baseX = pages.shared ? 3200 : 0;
+    const { right } = createIcons(baseX, 0);
+    let x = await createComponentsA(right + 80);
+    await createComponentsB(x);
+    // screens
+    await setPage(pages.screens);
+    await buildScreens();
+    const links = await wire(pages.screens);
+    // foundations
+    await setPage(pages.foundations);
+    await foundations(pages.shared ? 3200 : 0, pages.shared ? 2600 : 0);
+    await setPage(pages.screens);
+    figma.viewport.scrollAndZoomIntoView(pages.screens.children.filter(n => n.type === 'FRAME'));
+    figma.closePlugin('ScamSense: สร้างเสร็จแล้ว — 17 หน้าจอ, ' + links + ' interaction, 4 flow (กด ▶ Present)');
+  } catch (e) {
+    figma.closePlugin('ScamSense: หยุดทำงาน — ' + (e && e.message ? e.message : e));
+  }
+})();

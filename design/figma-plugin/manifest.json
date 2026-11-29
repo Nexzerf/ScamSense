@@ -1,6 +1,6 @@
 {
-  "name": "ScamSense – Finish design file",
-  "id": "scamsense-finish-design-file",
+  "name": "ScamSense – App design",
+  "id": "scamsense-app-design",
   "api": "1.0.0",
   "main": "code.js",
   "editorType": ["figma"],
