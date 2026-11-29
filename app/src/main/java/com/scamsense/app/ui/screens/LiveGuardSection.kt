@@ -368,7 +368,7 @@ private fun HelperStatus(running: Boolean, autoEnable: Boolean, onRefresh: () ->
         starting -> "กำลังเริ่ม…"
         off -> "\"การแก้ไขข้อบกพร่องแบบไร้สาย\" ปิดอยู่ เปิดครั้งเดียวแล้วกลับมาที่นี่"
         tried && blocker == com.scamsense.app.livecall.adb.BuiltInShell.Blocker.NO_WIFI -> "ต้องต่อ Wi‑Fi เพื่อเริ่มตัวช่วย"
-        tried -> "เริ่มไม่สำเร็จ ลองอีกครั้ง หรือดูบันทึกการเชื่อมต่อ"
+        tried -> "ยังไม่ทำงาน ตอนนี้ใช้การเชื่อมต่อโดยตรงแทน (ต้องเปิดการแก้ไขข้อบกพร่องแบบไร้สายไว้)"
         else -> "ยังไม่ทำงาน"
     })
     if (!running) {

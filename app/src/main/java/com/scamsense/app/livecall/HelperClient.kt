@@ -114,13 +114,31 @@ object HelperClient {
      * Shell command that starts the helper detached from the ADB session (new session via
      * setsid when the phone has it), so it outlives Wireless debugging being switched off.
      */
-    fun startCommand(apk: String, appUid: Int, version: Int, token: String): String? {
-        if ('\'' in apk || !token.all { it.isLetterOrDigit() }) return null
+    /**
+     * [detach] = "setsid" (new session, first choice) or "nohup" (ignore hang-up; fallback for
+     * phones where the setsid start does not survive the ADB command ending).
+     */
+    fun startCommand(apk: String, appUid: Int, version: Int, token: String, detach: String = "setsid"): String? {
+        if ('\'' in apk || !token.all { it.isLetterOrDigit() } || detach !in setOf("setsid", "nohup")) return null
         // CLASSPATH must be exported: as a "VAR=value" prefix it only works as the first word,
         // and setsid/nohup in front would try to run "CLASSPATH=..." as a program.
-        val launch = "app_process /system/bin --nice-name=scamsense_shell ${ShellDaemon::class.java.name} $appUid $version $token"
-        return "export CLASSPATH='$apk'; S=\$(command -v setsid || command -v nohup); " +
-            "( \$S $launch </dev/null >$LOG 2>&1 & ) ; echo started"
+        return "export CLASSPATH='$apk'; cd /data/local/tmp; " +
+            "( $detach ${launch(appUid, version, token)} </dev/null >$LOG 2>&1 & ) ; echo started"
+    }
+
+    private fun launch(appUid: Int, version: Int, token: String) =
+        "/system/bin/app_process /system/bin --nice-name=scamsense_shell ${ShellDaemon::class.java.name} $appUid $version $token"
+
+    /**
+     * Diagnostics when the helper does not come up: its log file, whether it runs, a
+     * 4-second foreground run (shows its output or crash directly) and the crash log.
+     */
+    fun probeCommand(apk: String, appUid: Int, version: Int, token: String): String? {
+        if ('\'' in apk || !token.all { it.isLetterOrDigit() }) return null
+        return "echo \"logfile: \$(ls -l $LOG 2>&1)\"; tail -n 4 $LOG 2>&1; " +
+            "echo \"pid: \$(pidof scamsense_shell || echo none)\"; " +
+            "export CLASSPATH='$apk'; timeout 4 ${launch(appUid, version, token)} 2>&1 | head -n 6; echo \"probe exit: \$?\"; " +
+            "logcat -d -b crash -t 40 2>/dev/null | grep -i -A2 -E 'scamsense|ShellDaemon' | tail -n 6"
     }
 
     /** The helper's own output (start-up errors); readable over ADB for the connection log. */

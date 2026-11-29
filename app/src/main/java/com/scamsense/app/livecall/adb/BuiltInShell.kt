@@ -303,24 +303,30 @@ object BuiltInShell {
         if (running == com.scamsense.app.BuildConfig.VERSION_CODE) { lastBlocker = Blocker.NONE; return true }
         if (running != null) { AdbLog.add("helper: replacing version $running"); client.quit(app); Thread.sleep(400) }
         if (!isPaired(app)) return false
-        val cmd = client.startCommand(app.applicationInfo.sourceDir, app.applicationInfo.uid, com.scamsense.app.BuildConfig.VERSION_CODE, client.token(app))
-            ?: return false
-        val out = adbShell(app, cmd, 8_000)
-        // app_process can take several seconds to start on low-end phones.
-        repeat(60) {
-            Thread.sleep(250)
-            if (client.isRunning(app)) {
-                AdbLog.add("helper: started")
-                lastBlocker = Blocker.NONE
-                // Shell is at hand: also make sure we can re-enable Wireless debugging after reboots.
-                ensureSecureSettingsGrant(app)
-                return true
+        val apk = app.applicationInfo.sourceDir; val uid = app.applicationInfo.uid
+        val ver = com.scamsense.app.BuildConfig.VERSION_CODE; val token = client.token(app)
+        for (detach in listOf("setsid", "nohup")) {
+            val cmd = client.startCommand(apk, uid, ver, token, detach) ?: return false
+            val out = adbShell(app, cmd, 8_000)
+            if (out == null) { AdbLog.add("helper: did not start (no adb connection)"); return false }
+            // app_process can take several seconds to start on low-end phones.
+            repeat(48) {
+                Thread.sleep(250)
+                if (client.isRunning(app)) {
+                    AdbLog.add("helper: started ($detach)")
+                    lastBlocker = Blocker.NONE
+                    // Shell is at hand: also make sure we can re-enable Wireless debugging after reboots.
+                    ensureSecureSettingsGrant(app)
+                    return true
+                }
             }
+            AdbLog.add("helper: did not start with $detach (${out.trim().take(60)})")
         }
-        AdbLog.add("helper: did not start (${out?.trim()?.take(120) ?: "no adb connection"})")
-        // Why: the helper's own output and whether its process exists.
-        adbShell(app, "tail -n 6 ${com.scamsense.app.livecall.HelperClient.LOG} 2>&1; ps -A -o PID,NAME 2>/dev/null | grep scamsense_shell", 6_000)
-            ?.lines()?.filter { it.isNotBlank() }?.take(8)?.forEach { AdbLog.add("helper log: ${it.trim().take(160)}") }
+        // Why: the helper's own output, whether it runs, a short foreground run and the crash log.
+        val probe = client.probeCommand(apk, uid, ver, token)?.let { adbShell(app, it, 15_000) }
+        if (probe == null) AdbLog.add("helper log: (no adb shell)")
+        else probe.lines().filter { it.isNotBlank() }.take(16).ifEmpty { listOf("(empty)") }
+            .forEach { AdbLog.add("helper log: ${it.trim().take(180)}") }
         return false
     }
 

@@ -34,6 +34,7 @@ object ShellDaemon {
     @Keep
     @JvmStatic
     fun main(args: Array<String>) {
+        System.err.println("scamsense helper: starting (pid ${android.os.Process.myPid()}, ${args.size} args)")
         val appUid = args.getOrNull(0)?.toIntOrNull() ?: exitProcess(64)
         val version = args.getOrNull(1)?.toIntOrNull() ?: 0
         val token = args.getOrNull(2)?.takeIf { it.length >= 16 } ?: exitProcess(64)
