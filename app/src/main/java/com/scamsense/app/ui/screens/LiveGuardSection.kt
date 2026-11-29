@@ -136,7 +136,7 @@ fun LiveGuardSection(
     val context = LocalContext.current
     val phoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onRefresh() }
 
-    com.scamsense.app.ui.components.StepHeader(if (com.scamsense.app.Features.AI_CALL_ASSISTANT) 3 else 2, "ฟังระหว่างคุย (ทดลอง)", done = settings.liveGuardEnabled && state.ready,
+    com.scamsense.app.ui.components.StepHeader(if (com.scamsense.app.Features.AI_CALL_ASSISTANT) 3 else 2, "ฟังระหว่างคุย", done = settings.liveGuardEnabled && state.ready,
         modifier = Modifier.enterUp(5))
     Card(
         modifier = Modifier.enterUp(5),
@@ -231,10 +231,6 @@ fun LiveGuardSection(
                     }
                 }
             }
-            TextButton(
-                onClick = { com.scamsense.app.livecall.ScamAlert.demo(context, settings.caregiverName, settings.caregiverPhone, settings.caregiverEmail) },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text("ลองดูหน้าจอเตือน", style = MaterialTheme.typography.labelLarge) }
             Spacer(Modifier.height(12.dp))
 
             // ---- speech model

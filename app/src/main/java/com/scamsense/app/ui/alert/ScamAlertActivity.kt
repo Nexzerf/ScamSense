@@ -118,12 +118,12 @@ class ScamAlertActivity : ComponentActivity() {
                 ScamAlertContent(
                     s,
                     onHangUp = {
-                        if (s.demo) ScamAlert.update { it.copy(phase = Phase.HUNG_UP) } else service(hangUp = true)
+                        service(hangUp = true)
                     },
                     onKeepTalking = {
-                        if (s.demo) ScamAlert.update { it.copy(phase = Phase.WARNING) } else service(hangUp = false)
+                        service(hangUp = false)
                     },
-                    onCountdownDone = { if (s.demo) ScamAlert.update { it.copy(phase = Phase.HUNG_UP) } },
+                    onCountdownDone = {},
                     onCallCaregiver = { Intents.dial(this, s.caregiverPhone) },
                     onEmailCaregiver = {
                         runCatching { startActivity(CaregiverAlert.emailIntent(s.caregiverEmail, s.message)) }
@@ -143,7 +143,7 @@ class ScamAlertActivity : ComponentActivity() {
 
     private fun close(s: ScamAlert.State) {
         // While the call is still on, keep the state so the notification can reopen it.
-        if (s.callOver || s.demo || s.phase == Phase.HANG_UP_FAILED) ScamAlert.dismiss()
+        if (s.callOver || s.phase == Phase.HANG_UP_FAILED) ScamAlert.dismiss()
         finish()
     }
 
@@ -298,10 +298,6 @@ fun ScamAlertContent(
                         Text("ปิด", style = MaterialTheme.typography.titleSmall, color = Color.White)
                     }
                 }
-            }
-            if (s.demo) {
-                Text("ตัวอย่างหน้าจอเตือน (ไม่มีการโทรหรือส่งข้อความจริง)", style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
     }

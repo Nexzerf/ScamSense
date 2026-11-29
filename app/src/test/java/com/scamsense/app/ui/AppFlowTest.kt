@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Looper
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -30,6 +31,8 @@ import java.time.Duration
 class AppFlowTest {
 
     @get:Rule val compose = createEmptyComposeRule()
+
+    private companion object { const val HOME_TAB = "หน้าหลัก" }
 
     private lateinit var activity: MainActivity
 
@@ -73,6 +76,25 @@ class AppFlowTest {
         compose.onNodeWithContentDescription("ประวัติ").performClick()
         waitForText("ทั้งหมด 1")
         screenshot("21_flow_history")
+    }
+
+    /** Regression: Home's gear opened Settings on top of Home, and the Home tab could not come back. */
+    @Test fun settingsFromGearThenHomeTabReturnsHome() {
+        waitForText("แตะแล้วพูด")
+        // Gear (top right) and the Settings tab share the label; either must behave as a tab.
+        compose.onAllNodesWithContentDescription("ตั้งค่า")[0].performClick()
+        waitForText("ผู้ดูแล / ลูกหลาน")
+        compose.onNodeWithContentDescription(HOME_TAB).performClick()
+        waitForText("แตะแล้วพูด")
+        // And again: History, then back Home, then Settings via the gear once more.
+        compose.onNodeWithContentDescription("ประวัติ").performClick()
+        waitForText("ประวัติ")
+        compose.onNodeWithContentDescription(HOME_TAB).performClick()
+        waitForText("แตะแล้วพูด")
+        compose.onAllNodesWithContentDescription("ตั้งค่า")[0].performClick()
+        waitForText("ผู้ดูแล / ลูกหลาน")
+        activity.onBackPressedDispatcher.onBackPressed()
+        waitForText("แตะแล้วพูด")
     }
 
     @Test fun emptyPhoneInputShowsFriendlyError() {

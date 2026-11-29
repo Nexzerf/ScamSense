@@ -44,8 +44,6 @@ object ScamAlert {
         val sms: CaregiverStatus = CaregiverStatus.OFF,
         /** The message sent (or to send) to the caregiver. */
         val message: String = "",
-        /** Preview from the setup screen: buttons don't touch a real call. */
-        val demo: Boolean = false,
     ) {
         val callOver get() = phase == Phase.HUNG_UP || phase == Phase.CALL_ENDED
     }
@@ -71,20 +69,4 @@ object ScamAlert {
 
     fun fullScreenIntent(context: Context): PendingIntent =
         PendingIntent.getActivity(context, 77, intent(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-
-    /** Preview for the family during setup. */
-    fun demo(context: Context, caregiverName: String, caregiverPhone: String, caregiverEmail: String) {
-        val now = System.currentTimeMillis()
-        post(
-            State(
-                caller = "02-123-4567", reason = "อ้างเป็นเจ้าหน้าที่ตำรวจ และให้โอนเงินไป \"บัญชีปลอดภัย\"",
-                scamType = "แก๊งคอลเซ็นเตอร์อ้างเป็นตำรวจ", score = 96, phase = Phase.COUNTDOWN, hangUpAt = now + 5_000,
-                caregiverName = caregiverName, caregiverPhone = caregiverPhone, caregiverEmail = caregiverEmail,
-                sms = if (caregiverPhone.isBlank()) CaregiverStatus.NO_CAREGIVER else CaregiverStatus.SENT,
-                message = CaregiverAlert.message("02-123-4567", "แก๊งคอลเซ็นเตอร์อ้างเป็นตำรวจ", now, true),
-                demo = true,
-            ),
-        )
-        show(context)
-    }
 }

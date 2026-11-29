@@ -162,6 +162,21 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
         vm.consumeSharedText()
     }
 
+    /**
+     * Switches bottom tabs. Every way into a tab (tab bar, Home's gear, links on other
+     * screens) must use this: pushing a tab onto Home's stack made Home's saved state
+     * include it, so the Home tab kept reopening Settings.
+     */
+    fun selectTab(r: String) {
+        // Leave any non-tab page first, so it is not saved as part of Home's tab state.
+        if (tabs.none { it.route == nav.currentDestination?.route }) nav.popBackStack(Routes.HOME, inclusive = false)
+        nav.navigate(r) {
+            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val isTab = tabs.any { it.route == route }
@@ -172,13 +187,7 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
                 FloatingTabBar(
                     tabs = tabs.map { Triple(it.route, it.label, it.icon) },
                     selected = route,
-                    onSelect = { r ->
-                        nav.navigate(r) {
-                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onSelect = ::selectTab,
                 )
             }
         },
@@ -207,15 +216,9 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
                     onTransaction = { nav.navigate(Routes.TRANSACTION) },
                     onCallHotline = { if (!Intents.dial(context, Intents.AOC_HOTLINE)) toast("เครื่องนี้โทรออกไม่ได้ กรุณาโทร 1441 จากโทรศัพท์") },
                     onCallCaregiver = { if (!Intents.dial(context, settings.caregiverPhone)) toast("ไม่พบแอปโทรศัพท์") },
-                    onOpenSettings = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } },
+                    onOpenSettings = { selectTab(Routes.SETTINGS) },
                     onOpenCallGuard = { nav.navigate(Routes.CALL_GUARD) },
-                    onOpenHistory = {
-                        nav.navigate(Routes.HISTORY) {
-                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onOpenHistory = { selectTab(Routes.HISTORY) },
                     onOpenResult = { vm.openHistoryItem(it) },
                 )
             }
@@ -225,12 +228,7 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
                     saveHistory = settings.saveHistory,
                     onOpen = { vm.openHistoryItem(it) },
                     onClearAll = { vm.clearHistory(); toast("ลบประวัติแล้ว") },
-                    onStartCheck = {
-                        nav.navigate(Routes.HOME) {
-                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                        }
-                    },
+                    onStartCheck = { selectTab(Routes.HOME) },
                 )
             }
             composable(Routes.SETTINGS) {
@@ -299,7 +297,7 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
                         val ok = Intents.smsCaregiver(context, settings.caregiverPhone, Intents.buildReport(r, settings.caregiverName))
                         if (!ok) toast("ไม่พบแอปส่งข้อความในเครื่องนี้")
                     },
-                    onSetupCaregiver = { nav.navigate(Routes.SETTINGS) { popUpTo(Routes.HOME); launchSingleTop = true } },
+                    onSetupCaregiver = { selectTab(Routes.SETTINGS) },
                     onShare = { if (!Intents.shareText(context, Intents.buildReport(r))) toast("ไม่พบแอปสำหรับส่งต่อ") },
                     onCallHotline = { if (!Intents.dial(context, Intents.AOC_HOTLINE)) toast("เครื่องนี้โทรออกไม่ได้ กรุณาโทร 1441") },
                     onBlockNumber = { vm.blockNumber(it); toast("บันทึกเบอร์ $it ว่าเป็นมิจฉาชีพแล้ว") },
