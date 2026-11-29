@@ -37,6 +37,22 @@ object Intents {
         return start(context, intent)
     }
 
+    /**
+     * Opens the first settings screen this phone has, falling back to the main Settings app.
+     * Some OEM builds (ColorOS, MIUI) lack a few of the standard screens, so a tap on a
+     * "open settings" button must never silently do nothing. Shows a short message when even
+     * Settings cannot open.
+     */
+    fun openSettings(context: Context, vararg intents: Intent): Boolean {
+        val chain = intents.toList() + Intent(android.provider.Settings.ACTION_SETTINGS)
+        val ok = chain.any { start(context, it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        if (!ok) android.widget.Toast.makeText(context, "เปิดการตั้งค่าไม่ได้ กรุณาเปิดแอปตั้งค่าเอง", android.widget.Toast.LENGTH_LONG).show()
+        return ok
+    }
+
+    fun openSettings(context: Context, vararg actions: String): Boolean =
+        openSettings(context, *actions.map { Intent(it) }.toTypedArray())
+
     fun shareText(context: Context, text: String, title: String = "ส่งต่อผลการตรวจ"): Boolean {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         return start(context, Intent.createChooser(send, title))

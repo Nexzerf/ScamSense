@@ -87,6 +87,7 @@ object BuiltInShell {
     fun forget(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { clear() }
         synchronized(lock) { runCatching { manager?.close() }; manager = null }
+        PairingService.reset()
         AdbLog.add("forgot pairing")
     }
 
@@ -265,6 +266,7 @@ object BuiltInShell {
         return Settings.Global.getInt(cr, "adb_wifi_enabled", 0) == 1
     }
 
+    @Suppress("DEPRECATION") // allNetworks: still the simplest check across API 23–35
     fun onWifi(context: Context): Boolean {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
         return cm.allNetworks.any { n -> cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }

@@ -250,8 +250,8 @@ private inline fun <reified T : Enum<T>> enumOr(name: String?, default: T): T =
 
 private fun JSONArray?.toStringList(max: Int): List<String> {
     if (this == null) return emptyList()
-    return (0 until minOf(length(), max)).mapNotNull { optString(it, null) }
+    return (0 until minOf(length(), max)).mapNotNull { i -> if (isNull(i)) null else optString(i) }
 }
 
 private fun JSONObject.optNullableString(key: String): String? =
-    if (isNull(key)) null else optString(key, null)
+    if (!has(key) || isNull(key)) null else optString(key)

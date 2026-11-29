@@ -189,11 +189,16 @@ fun LiveGuardSection(
                 // Sideloaded safety feature (not on Play): the exemption is what lets Android 12+
                 // start the call listener when a scam call arrives.
                 @android.annotation.SuppressLint("BatteryLife")
-                val ok = runCatching {
-                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        android.net.Uri.fromParts("package", context.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-                ok.onFailure { onRefresh() }
+                val ask = android.content.Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.fromParts("package", context.packageName, null))
+                // Some OEMs block the direct prompt: fall back to the battery list, then app info.
+                com.scamsense.app.util.Intents.openSettings(
+                    context, ask,
+                    android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", context.packageName, null)),
+                )
+                onRefresh()
             }
             Spacer(Modifier.height(12.dp))
 
@@ -537,9 +542,7 @@ private fun PairingWizard(onClose: () -> Unit, requestCode: () -> Unit) {
     val wifi = remember(tick) { com.scamsense.app.livecall.adb.BuiltInShell.onWifi(context) }
     val done = pairing is com.scamsense.app.livecall.adb.PairingService.State.Done
     LaunchedEffect(done) { if (done) step = 4 }
-    fun open(action: String) = runCatching {
-        context.startActivity(android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
+    fun open(action: String) = com.scamsense.app.util.Intents.openSettings(context, action)
     val steps = listOf(
         com.scamsense.app.ui.components.WizardStep(
             Icons.Rounded.Info, "เปิดโหมดนักพัฒนา",

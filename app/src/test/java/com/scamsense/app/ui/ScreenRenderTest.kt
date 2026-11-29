@@ -229,6 +229,38 @@ class ScreenRenderTest {
         )
     }
 
+    // ---- QA: extra-large text and dark variants, to catch clipped or overflowing text
+    @Test fun resultDangerXl() = shoot("30_result_xl", scale = TextScale.EXTRA_LARGE.factor) {
+        ResultScreen(result(CheckType.MESSAGE, dangerMsg), caregiver, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test fun transactionXl() = shoot("31_transaction_xl", scale = TextScale.EXTRA_LARGE.factor) { TransactionScreen(false, {}, {}) }
+
+    @Test fun settingsXl() = shoot("32_settings_xl", scale = TextScale.EXTRA_LARGE.factor) { SettingsScreen(caregiver, {}, {}) }
+
+    @Test fun settingsDark() = shoot("33_settings_dark", dark = true) { SettingsScreen(caregiver, {}, {}) }
+
+    @Test fun historyDark() = shoot("34_history_dark", dark = true) {
+        HistoryScreen(listOf(result(CheckType.MESSAGE, dangerMsg), result(CheckType.MESSAGE, parcelMsg)), true, {}, {})
+    }
+
+    @Test fun liveGuardXl() = shoot("35_live_guard_xl", scale = TextScale.EXTRA_LARGE.factor) {
+        androidx.compose.foundation.layout.Column(
+            androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp),
+        ) {
+            LiveGuardSection(
+                AppSettings(),
+                LiveGuardState(supported = true, shizuku = ShizukuGate.Status.NOT_INSTALLED, phonePermission = false,
+                    modelInstalled = false, nativeAvailable = true),
+                downloadProgress = null, onUpdate = {}, onDownloadModel = {}, onRefresh = {},
+            )
+        }
+    }
+
+    @Test fun callGuardDark() = shoot("36_call_guard_dark", dark = true) {
+        CallGuardScreen(AppSettings(), false, {}, { _, _ -> }, {}, {}, {}, {})
+    }
+
     @Test fun checkScreenExampleChipFillsText() {
         var analyzed: String? = null
         compose.setContent {

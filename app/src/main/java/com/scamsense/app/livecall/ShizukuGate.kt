@@ -56,11 +56,11 @@ object ShizukuGate {
     }
 
     /** Opens Developer options, where Wireless debugging lives. */
-    fun openDeveloperOptions(context: Context): Boolean = runCatching {
-        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
-            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
-        true
-    }.getOrDefault(false)
+    fun openDeveloperOptions(context: Context): Boolean = com.scamsense.app.util.Intents.openSettings(
+        context,
+        android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,
+        android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS,
+    )
 
     fun launchShizukuApp(context: Context): Boolean = runCatching {
         val i = context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE) ?: return false

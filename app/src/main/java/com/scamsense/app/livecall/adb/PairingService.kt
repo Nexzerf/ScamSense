@@ -88,6 +88,9 @@ class PairingService : Service() {
         /** For the setup screen. */
         val state: StateFlow<State> = _state.asStateFlow()
 
+        /** Back to Idle, e.g. after the pairing is forgotten, so the setup guide starts over. */
+        fun reset() { _state.value = State.Idle }
+
         /** Shows the "type the pairing code here" notification. */
         fun requestCode(context: Context) {
             // Wireless debugging (and so pairing) exists from Android 11.

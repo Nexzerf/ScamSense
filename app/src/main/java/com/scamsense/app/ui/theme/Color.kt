@@ -25,13 +25,13 @@ val InkLight = Color(0xFF0B1530)
 val InkMutedLight = Color(0xFF5B6475)
 val SurfaceLight = Color(0xFFFFFFFF)
 val BackgroundLight = Color(0xFFF4F5F7)
-val OutlineLight = Color(0xFFD6DAE1)
+val OutlineLight = Color(0xFFA9B0BD) // ~2.3:1 on white: unchecked circles and off switches stay visible
 
 val InkDark = Color(0xFFE9EEF9)
 val InkMutedDark = Color(0xFFA9B5CF)
 val SurfaceDark = Color(0xFF101D3E)
 val BackgroundDark = Navy950
-val OutlineDark = Color(0xFF26375F)
+val OutlineDark = Color(0xFF6A7AA0) // readable on the navy cards
 
 /** Deep two-tone background + glow accent for a verdict hero (text on it is white). */
 @Immutable

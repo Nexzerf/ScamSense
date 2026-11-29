@@ -24,11 +24,11 @@ import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.PhoneCallback
+import androidx.compose.material.icons.automirrored.rounded.PhoneCallback
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SmartToy
 import androidx.compose.material.icons.rounded.Voicemail
-import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -129,9 +129,9 @@ private data class OutcomeStyle(val label: String, val icon: ImageVector, val co
 @Composable
 private fun styleFor(o: CallOutcome): OutcomeStyle = when (o) {
     CallOutcome.BLOCKED -> OutcomeStyle("วางสายมิจฉาชีพให้แล้ว", Icons.Rounded.CallEnd, riskColors(RiskLevel.DANGEROUS))
-    CallOutcome.CONNECTED -> OutcomeStyle("ปลอดภัย โอนสายให้แล้ว", Icons.Rounded.PhoneCallback, riskColors(RiskLevel.SAFE))
+    CallOutcome.CONNECTED -> OutcomeStyle("ปลอดภัย โอนสายให้แล้ว", Icons.AutoMirrored.Rounded.PhoneCallback, riskColors(RiskLevel.SAFE))
     CallOutcome.MESSAGE_TAKEN -> OutcomeStyle("น่าสงสัย รับฝากข้อความไว้", Icons.Rounded.Voicemail, riskColors(RiskLevel.SUSPICIOUS))
-    CallOutcome.NO_SPEECH -> OutcomeStyle("ไม่มีเสียงตอบ วางสายแล้ว", Icons.Rounded.VolumeOff, riskColors(RiskLevel.SUSPICIOUS))
+    CallOutcome.NO_SPEECH -> OutcomeStyle("ไม่มีเสียงตอบ วางสายแล้ว", Icons.AutoMirrored.Rounded.VolumeOff, riskColors(RiskLevel.SUSPICIOUS))
 }
 
 @Composable

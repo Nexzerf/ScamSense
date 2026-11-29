@@ -42,6 +42,7 @@ object ShellMain {
 
         // The framework expects a main looper and an ActivityThread with an Application
         // in the process; a bare app_process has neither.
+        @Suppress("DEPRECATION") // app_process has no ActivityThread; a main looper is still needed
         runCatching { if (Looper.getMainLooper() == null) Looper.prepareMainLooper() }
         ShellApplication.install()
 

@@ -1,0 +1,260 @@
+package com.scamsense.app.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasScrollAction
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.scamsense.app.data.AppSettings
+import com.scamsense.app.ui.components.StepWizard
+import com.scamsense.app.ui.components.WizardStep
+import com.scamsense.app.ui.screens.HistoryScreen
+import com.scamsense.app.ui.screens.HomeScreen
+import com.scamsense.app.ui.screens.ResultScreen
+import com.scamsense.app.ui.screens.SettingsScreen
+import com.scamsense.app.ui.screens.TransactionScreen
+import com.scamsense.app.ui.theme.ScamSenseTheme
+import com.scamsense.core.engine.AnalysisOutcome
+import com.scamsense.core.engine.CheckType
+import com.scamsense.core.engine.RiskLevel
+import com.scamsense.core.engine.RiskResult
+import com.scamsense.core.engine.ScamAnalyzer
+import com.scamsense.core.engine.TransactionInput
+import com.scamsense.core.engine.TransactionSituation
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/**
+ * QA pass: drives every interactive flow the way a user would (tap, type, go back) and
+ * checks the callbacks and visible state, so no step silently does nothing.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+class QaFlowTest {
+
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val analyzer = ScamAnalyzer()
+    private val caregiver = AppSettings(caregiverName = "ลูกสาว สมใจ", caregiverPhone = "0812345678")
+    private val dangerMsg = "ติดต่อจากสถานีตำรวจ บัญชีของท่านพัวพันคดีฟอกเงิน ต้องโอนเงินไปบัญชีปลอดภัยเพื่อตรวจสอบ ห้ามวางสาย ห้ามบอกใคร"
+
+    private fun result(type: CheckType, text: String): RiskResult =
+        (analyzer.analyze(type, text) as AnalysisOutcome.Success).result
+
+    private fun show(dark: Boolean = false, content: @Composable () -> Unit) {
+        compose.setContent {
+            ScamSenseTheme(darkTheme = dark) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Box(Modifier.fillMaxSize()) { content() } }
+            }
+        }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.waitForIdle()
+    }
+
+    // ------------------------------------------------------------------ step wizard
+
+    @Test fun wizardNextBackAndBlockedStep() {
+        var finished = false
+        var closed = false
+        show {
+            StepWizard(
+                "ทดสอบ",
+                listOf(
+                    WizardStep(Icons.Rounded.Info, "ขั้นแรก", "ทำสิ่งนี้"),
+                    WizardStep(Icons.Rounded.Info, "ขั้นรอ", "รอก่อน", canProceed = false, waitingLabel = "กำลังรอ"),
+                    WizardStep(Icons.Rounded.Info, "ขั้นสุดท้าย", "จบ"),
+                ),
+                onClose = { closed = true },
+                onFinish = { finished = true },
+            )
+        }
+        compose.onNodeWithText("ขั้นที่ 1 จาก 3").assertIsDisplayed()
+        compose.onNodeWithText("ถัดไป").performClick()
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithText("ขั้นรอ").assertIsDisplayed()
+        // A step that is not done yet must not let the user skip ahead.
+        compose.onNodeWithText("กำลังรอ").assertIsNotEnabled()
+        compose.onNodeWithText("ย้อนกลับ").performClick()
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithText("ขั้นแรก").assertIsDisplayed()
+        compose.onNodeWithContentDescription("ปิด").performClick()
+        assertTrue(closed)
+        assertFalse(finished)
+    }
+
+    @Test fun wizardFinishOnLastStep() {
+        var finished = false
+        show {
+            StepWizard("ทดสอบ", listOf(WizardStep(Icons.Rounded.Info, "เดียว", "ข้อเดียว")), onClose = {}, onFinish = { finished = true })
+        }
+        compose.onNodeWithText("เสร็จแล้ว").assertIsEnabled().performClick()
+        assertTrue(finished)
+    }
+
+    // ------------------------------------------------------------------ transaction pages
+
+    @Test fun transactionWalksAllPagesAndSendsAnswers() {
+        var sent: TransactionInput? = null
+        show { TransactionScreen(analyzing = false, onAnalyze = { sent = it }, onBack = {}) }
+        compose.onNodeWithText("ขั้นที่ 1 จาก 4").assertIsDisplayed()
+        compose.onNodeWithText("จำนวนเงิน (บาท)").performTextInput("5000")
+        compose.onNodeWithText("ถัดไป").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText("ไม่รู้จัก").performClick()
+        compose.onNodeWithText("ถัดไป").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        val first = TransactionSituation.entries.first()
+        compose.onNodeWithText(first.label).performClick()
+        compose.onNodeWithText("เลือกแล้ว 1 ข้อ").assertIsDisplayed()
+        compose.onNodeWithText("ถัดไป").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText("ประเมินความเสี่ยง").performClick()
+        val input = assertNotNullAndGet(sent)
+        assertEquals(5000.0, input.amount!!, 0.001)
+        assertFalse(input.knowsRecipientPersonally)
+        assertEquals(setOf(first), input.situations)
+    }
+
+    @Test fun transactionBackKeepsAnswers() {
+        show { TransactionScreen(analyzing = false, onAnalyze = {}, onBack = {}) }
+        compose.onNodeWithText("ถัดไป").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText("รู้จัก").performClick()
+        compose.onNodeWithText("ย้อนกลับ").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText("ขั้นที่ 1 จาก 4").assertIsDisplayed()
+    }
+
+    // ------------------------------------------------------------------ result actions
+
+    @Test fun dangerResultShowsWarningAndActionsWork() {
+        var hotline = 0; var share = 0; var notify = 0
+        show {
+            ResultScreen(result(CheckType.MESSAGE, dangerMsg), caregiver, {}, {}, { notify++ }, {}, { share++ }, { hotline++ }, {})
+        }
+        compose.onNodeWithText("หยุด! อย่าทำตามข้อความนี้").assertIsDisplayed()
+        compose.onNodeWithText("แจ้งเตือน ลูกสาว สมใจ").performClick()
+        compose.onNodeWithText("โทรสายด่วน 1441 (24 ชม.)").performClick()
+        compose.onNodeWithText("ส่งให้ลูกหลานดู").performClick()
+        assertEquals(1, notify); assertEquals(1, hotline); assertEquals(1, share)
+    }
+
+    @Test fun phoneResultReportOnce() {
+        val reported = mutableListOf<String>()
+        show { ResultScreen(result(CheckType.PHONE, "+855 12 345 678"), caregiver, {}, {}, {}, {}, {}, {}, { reported += it }) }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("รายงานว่าเบอร์นี้เป็นมิจฉาชีพ"))
+        compose.onNodeWithText("รายงานว่าเบอร์นี้เป็นมิจฉาชีพ").performClick()
+        compose.onNodeWithText("รายงานเบอร์นี้แล้ว").assertIsDisplayed().performClick() // second tap: no duplicate
+        assertEquals(1, reported.size)
+    }
+
+    @Test fun safeResultHasNoCaregiverAlertOrHotline() {
+        show { ResultScreen(result(CheckType.MESSAGE, "พรุ่งนี้แม่จะไปหาที่บ้านนะ ทำกับข้าวไว้ด้วย"), caregiver, {}, {}, {}, {}, {}, {}, {}) }
+        assertTrue(compose.onAllNodesWithText("แจ้งเตือน ลูกสาว สมใจ").fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodesWithText("หยุด! อย่าทำตามข้อความนี้").fetchSemanticsNodes().isEmpty())
+    }
+
+    // ------------------------------------------------------------------ home
+
+    @Test fun homeRowsOpenTheRightThings() {
+        val checks = mutableListOf<Pair<CheckType, Boolean>>()
+        var tx = 0; var history = 0; var opened: RiskResult? = null; var hotline = 0
+        val h = listOf(result(CheckType.MESSAGE, dangerMsg))
+        show {
+            HomeScreen(caregiver, h, { t, v -> checks += t to v }, { tx++ }, { hotline++ }, {}, {},
+                onOpenHistory = { history++ }, onOpenResult = { opened = it })
+        }
+        compose.onNodeWithContentDescription("แตะแล้วพูดสิ่งที่ได้รับ เพื่อตรวจ").performClick()
+        compose.onNodeWithText("พิมพ์หรือวางข้อความ").performClick()
+        compose.onNodeWithText("ลิงก์").performClick()
+        compose.onNodeWithText("เบอร์โทร").performClick()
+        compose.onNodeWithText("ก่อนโอนเงิน").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("ดูทั้งหมด"))
+        compose.onNodeWithText("ดูทั้งหมด").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("สายด่วน 1441"))
+        compose.onNodeWithText("สายด่วน 1441").performClick()
+        assertEquals(
+            listOf(CheckType.MESSAGE to true, CheckType.MESSAGE to false, CheckType.LINK to false, CheckType.PHONE to false),
+            checks,
+        )
+        assertEquals(1, tx); assertEquals(1, history); assertEquals(1, hotline)
+        assertTrue(opened == null) // only opened when a recent row is tapped
+    }
+
+    // ------------------------------------------------------------------ history
+
+    @Test fun historyFilterAndClearAll() {
+        var cleared = 0
+        val items = listOf(
+            result(CheckType.MESSAGE, dangerMsg).copy(analyzedAt = 3),
+            result(CheckType.MESSAGE, "พรุ่งนี้แม่จะไปหาที่บ้านนะ").copy(analyzedAt = 2),
+        )
+        show { HistoryScreen(items, true, {}, { cleared++ }) }
+        val dangerLabel = "อันตราย ${items.count { it.level == RiskLevel.DANGEROUS }}"
+        compose.onNodeWithText(dangerLabel).performClick()
+        compose.waitForIdle()
+        // Only the dangerous entry remains visible.
+        assertTrue(compose.onAllNodesWithText("พรุ่งนี้แม่จะไปหาที่บ้านนะ", substring = true).fetchSemanticsNodes().isEmpty())
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("ลบประวัติทั้งหมด"))
+        compose.onNodeWithText("ลบประวัติทั้งหมด").performClick()
+        compose.onNodeWithText("ลบ").performClick()
+        assertEquals(1, cleared)
+    }
+
+    // ------------------------------------------------------------------ settings
+
+    @Test fun settingsCaregiverValidationAndSave() {
+        var settings = AppSettings()
+        val saved = mutableListOf<String>()
+        show { SettingsScreen(settings, { settings = it(settings) }, { saved += it }) }
+        compose.onNodeWithText("เบอร์โทรผู้ดูแล").performTextInput("123")
+        compose.onNodeWithText("บันทึกผู้ดูแล").performClick()
+        compose.onNodeWithText("เบอร์โทรควรมี 9–15 หลัก").assertIsDisplayed()
+        assertTrue(saved.isEmpty())
+        compose.onNodeWithText("เบอร์โทรผู้ดูแล").performTextInput("4567890")
+        compose.onNodeWithText("บันทึกผู้ดูแล").performClick()
+        assertEquals("1234567890", settings.caregiverPhone)
+        assertEquals(listOf("บันทึกผู้ดูแลแล้ว"), saved)
+    }
+
+    @Test fun darkResult() {
+        show(dark = true) { ResultScreen(result(CheckType.MESSAGE, dangerMsg), caregiver, {}, {}, {}, {}, {}, {}, {}) }
+        compose.onNodeWithText("หยุด! อย่าทำตามข้อความนี้").assertIsDisplayed()
+    }
+
+    @Test fun darkTransaction() {
+        show(dark = true) { TransactionScreen(false, {}, {}) }
+        compose.onNodeWithText("ขั้นที่ 1 จาก 4").assertIsDisplayed()
+    }
+
+    @Test fun darkSettings() {
+        show(dark = true) { SettingsScreen(caregiver, {}, {}) }
+        compose.onNodeWithText("ตั้งค่า").assertIsDisplayed()
+    }
+
+    private fun <T : Any> assertNotNullAndGet(v: T?): T { assertNotNull(v); return v!! }
+}
