@@ -67,6 +67,6 @@ setTimeout(() => {
   const reactions = [...byId.values()].filter(n => n.reactions && n.reactions.length).length;
   console.log('pages:', figma.root.children.map(p => p.name).join(' | '));
   console.log('screens:', frames.length, '· nodes with reactions:', reactions);
-  if (!/สร้างเสร็จแล้ว/.test(msg) || frames.length !== 17) { console.error('FAILED'); process.exit(1); }
+  if (!/สร้างเสร็จแล้ว/.test(msg) || frames.length !== 30) { console.error('FAILED'); process.exit(1); }
   console.log('OK');
 }, 500);

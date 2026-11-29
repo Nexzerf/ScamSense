@@ -1,5 +1,5 @@
 // ScamSense — builds the whole app design in the open Figma file:
-// colour variables, text styles, icons, logo, components, 17 screens and the prototype.
+// colour variables, text styles, icons, logo, components, 30 screens and the prototype.
 // Run it in an empty design file (Figma desktop: Plugins → Development → Import plugin from manifest).
 // Mirrors the Android app (app/src/main/java/com/scamsense/app/ui).
 
@@ -347,7 +347,7 @@ async function stepHeader(n, title, done) { const r = al('HORIZONTAL', 'StepHead
 // ------------------------------------------------------------------ 6. screens
 const S = {}, HOT = {};
 async function buildScreens() {
-  const col = i => i * 480, ROW = [0, 1100, 2200];
+  const col = i => i * 480, ROW = [0, 1100, 2200, 3300, 4400];
   // 01 Splash
   const sp = screen('01 · Splash', col(0), ROW[0]); sp.primaryAxisAlignItems = 'CENTER'; sp.counterAxisAlignItems = 'CENTER'; sp.itemSpacing = 12; sp.paddingBottom = 40;
   const logo = figma.createFrame(); logo.name = 'Logo'; logo.resize(190, 190); logo.fills = [];
@@ -378,7 +378,10 @@ async function buildScreens() {
   HOT.seeAll = await text('ดูทั้งหมด', 'labelM', V.primary); rh.appendChild(HOT.seeAll); add(hb, rh);
   HOT.recent = add(hb, variant(C.history, 'Level=Danger').createInstance());
   add(hb, await text('การป้องกัน', 'titleM', V.on));
-  HOT.rowGuard = add(hb, row('ป้องกันสายโทร', 'ยังไม่เปิด', 'shield')); HOT.rowCare = add(hb, row('ผู้ดูแล', 'ลูกสาว สมใจ', 'family_restroom')); add(hb, row('สายด่วน 1441', 'ศูนย์ปราบปรามอาชญากรรมทางเทคโนโลยี', 'support_agent'));
+  HOT.rowGuard = add(hb, row('ป้องกันสายโทร', 'ยังไม่เปิด', 'shield')); HOT.rowApps = add(hb, row('ตรวจแอปในเครื่อง', 'หาแอปควบคุมเครื่องและแอปปลอม', 'app_shortcut'));
+  HOT.rowCare = add(hb, row('ผู้ดูแล', 'ลูกสาว สมใจ', 'family_restroom'));
+  HOT.rowScammed = add(hb, row('โดนหลอกแล้ว ทำอย่างไร', 'ทำตามทีละขั้น เพื่อมีโอกาสได้เงินคืน', 'healing'));
+  add(hb, row('สายด่วน 1441', 'โดนหลอกหรือไม่แน่ใจ โทรได้ 24 ชม.', 'support_agent'));
   HOT.homeTabs = tabBar(home, 'Home'); S.home = home;
 
   // 03 Check message
@@ -414,7 +417,7 @@ async function buildScreens() {
   const rd = await result('05 · Result – danger', col(4), 'Danger', 'หยุดก่อน! นี่คือรูปแบบของมิจฉาชีพ อย่าทำตาม อย่าโอนเงิน และอย่าให้ข้อมูลใด ๆ');
   add(rd.hero, await infoRow('ลักษณะ: แก๊งคอลเซ็นเตอร์อ้างเป็นตำรวจ'));
   add(rd.b, C.callout.createInstance()); add(rd.b, btn('Primary', 'แจ้งเตือน ลูกสาว สมใจ', 'chat'));
-  const acts = al('VERTICAL', 'Actions', 8); add(acts, row('โทรสายด่วน 1441 (24 ชม.)', null, 'call')); add(acts, row('ส่งให้ลูกหลานดู', null, 'share')); add(rd.b, acts);
+  const acts = al('VERTICAL', 'Actions', 8); add(acts, row('โทรสายด่วน 1441 (24 ชม.)', null, 'call')); HOT.resScammed = add(acts, row('โอนเงินไปแล้ว? ทำตามขั้นตอนนี้', null, 'healing')); add(acts, row('ส่งให้ลูกหลานดู', null, 'share')); add(rd.b, acts);
   add(rd.b, await text('ทำไมจึงได้ผลนี้', 'titleM', V.on));
   const why = al('VERTICAL', 'Signals', 8);
   for (const [t, dd] of [['อ้างเป็นเจ้าหน้าที่ / ตำรวจ', 'มิจฉาชีพมักอ้างเป็นหน่วยงานรัฐเพื่อให้กลัว'], ['ให้โอนเงินไป "บัญชีปลอดภัย"', 'ไม่มีหน่วยงานจริงขอให้โอนเงินเพื่อตรวจสอบ'], ['ห้ามวางสาย ห้ามบอกใคร', 'กดดันให้รีบและปิดบังคนรอบตัว']]) add(why, row(t, dd, 'error_outline', false));
@@ -438,6 +441,11 @@ async function buildScreens() {
   }
   add(sum, stats);
   const lock = al('HORIZONTAL', 'Privacy', 6); lock.counterAxisAlignItems = 'CENTER'; lock.appendChild(icon('lock', V.onV, 16)); lock.appendChild(await text('เข้ารหัส เก็บในเครื่องนี้เท่านั้น', 'labelS', V.onV)); add(sum, lock, false); add(hsb, sum);
+  const wk = card('Last 7 days', 6); add(wk, await text('7 วันที่ผ่านมา ScamSense ช่วยไว้ 6 ครั้ง', 'titleS', V.on));
+  for (const [l, n] of [['สายที่เข้าข่ายมิจฉาชีพ', '2'], ['ข้อความอันตรายที่ตรวจพบเอง', '3'], ['เตือนก่อนเปิดแอปธนาคาร', '1']]) {
+    const r = al('HORIZONTAL', 'Stat/' + l, 8); r.counterAxisAlignItems = 'CENTER'; const lt2 = await text(l, 'bodyM', V.onV); r.appendChild(lt2); lt2.layoutGrow = 1; r.appendChild(await text(n, 'titleS', V.primary)); add(wk, r);
+  }
+  add(hsb, wk);
   const filters = al('HORIZONTAL', 'Filters', 8); filters.layoutWrap = 'WRAP'; filters.counterAxisSpacing = 8;
   filters.appendChild(chip('ทั้งหมด 4', true)); filters.appendChild(chip('อันตราย 1', false, V.danger)); filters.appendChild(chip('น่าสงสัย 2', false, V.warn)); filters.appendChild(chip('ความเสี่ยงต่ำ 1', false, V.safe)); add(hsb, filters);
   add(hsb, await text('วันนี้', 'titleS', V.onV));
@@ -453,8 +461,13 @@ async function buildScreens() {
   person.appendChild(circle(52, V.primaryC, [await text('ล', 'titleL', V.onPrimaryC)]));
   const who = al('VERTICAL', 'Who'); who.appendChild(await text('ลูกสาว สมใจ', 'titleM', V.on)); who.appendChild(await text('0812345678', 'bodyL', V.onV)); who.appendChild(await text('somjai@gmail.com', 'bodyM', V.onV)); person.appendChild(who); who.layoutGrow = 1;
   const ed = btn('Text', 'แก้ไข', 'edit'); person.appendChild(ed); ed.layoutSizingHorizontal = 'HUG'; ed.paddingLeft = ed.paddingRight = 8; add(cg, person);
-  add(cg, await toggleRow('ส่ง SMS แจ้งอัตโนมัติ', 'เมื่อเจอสายมิจฉาชีพ จะส่งข้อความหาคนนี้ทันที', true)); add(sb, cg);
+  add(cg, await toggleRow('ส่ง SMS แจ้งอัตโนมัติ', 'เมื่อเจอสายมิจฉาชีพ จะส่งข้อความหาคนนี้ทันที', true));
+  add(cg, await toggleRow('ส่งสรุปรายสัปดาห์', 'ทุก 7 วัน บอกว่า ScamSense ช่วยกันอะไรไว้บ้าง', true)); add(sb, cg);
   add(sb, await text('ป้องกันสายโทร', 'titleM', V.on)); HOT.setGuard = add(sb, row('ยังไม่เปิด', 'กรองสาย และฟังระหว่างคุย', 'shield'));
+  add(sb, await text('ตรวจข้อความอัตโนมัติ', 'titleM', V.on));
+  const mg = card('Message guard', 10); add(mg, await toggleRow('ตรวจ SMS และข้อความแชทให้อัตโนมัติ', 'SMS, LINE, Messenger, WhatsApp — ตรวจในเครื่อง ไม่ส่งข้อความออกไปไหน', true));
+  add(mg, check(false, 'อ่านการแจ้งเตือนข้อความ', 'จำเป็น: เพื่อเห็นข้อความที่เข้ามา', 'mark_chat_read')); HOT.allowMsg = add(mg, btn('Outline', 'อนุญาต', 'mark_chat_read'));
+  add(mg, await text('ถ้าขึ้นว่า "การตั้งค่าที่จำกัด" ให้เปิดข้อมูลแอป ScamSense แตะ ⋮ มุมขวาบน แล้วเลือก "อนุญาตการตั้งค่าที่จำกัด" ก่อน', 'bodyS', V.onV, 335)); add(sb, mg);
   for (const [title, items] of [['ขนาดตัวอักษร', [['ปกติ', 'text_fields', false], ['ใหญ่', 'text_fields', true], ['ใหญ่มาก', 'text_fields', false]]], ['ธีม', [['ตามเครื่อง', 'brightness_auto', true], ['สว่าง', 'light_mode', false], ['มืด', 'dark_mode', false]]]]) {
     add(sb, await text(title, 'titleM', V.on)); const r = al('HORIZONTAL', title, 8);
     for (const [l, ic, sel] of items) { const c = variant(C.choice, 'Selected=' + sel).createInstance(); c.setProperties({ [P.ctLabel]: l, [P.ctIcon]: ICON[ic].id }); r.appendChild(c); c.layoutGrow = 1; }
@@ -465,11 +478,15 @@ async function buildScreens() {
 
   // 10 Call guard
   const g = screen('10 · Call guard', col(2), ROW[1], { scroll: true }); add(g, appBar('ป้องกันสายโทร', false)); const gb = body(g, 12);
-  const lvl = card('Protection level', 10); const lh = al('HORIZONTAL', 'Header'); const lt = await text('ระดับการป้องกัน', 'titleS', V.on); lh.appendChild(lt); lt.layoutGrow = 1; lh.appendChild(await text('พร้อม 1/2', 'labelM', V.primary)); add(lvl, lh);
+  const lvl = card('Protection level', 10); const lh = al('HORIZONTAL', 'Header'); const lt = await text('ระดับการป้องกัน', 'titleS', V.on); lh.appendChild(lt); lt.layoutGrow = 1; lh.appendChild(await text('พร้อม 2/3', 'labelM', V.primary)); add(lvl, lh);
   const pb = figma.createFrame(); pb.name = 'Bar'; pb.resize(335, 8); pb.cornerRadius = 4; fill(pb, V.surfaceV); const pbi = figma.createRectangle(); pbi.resize(167, 8); pbi.cornerRadius = 4; fill(pbi, V.primary); pb.appendChild(pbi); add(lvl, pb); add(gb, lvl);
   add(gb, await stepHeader(1, 'เปิดการกรองสาย', false));
   const s1 = card('Screening', 10); add(s1, check(false, 'กรองสายก่อนเครื่องดัง', 'ยังไม่ได้เปิด', 'shield')); add(s1, btn('Primary', 'เปิดการกรองสาย', 'shield'));
   add(s1, check(false, 'การแจ้งเตือน', 'เปิดเพื่อให้รู้ว่าบล็อกสายใดไป', 'notifications')); add(s1, btn('Outline', 'อนุญาตการแจ้งเตือน', 'notifications')); add(gb, s1);
+  add(gb, await text('เตือนก่อนโอนเงิน', 'titleS', V.onV));
+  const tg = card('Transfer guard', 10); add(tg, await toggleRow('เตือนเมื่อเปิดแอปธนาคารหลังสายน่าสงสัย', 'ภายใน 30 นาที จะขึ้นเตือนเต็มจอและแจ้งผู้ดูแล', true));
+  add(tg, check(true, 'รู้ว่าเปิดแอปใดอยู่', 'อนุญาตแล้ว', 'app_settings_alt')); add(tg, check(true, 'เตือนเต็มจอทับแอปธนาคาร', 'อนุญาตแล้ว', 'fullscreen'));
+  add(tg, check(true, 'กำลังเฝ้าระวังอยู่', 'ถึง 14:35 น. หลังสายที่ ScamSense ฟังแล้วเข้าข่ายมิจฉาชีพ', 'money_off')); add(gb, tg);
   add(gb, await stepHeader(2, 'ฟังระหว่างคุย', true));
   const s2 = card('Live listening', 6); add(s2, await text('ฟังเสียงปลายสายของเบอร์แปลก แล้วเตือนหรือวางสายให้ ไม่บันทึกเสียง', 'bodyM', V.onV, 335));
   for (const [t, dd, ic] of [['จับคู่ในแอปแล้ว', 'ทำครั้งเดียว ไม่ต้องจับคู่ใหม่', 'link'], ['ตัวช่วยฟังสาย', 'ทำงานอยู่ ไม่ต้องเชื่อมใหม่จนกว่าจะปิดเปิดเครื่อง', 'hearing'], ['รู้ว่ารับสายหรือวางสายแล้ว', 'อนุญาตแล้ว', 'call'], ['เริ่มฟังเองได้ทันทีที่มีสาย', 'อนุญาตแล้ว', 'battery_charging_full'], ['เตือนเต็มจอทับหน้าโทร', 'อนุญาตแล้ว', 'fullscreen'], ['โมเดลแปลงเสียงภาษาไทย', 'ติดตั้งแล้ว (133 MB)', 'hearing']]) add(s2, check(true, t, dd, ic));
@@ -566,10 +583,136 @@ async function buildScreens() {
   S.alert = await alertScreen('13 · Scam alert – countdown', col(4), false);
   S.hung = await alertScreen('14 · Scam alert – hung up', col(5), true);
 
+
+  // ================================================================ new protection features
+  const gradient = (a, b) => [{ type: 'GRADIENT_LINEAR', gradientTransform: [[0, 1, 0], [-1, 0, 1]], gradientStops: [{ position: 0, color: Object.assign(hex(a), { a: 1 }) }, { position: 1, color: Object.assign(hex(b), { a: 1 }) }] }];
+  const glassBox = (n2, gap) => { const f = al('VERTICAL', n2, gap || 2); pad(f, 16); f.cornerRadius = 22; f.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 0.14 }]; return f; };
+  async function solidBtn(label, accent, ic) { const b = al('HORIZONTAL', 'Button/' + label, 10); b.primaryAxisAlignItems = 'CENTER'; b.counterAxisAlignItems = 'CENTER'; b.paddingTop = b.paddingBottom = 18; b.cornerRadius = 32; b.fills = [WHITE]; if (ic) { const i2 = icon(ic, V.on, 24); for (const g2 of i2.findAll(n2 => n2.name === 'glyph')) g2.fills = [{ type: 'SOLID', color: hex(accent) }]; b.appendChild(i2); } const t = await text(label, 'titleM', null); t.fills = [{ type: 'SOLID', color: hex(accent) }]; b.appendChild(t); return b; }
+  async function ghostBtn(label, ic) { const b = al('HORIZONTAL', 'Button/' + label, 10); b.primaryAxisAlignItems = 'CENTER'; b.counterAxisAlignItems = 'CENTER'; b.paddingTop = b.paddingBottom = 14; b.cornerRadius = 28; b.strokes = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 0.7 }]; b.strokeWeight = 1.5; b.appendChild(icon(ic, 'white', 22)); b.appendChild(await text(label, 'titleS', 'white')); return b; }
+  async function bullet(parent, chars, color) { const r = al('HORIZONTAL', 'Bullet', 8); r.appendChild(await text('•', 'bodyL', color)); const t = await text(chars, 'bodyL', color); r.appendChild(t); t.layoutGrow = 1; t.textAutoResize = 'HEIGHT'; add(parent, r); return r; }
+
+  // 15/16 Stop before you transfer (over the bank app)
+  async function transferScreen(name, x, dangerous) {
+    const a = screen(name, x, ROW[3]); a.fills = gradient(dangerous ? '#C81E1E' : '#B45309', dangerous ? '#7F1212' : '#6B3006');
+    a.paddingTop = 36; a.paddingLeft = a.paddingRight = 24; a.paddingBottom = 24; a.itemSpacing = 12;
+    const brand2 = await text('ScamSense', 'titleS', 'white'); brand2.opacity = 0.85; add(a, brand2);
+    const mid = al('VERTICAL', 'Message', 10); mid.counterAxisAlignItems = 'CENTER'; mid.primaryAxisAlignItems = 'CENTER';
+    const o2 = circle(96, null, [icon('money_off', 'white', 54)]); o2.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 0.22 }];
+    const o1 = circle(128, null, [o2]); o1.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 0.16 }]; o1.name = 'Pulse'; mid.appendChild(o1);
+    const h = await text(dangerous ? 'หยุดก่อนโอนเงิน!' : 'ก่อนโอนเงิน ตรวจให้แน่ใจ', 'headM', 'white', 363); h.textAlignHorizontal = 'CENTER'; add(mid, h);
+    const sub = await text(dangerous ? 'คุณเพิ่งคุยกับเบอร์ 02-123-4567 เมื่อ 4 นาทีที่แล้ว ซึ่ง ScamSense ฟังแล้วเข้าข่ายมิจฉาชีพ แล้วกำลังเปิดแอป K PLUS'
+      : 'คุณเพิ่งรับสายจากเบอร์ที่ซ่อนไว้ เมื่อสักครู่ แล้วกำลังเปิดแอป SCB EASY', 'titleS', 'white', 363); sub.textAlignHorizontal = 'CENTER'; sub.opacity = 0.92; add(mid, sub);
+    const tips = glassBox('If someone asks you to transfer', 6); add(tips, await text('ถ้ามีคนบอกให้โอนเงิน', 'titleS', 'white'));
+    await bullet(tips, 'ตำรวจ ศาล ธนาคาร หรือหน่วยงานรัฐ ไม่เคยให้โอนเงินเพื่อ "ตรวจสอบบัญชี"', 'white');
+    await bullet(tips, 'อย่าโอนไปบัญชีที่คนในสายบอก แม้จะอ้างว่าปลอดภัย', 'white');
+    await bullet(tips, 'วางสายก่อน แล้วโทรถามลูกหลาน', 'white'); add(mid, tips);
+    add(a, mid); mid.layoutGrow = 1;
+    const res = { a };
+    res.leave = add(a, await solidBtn('ไม่โอนแล้ว ออกจากแอปธนาคาร', dangerous ? '#C81E1E' : '#B45309', null));
+    if (dangerous) res.call = add(a, await ghostBtn('โทรถาม ลูกสาว สมใจ ก่อน', 'call'));
+    res.hotline = add(a, await ghostBtn('โทรสายด่วน 1441', 'support_agent'));
+    res.go = await text(dangerous ? 'ฉันตรวจแล้ว จะโอนต่อ (10)' : 'ฉันตรวจแล้ว จะโอนต่อ (5)', 'titleS', 'white'); res.go.opacity = 0.5; res.go.textAlignHorizontal = 'CENTER'; add(a, res.go);
+    return res;
+  }
+  S.transfer = await transferScreen('15 · Stop before transfer – scam call', col(0), true);
+  S.transferSoft = await transferScreen('16 · Stop before transfer – unknown call', col(1), false);
+
+  // 17/18 App check
+  async function appScan(name, x, found) {
+    const s = screen(name, x, ROW[3], { scroll: true }); add(s, appBar('ตรวจแอปในเครื่อง', false)); const b = body(s, 12);
+    const sum2 = al('HORIZONTAL', 'Summary', 14); sum2.counterAxisAlignItems = 'CENTER'; pad(sum2, 18); radius(sum2, R.card); fill(sum2, found ? V.dangerC : V.safeC);
+    sum2.appendChild(circle(52, found ? V.danger : V.safe, [icon(found ? 'gpp_maybe' : 'gpp_good', 'white', 30)]));
+    const st2 = al('VERTICAL', 'Text', 2); st2.appendChild(await text(found ? 'พบแอปอันตราย 2 แอป' : 'ไม่พบแอปเสี่ยง', 'titleL', found ? V.onDangerC : V.onSafeC));
+    st2.appendChild(await text('ตรวจแล้ว 187 แอป เวลา 10:47 น.', 'bodyS', found ? V.onDangerC : V.onSafeC)); sum2.appendChild(st2); st2.layoutGrow = 1; add(b, sum2);
+    if (found) {
+      for (const [label, pkg, reasons, admin, acc] of [
+        ['AnyDesk', 'com.anydesk.anydeskandroid', ['แอปควบคุมเครื่องจากระยะไกล มิจฉาชีพใช้ดูหน้าจอและกดโอนเงินแทนคุณ', 'เปิดสิทธิ์ "การช่วยเหลือพิเศษ" ไว้ อ่านหน้าจอและกดแทนคุณได้'], false, true],
+        ['กรมที่ดิน', 'com.land.dept.th', ['ชื่อเหมือนหน่วยงานรัฐหรือธนาคาร แต่ไม่ได้มาจาก Play Store', 'ตั้งตัวเองเป็น "ผู้ดูแลอุปกรณ์" ทำให้ลบยาก', 'อ่าน SMS ได้ อาจขโมยรหัส OTP'], true, false]]) {
+        const c = card('App/' + label, 8); c.strokes = [paint(V.danger)]; c.strokeWeight = 1.5;
+        const top = al('HORIZONTAL', 'Header', 12); top.counterAxisAlignItems = 'CENTER'; const ch = chipFrame(48); ch.appendChild(icon('android', V.onV, 26)); top.appendChild(ch);
+        const nm = al('VERTICAL', 'Name'); nm.appendChild(await text(label, 'titleM', V.on)); nm.appendChild(await text(pkg, 'bodyS', V.onV)); top.appendChild(nm); nm.layoutGrow = 1;
+        top.appendChild(variant(C.badge, 'Level=Danger').createInstance()); add(c, top);
+        for (const r of reasons) await bullet(c, r, V.on);
+        if (admin) add(c, btn('Outline', '1. ปิดสิทธิ์ผู้ดูแลอุปกรณ์ก่อน', 'admin_panel_settings'));
+        const del = add(c, btn('Primary', admin ? '2. ลบแอปนี้' : 'ลบแอปนี้', 'delete')); fill(del, V.danger);
+        if (acc) add(c, btn('Outline', 'ปิดการช่วยเหลือพิเศษของแอปนี้', 'touch_app'));
+        add(c, btn('Text', 'ดูข้อมูลแอป', null)); add(b, c);
+      }
+    }
+    const tip = card('Tips', 6); add(tip, await text('รู้ไว้', 'titleS', V.on));
+    for (const t of ['ธนาคารและหน่วยงานรัฐไม่ส่งลิงก์ให้โหลดแอปทาง SMS หรือ LINE', 'ถ้ามีคนโทรมาให้ติดตั้งแอป (เช่น AnyDesk) ให้วางสายทันที', 'ถ้าเคยกรอกรหัสในแอปที่ลบไป ให้โทรหาธนาคารและเปลี่ยนรหัส']) await bullet(tip, t, V.onV);
+    add(b, tip);
+    const again = add(b, btn('Outline', 'ตรวจอีกครั้ง', 'refresh'));
+    return { s, again };
+  }
+  S.appsFound = await appScan('17 · App check – found', col(2), true);
+  S.appsClean = await appScan('18 · App check – clean', col(3), false);
+
+  // 19 Message warning on the lock screen
+  const ls = screen('19 · Scam message notification', col(4), ROW[3]); ls.fills = gradient('#1B2A4A', '#0A1228'); ls.paddingTop = 70; ls.paddingLeft = ls.paddingRight = 16; ls.itemSpacing = 14; ls.counterAxisAlignItems = 'CENTER';
+  const clock = await text('10:47', 'display', 'white'); clock.fontSize = 72; clock.lineHeight = { unit: 'PIXELS', value: 86 }; add(ls, clock, false);
+  add(ls, await text('วันเสาร์ 29 พฤศจิกายน', 'titleS', 'white'), false);
+  const gapL = figma.createFrame(); gapL.resize(10, 60); gapL.fills = []; ls.appendChild(gapL);
+  async function notif(name, appLabel, title, body2, color) {
+    const n2 = al('VERTICAL', name, 4); pad(n2, 14, 16); n2.cornerRadius = 22; n2.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 0.94 }];
+    const h2 = al('HORIZONTAL', 'App', 6); h2.counterAxisAlignItems = 'CENTER'; const ai3 = APP_ICON.createInstance(); ai3.resize(18, 18); h2.appendChild(ai3); h2.appendChild(await text(appLabel, 'labelS', color || V.onV)); add(n2, h2);
+    add(n2, await text(title, 'titleS', V.on, 340)); add(n2, await text(body2, 'bodyS', V.onV, 340)); return add(ls, n2);
+  }
+  await notif('SMS', 'ข้อความ · เมื่อสักครู่', 'KBank', 'แจ้งเตือน! บัญชีของท่านถูกระงับ กรุณายืนยันตัวตนที่ kbank-verify.xyz');
+  HOT.msgNotif = await notif('ScamSense warning', 'ScamSense · เมื่อสักครู่', 'อันตราย! ข้อความจาก ข้อความ · KBank', 'ลิงก์ปลอมแอบอ้างธนาคาร\nอย่ากดลิงก์ อย่าโทรกลับ และอย่าโอนเงิน\nแตะเพื่อดูเหตุผล', V.danger);
+  const lsHint = await text('ScamSense ตรวจ SMS, LINE, Messenger, WhatsApp ให้เองในเครื่อง', 'bodyS', 'white', 340); lsHint.opacity = 0.75; lsHint.textAlignHorizontal = 'CENTER'; add(ls, lsHint);
+  S.msgLock = ls;
+
+  // 20 What the caregiver receives every week
+  const cs = screen('20 · Weekly summary (caregiver phone)', col(5), ROW[3]); add(cs, appBar('ScamSense (แม่)', false)); const csb = body(cs, 12);
+  async function bubble(chars, time) { const bb = al('VERTICAL', 'SMS', 4); pad(bb, 14, 16); bb.cornerRadius = 20; fill(bb, V.surface); add(bb, await text(chars, 'bodyM', V.on, 300)); const tm = await text(time, 'labelS', V.onV); add(bb, tm, false); csb.appendChild(bb); bb.layoutSizingHorizontal = 'HUG'; return bb; }
+  await bubble('ScamSense แจ้งเตือน: เครื่องนี้เพิ่งได้รับสายที่เข้าข่ายมิจฉาชีพ (แก๊งคอลเซ็นเตอร์อ้างเป็นตำรวจ) จากเบอร์ 02-123-4567 เวลา 14:05 น. ระบบเตือนและวางสายให้แล้ว กรุณาโทรหาเจ้าของเครื่องโดยเร็ว', 'พฤ. 14:05');
+  await bubble('ScamSense สรุปสัปดาห์ (22 พ.ย.-29 พ.ย.): สายมิจฉาชีพ 2, วางสายให้ 1, ข้อความอันตราย 3, เตือนก่อนโอนเงิน 1 มีการเปิดแอปธนาคารหลังสายน่าสงสัย ควรโทรถามว่าไม่ได้โอนเงิน', 'ส. 09:12');
+  const csHint = await text('ส่งอัตโนมัติทุก 7 วัน เก็บแค่จำนวนครั้ง ไม่เก็บเบอร์หรือข้อความ', 'bodyS', V.onV, 371); add(csb, csHint);
+  S.weekly = cs;
+
+  // 21–27 "I was scammed" guide
+  async function guide(n, ic, title, text1, action, extra) {
+    const w = screen('2' + n + ' · Scammed guide ' + n + '/7', col(n - 1), ROW[4]); w.paddingTop = 36; w.paddingLeft = w.paddingRight = 20; w.paddingBottom = 24; w.itemSpacing = 14;
+    const top = al('HORIZONTAL', 'Top', 12); top.counterAxisAlignItems = 'CENTER';
+    const close = C.iconBtn.createInstance(); close.setProperties({ [P.ibIcon]: ICON.close.id }); close.name = 'Close'; top.appendChild(close);
+    const tc = al('VERTICAL', 'Title'); tc.appendChild(await text('โดนหลอกแล้ว ทำอย่างไร', 'titleM', V.on)); tc.appendChild(await text('ขั้นที่ ' + n + ' จาก 7', 'bodyS', V.onV)); top.appendChild(tc); add(w, top);
+    const seg = al('HORIZONTAL', 'Progress', 6); for (let i = 1; i <= 7; i++) { const sg = figma.createFrame(); sg.resize(40, 6); sg.cornerRadius = 3; fill(sg, i <= n ? V.primary : V.surfaceV); seg.appendChild(sg); sg.layoutGrow = 1; } add(w, seg);
+    const mid = al('VERTICAL', 'Step', 12); mid.counterAxisAlignItems = 'CENTER'; mid.paddingTop = extra ? 8 : 32;
+    mid.appendChild(circle(extra ? 80 : 104, V.primaryC, [icon(ic, V.primary, extra ? 38 : 48)]));
+    const tt = await text(title, 'headS', V.on, 371); tt.textAlignHorizontal = 'CENTER'; add(mid, tt);
+    const bd = await text(text1, 'bodyL', V.onV, 371); bd.textAlignHorizontal = 'CENTER'; add(mid, bd);
+    let act = null; if (action) act = add(mid, btn('Outline', action, null));
+    if (extra) await extra(mid);
+    add(w, mid); mid.layoutGrow = 1;
+    const nav = al('HORIZONTAL', 'Nav', 12); nav.counterAxisAlignItems = 'CENTER'; let back = null;
+    if (n > 1) { back = btn('Text', 'ย้อนกลับ', null); nav.appendChild(back); back.layoutSizingHorizontal = 'HUG'; }
+    const sp3 = al('HORIZONTAL', 'Spacer'); nav.appendChild(sp3); sp3.layoutGrow = 1;
+    const next = btn('Primary', n === 7 ? 'เสร็จแล้ว' : 'ถัดไป', null); nav.appendChild(next); next.resize(200, 56); add(w, nav);
+    return { w, close, back, next, act };
+  }
+  const banks = async mid => {
+    const list = card('Bank hotlines', 0, 4); list.paddingLeft = list.paddingRight = 14;
+    for (const [bk, num] of [['กสิกรไทย (K PLUS)', '02-888-8888'], ['ไทยพาณิชย์ (SCB)', '02-777-7777'], ['กรุงไทย', '02-111-1111'], ['กรุงเทพ (บัวหลวง)', '1333'], ['กรุงศรี', '1572'], ['ทีทีบี (ttb)', '1428'], ['ออมสิน', '1115'], ['ธ.ก.ส.', '02-555-0555']]) {
+      const r = al('HORIZONTAL', 'Bank/' + bk, 8); r.counterAxisAlignItems = 'CENTER'; r.paddingTop = r.paddingBottom = 9; const bt = await text(bk, 'bodyM', V.on); r.appendChild(bt); bt.layoutGrow = 1;
+      r.appendChild(await text(num, 'titleS', V.primary)); r.appendChild(icon('call', V.primary, 18)); add(list, r);
+    }
+    add(list, await text('… และอีก 6 ธนาคาร', 'bodyS', V.onV)); add(mid, list);
+  };
+  S.guide = [
+    await guide(1, 'pan_tool', 'หยุดคุยกับคนร้ายก่อน', 'วางสาย เลิกตอบแชท และไม่โอนเพิ่ม แม้เขาจะขู่ หรือบอกว่าโอนอีกนิดจะได้เงินคืน\n\nระวังคนที่อ้างว่า "ช่วยตามเงินคืนได้" แต่ขอค่าธรรมเนียม นั่นคือการหลอกซ้ำ'),
+    await guide(2, 'support_agent', 'โทร 1441 ให้ระงับบัญชีคนร้าย', 'ศูนย์ AOC 1441 รับเรื่องตลอด 24 ชั่วโมง และสั่งระงับบัญชีที่รับเงินได้ทันที\n\nยิ่งโทรเร็ว ยิ่งมีโอกาสได้เงินคืน', 'โทร 1441 เดี๋ยวนี้'),
+    await guide(3, 'account_balance', 'โทรหาธนาคารของคุณ', 'แจ้งว่าโดนหลอกโอนเงิน ขอระงับบัญชีหรือบัตร และเปลี่ยนรหัสแอปธนาคาร (เบอร์ที่ถูกต้องดูได้ที่หลังบัตร ATM)', null, banks),
+    await guide(4, 'local_police', 'แจ้งความออนไลน์', 'แจ้งความได้ที่เว็บ thaipoliceonline.go.th ตลอด 24 ชั่วโมง ไม่ต้องไปโรงพัก\n\nใบแจ้งความใช้ประกอบการขอเงินคืนจากธนาคาร', 'เปิดเว็บแจ้งความออนไลน์'),
+    await guide(5, 'photo_camera', 'เก็บหลักฐานไว้', 'อย่าลบแชทหรือ SMS ให้แคปหน้าจอเก็บไว้:\n• เบอร์โทรหรือ LINE ของคนร้าย\n• เลขบัญชีและชื่อบัญชีที่โอนไป\n• สลิปการโอน วันที่ และเวลา\n• ลิงก์หรือแอปที่ถูกให้กด/ติดตั้ง'),
+    await guide(6, 'family_restroom', 'บอกลูกสาว สมใจ', 'ไม่ต้องอาย ใคร ๆ ก็โดนหลอกได้ ให้ลูกสาว สมใจ ช่วยโทรหาธนาคารและติดตามเรื่อง', 'ส่งข้อความหาลูกสาว สมใจ'),
+    await guide(7, 'app_shortcut', 'ตรวจเครื่องและเปลี่ยนรหัส', 'ถ้าเคยติดตั้งแอปตามที่คนร้ายบอก ให้ลบทิ้ง แล้วเปลี่ยนรหัสแอปธนาคาร อีเมล และ LINE\n\nScamSense ตรวจหาแอปควบคุมเครื่องและแอปปลอมให้ได้', 'ตรวจแอปในเครื่อง'),
+  ];
+
   // titles above the rows
-  const titles = [[ROW[0], 'เปิดแอป → ตรวจข้อความ → ผลการตรวจ'], [ROW[1], 'ประวัติ · ตั้งค่า · ป้องกันสายโทร · ตั้งค่าการฟังสายทีละขั้น'], [ROW[2], 'ตรวจก่อนโอนเงิน (4 ขั้น) · เตือนเต็มจอเมื่อเจอสายมิจฉาชีพ']];
+  const titles = [[ROW[0], 'เปิดแอป → ตรวจข้อความ → ผลการตรวจ'], [ROW[1], 'ประวัติ · ตั้งค่า · ป้องกันสายโทร · ตั้งค่าการฟังสายทีละขั้น'], [ROW[2], 'ตรวจก่อนโอนเงิน (4 ขั้น) · เตือนเต็มจอเมื่อเจอสายมิจฉาชีพ'], [ROW[3], 'ใหม่: เตือนก่อนโอนเงิน · ตรวจแอปในเครื่อง · ตรวจ SMS/LINE อัตโนมัติ · สรุปรายสัปดาห์ให้ลูกหลาน'], [ROW[4], 'ใหม่: โดนหลอกแล้ว ทำอย่างไร (7 ขั้น)']];
   for (const [y, t] of titles) { const tx = await text(t, 'headS', V.on); tx.name = 'Row title'; tx.x = 0; tx.y = y - 70; }
-  const note = await text('กด ▶ Present แล้วเลือก Flow: 1 เปิดแอป · 2 ตรวจก่อนโอนเงิน · 3 ตั้งค่าป้องกันสายโทร · 4 สายมิจฉาชีพ  |  ปุ่ม แถว แท็บ สวิตช์ และชิปกดได้จริง · หน้าโหลดไปหน้าหลักเอง · กำลังตรวจไปหน้าผลเอง · เตือนเต็มจอวางสายเองใน 4 วินาที', 'bodyL', V.onV, 2811);
+  const note = await text('กด ▶ Present แล้วเลือก Flow: 1 เปิดแอป · 2 ตรวจก่อนโอนเงิน · 3 ตั้งค่าป้องกันสายโทร · 4 สายมิจฉาชีพ · 5 เตือนก่อนโอนเงิน · 6 ตรวจแอป · 7 โดนหลอกแล้ว · 8 ข้อความอันตราย · 9 สรุปรายสัปดาห์  |  ปุ่ม แถว แท็บ สวิตช์ และชิปกดได้จริง · หน้าโหลดไปหน้าหลักเอง · กำลังตรวจไปหน้าผลเอง · เตือนเต็มจอวางสายเองใน 4 วินาที', 'bodyL', V.onV, 2811);
   note.name = 'How to present'; note.x = 0; note.y = -140;
 }
 
@@ -618,11 +761,29 @@ async function wire(page) {
   }
   await on(S.alert.hang, click(go(S.hung.a, T.smart))); await on(S.alert.keep, click(go(S.home, T.fade))); await on(S.alert.close, click(go(S.home, T.fade)));
   await on(S.hung.close, click(go(S.home, T.fade))); await on(S.hung.done, click(go(S.home, T.fade)));
+  // new features
+  await on(HOT.rowApps, click(go(S.appsFound.s))); await on(part(S.appsFound.s, 'Back'), click(BACK)); await on(part(S.appsClean.s, 'Back'), click(BACK));
+  await on(S.appsFound.again, click(go(S.appsClean.s, T.smart))); await on(S.appsClean.again, click(go(S.appsFound.s, T.smart)));
+  const G = S.guide;
+  await on(HOT.rowScammed, click(go(G[0].w, T.up))); await on(HOT.resScammed, click(go(G[0].w, T.up)));
+  for (let i = 0; i < G.length; i++) {
+    await on(G[i].close, click(go(S.home, T.down)));
+    if (G[i].back) await on(G[i].back, click(go(G[i - 1].w, T.smart)));
+    await on(G[i].next, click(i < G.length - 1 ? go(G[i + 1].w, T.smart) : go(S.home, T.down)));
+  }
+  await on(G[6].act, click(go(S.appsFound.s)));
+  for (const t of [S.transfer, S.transferSoft]) { await on(t.leave, click(go(S.home, T.fade))); await on(t.go, click(go(S.home, T.fade))); }
+  await on(HOT.msgNotif, click(go(S.danger, T.up)));
   page.flowStartingPoints = [
     { nodeId: S.splash.id, name: '1 · เปิดแอป → ตรวจข้อความ' },
     { nodeId: tx[0].s.id, name: '2 · ตรวจก่อนโอนเงิน' },
     { nodeId: S.guard.id, name: '3 · ตั้งค่าป้องกันสายโทร' },
     { nodeId: S.alert.a.id, name: '4 · สายมิจฉาชีพ (เตือนเต็มจอ)' },
+    { nodeId: S.transfer.a.id, name: '5 · เตือนก่อนโอนเงิน (เปิดแอปธนาคารหลังสายมิจฉาชีพ)' },
+    { nodeId: S.appsFound.s.id, name: '6 · ตรวจแอปในเครื่อง' },
+    { nodeId: G[0].w.id, name: '7 · โดนหลอกแล้ว ทำอย่างไร' },
+    { nodeId: S.msgLock.id, name: '8 · ข้อความอันตรายเข้ามา (ตรวจ SMS/LINE อัตโนมัติ)' },
+    { nodeId: S.weekly.id, name: '9 · สรุปรายสัปดาห์ (มือถือลูกหลาน)' },
   ];
   return n;
 }
@@ -681,7 +842,7 @@ async function foundations(x, y) {
     await foundations(pages.shared ? 3200 : 0, pages.shared ? 2600 : 0);
     await setPage(pages.screens);
     figma.viewport.scrollAndZoomIntoView(pages.screens.children.filter(n => n.type === 'FRAME'));
-    figma.closePlugin('ScamSense: สร้างเสร็จแล้ว — 17 หน้าจอ, ' + links + ' interaction, 4 flow (กด ▶ Present)');
+    figma.closePlugin('ScamSense: สร้างเสร็จแล้ว — 30 หน้าจอ, ' + links + ' interaction, 9 flow (กด ▶ Present)');
   } catch (e) {
     figma.closePlugin('ScamSense: หยุดทำงาน — ' + (e && e.message ? e.message : e));
   }

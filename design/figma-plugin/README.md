@@ -2,8 +2,12 @@
 
 ปลั๊กอินนี้สร้างดีไซน์ของแอป ScamSense ทั้งหมดลงในไฟล์ Figma ที่เปิดอยู่ ใช้เวลาประมาณ 10–30 วินาที
 
-- 📱 **App screens** – 17 หน้าจอ (411×891 dp) พร้อม prototype 50+ interaction และ 4 flow
-- 🧩 **Components** – ไอคอน 47 ตัว, โลโก้, Button, ListRow, TabBar, Chip, Switch, Gauge ฯลฯ
+- 📱 **App screens** – 30 หน้าจอ (411×891 dp) พร้อม prototype 86 interaction และ 9 flow
+  - เดิม: เปิดแอป/ตรวจข้อความ, ตรวจก่อนโอนเงิน, ตั้งค่าป้องกันสายโทร, สายมิจฉาชีพ (เตือนเต็มจอ)
+  - ใหม่: เตือนก่อนโอนเงิน (แดง/ส้ม), ตรวจแอปในเครื่อง (พบ/ไม่พบ), ข้อความอันตรายบนหน้าล็อก,
+    SMS ที่ลูกหลานได้รับ (สรุปรายสัปดาห์), โดนหลอกแล้ว ทำอย่างไร (7 ขั้น)
+  - หน้าหลัก ผลตรวจ ประวัติ ตั้งค่า และป้องกันสายโทร อัปเดตตามแอป v1.18.0
+- 🧩 **Components** – ไอคอน 63 ตัว, โลโก้, Button, ListRow, TabBar, Chip, Switch, Gauge ฯลฯ
   (Switch / Chip / ChoiceTile กดสลับได้ใน Present)
 - 🎨 **Foundations** – สี (Variables) และตัวอักษร (Text styles) ฟอนต์ IBM Plex Sans Thai
 
