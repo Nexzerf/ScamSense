@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ScamSense — UI Mockup</title>
+<title>OnTumMai — UI Mockup</title>
 <style>
 @font-face{font-family:"Plex Thai";font-weight:400;src:url(data:font/ttf;base64,{{FONT_REGULAR}}) format("truetype")}
 @font-face{font-family:"Plex Thai";font-weight:600;src:url(data:font/ttf;base64,{{FONT_SEMIBOLD}}) format("truetype")}
@@ -133,7 +133,7 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:10px}
 </head>
 <body>
 <header class="page">
-  <h1>ScamSense — UI Mockup</h1>
+  <h1>OnTumMai — UI Mockup</h1>
   <p>แอปคัดกรองและแจ้งเตือนความเสี่ยงมิจฉาชีพ สำหรับผู้สูงอายุและครอบครัว (Android)</p>
   <div class="pills"><span>ทำงานในเครื่อง 100%</span><span>สิทธิ์น้อยที่สุด</span><span>ตัวอักษรใหญ่ อ่านง่าย</span><span>Android 6.0 – 15</span><span>สั่งด้วยเสียงได้</span><span>AI รับสายแทน</span></div>
 </header>
@@ -153,7 +153,7 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:10px}
           <li>ปุ่มแจ้งเตือนผู้ดูแล (SMS) • โทร 1441 • ส่งต่อให้ลูกหลาน • ฟังผลเป็นเสียง</li>
         </ol>
         <h3>แชร์จากแอปอื่นได้</h3>
-        <ul><li>ใน LINE/SMS กด “แชร์” → ScamSense ตรวจทันที</li><li>เลือกข้อความ → เมนู “ตรวจด้วย ScamSense”</li></ul>
+        <ul><li>ใน LINE/SMS กด “แชร์” → OnTumMai ตรวจทันที</li><li>เลือกข้อความ → เมนู “ตรวจด้วย OnTumMai”</li></ul>
         <h3>ระดับความเสี่ยง</h3>
         <ul><li><b style="color:var(--safe)">0–29 ความเสี่ยงต่ำ</b></li><li><b style="color:var(--warn)">30–59 น่าสงสัย</b></li><li><b style="color:var(--danger)">60–100 อันตราย</b> (บล็อก = ≥85 และขึ้นป้าย “หยุด!”)</li></ul>
         <p style="margin-top:14px"><button class="btn primary" style="max-width:260px" onclick="go('loading')">เริ่มใหม่จากหน้าโหลด</button></p>
@@ -180,7 +180,7 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:10px}
       <div><h4>Data (เข้ารหัส)</h4><ul><li>AES-256-GCM, กุญแจใน Android Keystore</li><li>ไม่สำรองข้อมูลขึ้นคลาวด์</li><li>ซ่อนเลขบัญชีในประวัติ</li></ul></div>
     </div>
   </section>
-  <footer>ScamSense mockup • ฟอนต์ IBM Plex Sans Thai (SIL OFL) • ข้อความตัวอย่างทั้งหมดสมมติขึ้น</footer>
+  <footer>OnTumMai mockup • ฟอนต์ IBM Plex Sans Thai (SIL OFL) • ข้อความตัวอย่างทั้งหมดสมมติขึ้น</footer>
 </main>
 
 <script>
@@ -267,16 +267,16 @@ const LV={s:['ความเสี่ยงต่ำ','var(--safe)','var(--safe
 const CATI={SENSITIVE:'key',URGENCY:'clock',IMPERSONATION:'person',MONEY:'pay',THREAT:'gavel',ACTION:'link',REMOTE:'lock',SECRECY:'lock',LINK:'link',INFO:'info'};
 const status=(dark)=>`<div class="status" style="color:${dark?'#fff':'#0F172A'}"><span>9:41</span><span>●●● ▮</span></div>`;
 const nav=(on)=>`<div class="navbar">${[['home','หน้าหลัก','home'],['history','ประวัติ','hist'],['settings','ตั้งค่า','set']].map(([k,l,i])=>`<button class="${on===k?'on':''}" onclick="go('${k}')"><span class="ic">${ic(i)}</span>${l}</button>`).join('')}</div>`;
-const tabTop=`<div class="topbar center"><span class="logo">${shield('#fff','#1E4FD8',18)}</span>ScamSense</div>`;
+const tabTop=`<div class="topbar center"><span class="logo">${shield('#fff','#1E4FD8',18)}</span>OnTumMai</div>`;
 const sub=(t)=>`<div class="topbar"><span class="back" onclick="go('home')">${ic('back')}</span>${t}</div>`;
 
 const S={
  loading:()=>`<div class="loading">${''}<div style="flex:1"></div><div class="rings"><i></i><i></i><i></i><div class="core">${shield('#fff','#1E4FD8',54)}</div></div>
-  <div style="font-size:2em;font-weight:700;margin-top:18px">ScamSense</div><div style="opacity:.88">ผู้ช่วยรู้ทันมิจฉาชีพ<br>สำหรับคุณและครอบครัว</div><div style="flex:1"></div>
+  <div style="font-size:2em;font-weight:700;margin-top:18px">OnTumMai</div><div style="opacity:.88">ผู้ช่วยรู้ทันมิจฉาชีพ<br>สำหรับคุณและครอบครัว</div><div style="flex:1"></div>
   <div class="bar"><span></span></div><div style="margin-top:10px;font-size:.92em" id="lstat">กำลังเตรียมฐานข้อมูลกลโกง…</div><div style="opacity:.7;font-size:.78em;margin:6px 0 14px">ทำงานในเครื่อง 100% • ไม่ส่งข้อมูลออกไปไหน</div></div>`,
  home:()=>`${status()}${tabTop}<div class="scroll"><div class="pad">
   <h4 class="greet">สวัสดีตอนเช้า</h4><h3 class="title">มีข้อความน่าสงสัยไหม?</h3>
-  <div class="hero"><div class="row"><span class="badge">${shield('#fff','#1E4FD8',26)}</span><div><b style="font-size:1.12em">ให้ ScamSense ช่วยดู</b><div style="opacity:.88;font-size:.9em">พูด พิมพ์ หรือวางข้อความที่ได้รับ</div></div></div>
+  <div class="hero"><div class="row"><span class="badge">${shield('#fff','#1E4FD8',26)}</span><div><b style="font-size:1.12em">ให้ OnTumMai ช่วยดู</b><div style="opacity:.88;font-size:.9em">พูด พิมพ์ หรือวางข้อความที่ได้รับ</div></div></div>
    <button class="btn white" onclick="go('check')">${ic('mic','#1E4FD8','1.4em')} กดแล้วพูดได้เลย</button>
    <button class="btn ghost" onclick="go('check')">${ic('edit')} พิมพ์หรือวางข้อความ</button></div>
   <div class="sec">เลือกสิ่งที่ต้องการตรวจ</div>

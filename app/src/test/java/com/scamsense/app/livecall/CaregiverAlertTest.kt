@@ -11,7 +11,7 @@ class CaregiverAlertTest {
 
     @Test fun messageNamesCallerTypeAndTime() {
         val m = CaregiverAlert.message("+66 2 123 4567", "แก๊งคอลเซ็นเตอร์อ้างเป็นตำรวจ", at, autoHangUp = true)
-        assertTrue(m.startsWith("ScamSense แจ้งเตือน"))
+        assertTrue(m.startsWith("OnTumMai แจ้งเตือน"))
         assertTrue("+66 2 123 4567" in m)
         assertTrue("(แก๊งคอลเซ็นเตอร์อ้างเป็นตำรวจ)" in m)
         assertTrue("14:32" in m)

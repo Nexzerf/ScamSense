@@ -83,7 +83,7 @@ fun HistoryScreen(
     onClearAll: () -> Unit,
     modifier: Modifier = Modifier,
     onStartCheck: () -> Unit = {},
-    /** What ScamSense did in the last 7 days (calls, messages, …), beyond the checks listed here. */
+    /** What OnTumMai did in the last 7 days (calls, messages, …), beyond the checks listed here. */
     weekStats: Map<com.scamsense.app.guard.ProtectionStats.Event, Int> = emptyMap(),
 ) {
     var confirmClear by remember { mutableStateOf(false) }
@@ -321,7 +321,7 @@ internal fun relativeTime(ms: Long, now: Long = System.currentTimeMillis()): Str
     }
 }
 
-/** "Last 7 days, ScamSense helped N times": one line per kind of event. */
+/** "Last 7 days, OnTumMai helped N times": one line per kind of event. */
 @Composable
 private fun WeekStats(stats: Map<com.scamsense.app.guard.ProtectionStats.Event, Int>) {
     androidx.compose.material3.Card(
@@ -330,7 +330,7 @@ private fun WeekStats(stats: Map<com.scamsense.app.guard.ProtectionStats.Event, 
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
-            Text("7 วันที่ผ่านมา ScamSense ช่วยไว้ ${stats.values.sum()} ครั้ง", style = MaterialTheme.typography.titleSmall)
+            Text("7 วันที่ผ่านมา OnTumMai ช่วยไว้ ${stats.values.sum()} ครั้ง", style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(8.dp))
             stats.forEach { (e, n) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {

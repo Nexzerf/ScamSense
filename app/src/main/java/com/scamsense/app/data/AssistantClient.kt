@@ -15,7 +15,7 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
 /**
- * Talks to the user's own ScamSense call-assistant server. HTTPS only; the device token
+ * Talks to the user's own OnTumMai call-assistant server. HTTPS only; the device token
  * is sent as a Bearer header and never logged. Responses are size-capped.
  */
 class AssistantClient(private val json: Json = Json { ignoreUnknownKeys = true }) {

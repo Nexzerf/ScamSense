@@ -19,7 +19,7 @@ object ShellAudio {
         /** Raw 16-bit little-endian mono PCM. */
         val input: InputStream,
         val source: Int,
-        /** "built-in" (ScamSense's own ADB connection) or "shizuku". */
+        /** "built-in" (OnTumMai's own ADB connection) or "shizuku". */
         val via: String,
         private val closer: () -> Unit,
     ) : Closeable {
@@ -39,7 +39,7 @@ object ShellAudio {
         com.scamsense.app.livecall.adb.BuiltInShell.isPaired(context) || ShizukuGate.status(context) == ShizukuGate.Status.READY
 
     /**
-     * Starts the audio helper: first through ScamSense's own ADB connection (no extra app),
+     * Starts the audio helper: first through OnTumMai's own ADB connection (no extra app),
      * then through Shizuku if it is installed and running. Blocking (seconds): background thread only.
      */
     fun open(context: Context, source: Int, sampleRate: Int): Opened {

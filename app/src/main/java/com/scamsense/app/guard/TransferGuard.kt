@@ -82,7 +82,7 @@ object TransferGuard {
             RiskWindow.Source.MESSAGE -> "หลังได้รับข้อความที่เข้าข่ายหลอกลวง$kind"
             else -> "หลังคุยกับเบอร์ $who ที่เข้าข่ายมิจฉาชีพ$kind"
         }
-        return "ScamSense แจ้งเตือน: เจ้าของเครื่องกำลังเปิดแอป ${appLabel.ifBlank { "ธนาคาร" }} $after เวลา $time น. " +
+        return "OnTumMai แจ้งเตือน: เจ้าของเครื่องกำลังเปิดแอป ${appLabel.ifBlank { "ธนาคาร" }} $after เวลา $time น. " +
             "ระบบเตือนให้หยุดก่อนโอนแล้ว กรุณาโทรหาโดยเร็ว"
     }
 }

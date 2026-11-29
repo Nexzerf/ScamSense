@@ -1,5 +1,5 @@
 /*
- * Part of ScamSense. The capture approach (shell-uid AudioRecord with vendor workarounds)
+ * Part of OnTumMai. The capture approach (shell-uid AudioRecord with vendor workarounds)
  * is adapted from CallVault (https://github.com/madkongo/CallVault), a fork of
  * ShizuCallRecorder (https://github.com/kitsumed/ShizuCallRecorder), Copyright (C) kitsumed (Med).
  * Licensed under the GNU GPL v3 with additional Section 7 terms — see LICENSE and NOTICE.md.

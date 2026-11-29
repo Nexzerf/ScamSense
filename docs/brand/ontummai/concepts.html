@@ -1,0 +1,50 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><title>OnTumMai logo concepts</title>
+<style>
+@font-face{font-family:Plex;src:url(file:///home/user/ScamSense/app/src/main/res/font/ibm_plex_sans_thai_bold.ttf);font-weight:700}
+@font-face{font-family:Plex;src:url(file:///home/user/ScamSense/app/src/main/res/font/ibm_plex_sans_thai_semibold.ttf);font-weight:600}
+@font-face{font-family:Plex;src:url(file:///home/user/ScamSense/app/src/main/res/font/ibm_plex_sans_thai_regular.ttf);font-weight:400}
+*{box-sizing:border-box}body{margin:0;font-family:Plex;background:#F4F5F7;color:#0B1530;width:1400px;padding:48px}
+h1{font-size:40px;margin:0}p.sub{color:#5B6475;font-size:20px;margin:6px 0 32px}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:20px}
+.card{background:#fff;border-radius:28px;padding:22px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.tag{align-self:flex-start;font-weight:700;font-size:22px}.tag b{color:#1F5EFF}
+.idea{align-self:flex-start;color:#5B6475;font-size:15px;line-height:1.45;min-height:66px}
+.row{display:flex;gap:12px;align-items:center}
+.label{font-size:12px;color:#5B6475;text-align:center;margin-top:4px}
+.word{display:flex;align-items:center;gap:10px;margin-top:6px}
+.word .t{font-weight:700;font-size:24px;line-height:1}.word .t i{font-style:normal;color:#FF5A4E}
+.word .th{font-size:13px;color:#5B6475}
+.dark{background:#0B1530;border-radius:16px;padding:10px 14px}
+.dark .t{color:#fff}.dark .th{color:#AFC4FF}
+</style></head><body>
+<h1>OnTumMai · ข้อเสนอโลโก้</h1>
+<p class="sub">5 แนว ทุกแบบใช้สีน้ำเงินเดิมของแอป + จุดแดง = "หยุดก่อน" · แต่ละการ์ด: ไอคอนแอป · ขนาดเล็ก · แบบสีเดียว (ไอคอนธีม Android 13) · โลโก้คู่ชื่อ</p>
+<div class="grid" id="g"></div>
+<script>
+const BLUE='#1F5EFF', RED='#FF5A4E';
+// glyphs drawn in a 100×100 box; c = main colour, r = accent
+const G={
+ A:(c,r)=>`<path d="M50 13V30" stroke="${c}" stroke-width="10" stroke-linecap="round"/><path d="M35 41a16 16 0 1 1 23 14.5c-5.5 2.6-8 6-8 11.5v1" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round"/><circle cx="50" cy="83" r="6.5" fill="${r}"/>`,
+ B:(c,r)=>`<circle cx="50" cy="50" r="29" fill="none" stroke="${c}" stroke-width="9"/><rect x="38" y="37" width="9" height="26" rx="4.5" fill="${r}"/><rect x="53" y="37" width="9" height="26" rx="4.5" fill="${r}"/>`,
+ C:(c,r)=>`<circle cx="50" cy="39" r="19" fill="none" stroke="${c}" stroke-width="10"/><path d="M50 58v10" stroke="${c}" stroke-width="10" stroke-linecap="round"/><circle cx="50" cy="83" r="6.5" fill="${r}"/>`,
+ D:(c,r,bg)=>`<path d="M30 18h40a14 14 0 0 1 14 14v26a14 14 0 0 1-14 14H44L28 85V72a14 14 0 0 1-12-14V32a14 14 0 0 1 14-14z" fill="${c}"/><path d="M41 38a9 9 0 1 1 13 8c-3 1.6-4 3.4-4 6.5" fill="none" stroke="${bg}" stroke-width="7" stroke-linecap="round"/><circle cx="50" cy="62" r="4.2" fill="${r}"/>`,
+ E:(c,r)=>`<path d="M18 50h42" stroke="${c}" stroke-width="10" stroke-linecap="round"/><path d="M47 35l15 15-15 15" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><rect x="71" y="25" width="11" height="50" rx="5.5" fill="${r}"/>`,
+};
+const INFO=[
+ ['A','฿?','เครื่องหมายคำถามที่มีขีดบนแบบ ฿ — "จะโอนเงินเหรอ?" จุดแดงข้างล่างคือ "หยุดก่อน"'],
+ ['B','เหรียญหยุด','เหรียญ (เงิน) กับปุ่มหยุดชั่วคราวสีแดง — พักการโอนไว้ก่อน ถามให้แน่ใจ'],
+ ['C','O?','ตัว O (On) ต่อหางเป็นเครื่องหมายคำถาม อ่านได้ทั้ง "O" และ "?" เรียบ จำง่าย'],
+ ['D','ถามก่อน','กล่องคำพูดที่มีคำถาม — เหมือนหลานถามยายว่า "โอนทำไม?" ดูเป็นมิตร'],
+ ['E','ลูกศรชนกำแพง','ลูกศรโอนเงินที่ชนกำแพงแดง — ส่งเงินไม่ถึงมิจฉาชีพ แนวไซเบอร์/firewall'],
+];
+const tile=(k,size,mono)=>{const bg=mono?'#E6EEFF':'url(#g'+k+size+')';const c=mono?'#0A1F66':'#fff';const r=mono?'#0A1F66':RED;
+ return `<svg width="${size}" height="${size}" viewBox="0 0 100 100"><defs><linearGradient id="g${k}${size}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3B7BFF"/><stop offset="1" stop-color="#1546D9"/></linearGradient></defs><rect width="100" height="100" rx="24" fill="${bg}"/><g transform="translate(50 50) scale(0.78) translate(-50 -50)">${G[k](c,r,mono?'#E6EEFF':'#2B63F0')}</g></svg>`;};
+const bare=(k,size,c,bg)=>`<svg width="${size}" height="${size}" viewBox="0 0 100 100">${G[k](c,RED,bg)}</svg>`;
+document.getElementById('g').innerHTML=INFO.map(([k,name,idea])=>`<div class="card">
+ <div class="tag"><b>${k}</b> · ${name}</div><div class="idea">${idea}</div>
+ ${tile(k,170,false)}
+ <div class="row"><div>${tile(k,56,false)}<div class="label">56 px</div></div><div>${tile(k,36,false)}<div class="label">36 px</div></div><div>${tile(k,56,true)}<div class="label">สีเดียว</div></div></div>
+ <div class="word">${bare(k,40,BLUE,'#fff')}<div><div class="t">OnTumMai<i>?</i></div><div class="th">โอนทำไม</div></div></div>
+ <div class="word dark">${bare(k,36,'#fff','#0B1530')}<div><div class="t">OnTumMai<i>?</i></div><div class="th">by KaliYuNai</div></div></div>
+</div>`).join('');
+</script></body></html>

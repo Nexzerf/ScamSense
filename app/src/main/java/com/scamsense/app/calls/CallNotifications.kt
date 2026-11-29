@@ -35,7 +35,7 @@ object CallNotifications {
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
             NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-    /** Shows what ScamSense did with a call. Tapping opens the voice check ("เล่าให้ฟัง"). */
+    /** Shows what OnTumMai did with a call. Tapping opens the voice check ("เล่าให้ฟัง"). */
     fun show(context: Context, decision: CallGuard.Decision) {
         if (!canPost(context)) return
         ensureChannel(context)
@@ -46,7 +46,7 @@ object CallNotifications {
             context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val body = when (decision.action) {
-            CallGuard.Action.ALLOW_WITH_WARNING -> "${decision.detail}\nแตะเพื่อเล่าให้ ScamSense ช่วยตรวจ"
+            CallGuard.Action.ALLOW_WITH_WARNING -> "${decision.detail}\nแตะเพื่อเล่าให้ OnTumMai ช่วยตรวจ"
             else -> decision.detail
         }
         val n = NotificationCompat.Builder(context, CHANNEL_ID)

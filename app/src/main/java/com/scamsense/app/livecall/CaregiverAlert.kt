@@ -27,11 +27,11 @@ object CaregiverAlert {
         val who = caller.ifBlank { "เบอร์ที่ไม่รู้จัก" }
         val kind = scamType?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
         val action = if (autoHangUp) "เตือนและวางสายให้แล้ว" else "เตือนให้วางสายแล้ว"
-        return "ScamSense แจ้งเตือน: เครื่องนี้เพิ่งได้รับสายที่เข้าข่ายมิจฉาชีพ$kind จากเบอร์ $who เวลา $time น. " +
+        return "OnTumMai แจ้งเตือน: เครื่องนี้เพิ่งได้รับสายที่เข้าข่ายมิจฉาชีพ$kind จากเบอร์ $who เวลา $time น. " +
             "ระบบ$action กรุณาโทรหาเจ้าของเครื่องโดยเร็ว ว่ายังไม่ได้โอนเงินหรือบอกรหัสใด ๆ"
     }
 
-    const val EMAIL_SUBJECT = "ScamSense: พบสายมิจฉาชีพโทรเข้าเครื่องผู้สูงอายุ"
+    const val EMAIL_SUBJECT = "OnTumMai: พบสายมิจฉาชีพโทรเข้าเครื่องผู้สูงอายุ"
 
     fun hasSmsPermission(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED &&
@@ -46,7 +46,7 @@ object CaregiverAlert {
         /** For the user, in Thai. */
         fun message(name: String): String = when (outcome) {
             SmsOutcome.SENT -> "ส่งข้อความถึง $name แล้ว"
-            SmsOutcome.NO_PERMISSION -> "ยังไม่ได้อนุญาตให้ ScamSense ส่ง SMS"
+            SmsOutcome.NO_PERMISSION -> "ยังไม่ได้อนุญาตให้ OnTumMai ส่ง SMS"
             SmsOutcome.BAD_NUMBER -> "เบอร์ผู้ดูแลไม่ถูกต้อง"
             SmsOutcome.TIMEOUT -> "ส่งข้อความไม่ทันเวลา (สัญญาณหรือซิมอาจมีปัญหา)"
             SmsOutcome.FAILED -> "ส่งข้อความไม่สำเร็จ ($detail)"

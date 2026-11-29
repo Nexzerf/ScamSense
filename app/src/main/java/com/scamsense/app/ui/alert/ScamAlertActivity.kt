@@ -191,7 +191,7 @@ fun ScamAlertContent(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("ScamSense", style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.85f),
+                Text("OnTumMai", style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.85f),
                     modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
                     Icon(Icons.Rounded.Close, "ปิด", tint = Color.White)

@@ -88,7 +88,7 @@ data class LiveGuardState(
     val nativeAvailable: Boolean,
     /** Exempt from battery optimisation: Android 12+ then lets the listener start by itself. */
     val backgroundAllowed: Boolean = true,
-    /** Built-in mode: ScamSense paired with Wireless debugging itself (no Shizuku app). */
+    /** Built-in mode: OnTumMai paired with Wireless debugging itself (no Shizuku app). */
     val builtInPaired: Boolean = false,
     /** Built-in mode can switch Wireless debugging back on by itself (after reboots). */
     val autoEnable: Boolean = false,
@@ -177,7 +177,7 @@ fun LiveGuardSection(
                         ShizukuGate.Status.READY -> "พร้อมใช้งาน"
                         ShizukuGate.Status.NOT_INSTALLED -> "ยังไม่ได้ติดตั้ง"
                         ShizukuGate.Status.NOT_RUNNING -> "ยังไม่ได้เปิด — ต้องเปิดใหม่ทุกครั้งที่รีสตาร์ทเครื่อง"
-                        ShizukuGate.Status.NO_PERMISSION -> "ยังไม่ได้อนุญาตให้ ScamSense ใช้"
+                        ShizukuGate.Status.NO_PERMISSION -> "ยังไม่ได้อนุญาตให้ OnTumMai ใช้"
                     })
                     when (state.shizuku) {
                         ShizukuGate.Status.NOT_INSTALLED -> Action("ติดตั้ง Shizuku จาก Play Store (ฟรี)") { ShizukuGate.openInstallPage(context) }
@@ -320,7 +320,7 @@ private val GUIDE_STEPS = listOf(
     "เปิดแอป Shizuku → \"เริ่มผ่าน Wireless debugging\" → \"จับคู่\" ระบบจะขึ้นการแจ้งเตือนรอรหัส",
     "ไปที่ ตัวเลือกสำหรับนักพัฒนา → การแก้ไขข้อบกพร่องแบบไร้สาย → เปิด แล้วแตะ \"จับคู่อุปกรณ์ด้วยรหัสจับคู่\"",
     "พิมพ์รหัส 6 หลักลงในการแจ้งเตือนของ Shizuku",
-    "กลับไปแอป Shizuku กด \"เริ่ม\" แล้วกลับมาที่ ScamSense กด \"อนุญาตให้ใช้ Shizuku\"",
+    "กลับไปแอป Shizuku กด \"เริ่ม\" แล้วกลับมาที่ OnTumMai กด \"อนุญาตให้ใช้ Shizuku\"",
 )
 
 /** Shizuku setup as a one-step-per-screen wizard (for the family member helping). */
@@ -397,11 +397,11 @@ private fun HelperStatus(running: Boolean, autoEnable: Boolean, onRefresh: () ->
         }
     }
     if (!autoEnable) {
-        // ColorOS / realme block the grant that lets ScamSense switch Wireless debugging on
+        // ColorOS / realme block the grant that lets OnTumMai switch Wireless debugging on
         // by itself after a reboot, unless "Disable permission monitoring" is on.
         Spacer(Modifier.height(8.dp))
         Text(
-            "หลังปิดเปิดเครื่อง ScamSense ยังเปิด \"การแก้ไขข้อบกพร่องแบบไร้สาย\" เองไม่ได้ " +
+            "หลังปิดเปิดเครื่อง OnTumMai ยังเปิด \"การแก้ไขข้อบกพร่องแบบไร้สาย\" เองไม่ได้ " +
                 "ถ้าเป็น OPPO / realme ให้เปิด \"ปิดใช้งานการตรวจสอบสิทธิ์\" (Disable permission monitoring) " +
                 "ในตัวเลือกสำหรับนักพัฒนา แล้วกลับมาที่หน้านี้ ครั้งต่อไปแอปจะเปิดให้เอง",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -583,7 +583,7 @@ private fun ImportModel(model: WhisperModel, installed: Boolean, onDone: () -> U
         scope.launch {
             val r = WhisperModels.importModel(context.applicationContext, model, uri) { p -> scope.launch { phase = p } }
             phase = null
-            r.onFailure { error = "นำเข้าไม่สำเร็จ: ไฟล์ต้องเป็นโมเดล whisper.cpp (.bin) ที่แปลงด้วยสคริปต์ของ ScamSense" }
+            r.onFailure { error = "นำเข้าไม่สำเร็จ: ไฟล์ต้องเป็นโมเดล whisper.cpp (.bin) ที่แปลงด้วยสคริปต์ของ OnTumMai" }
             onDone()
         }
     }
@@ -606,8 +606,8 @@ private fun ImportModel(model: WhisperModel, installed: Boolean, onDone: () -> U
 
 
 /**
- * Built-in pairing: ScamSense connects to the phone's own Wireless debugging, so no Shizuku
- * app is needed. Pairing happens once; afterwards ScamSense reconnects (and switches Wireless
+ * Built-in pairing: OnTumMai connects to the phone's own Wireless debugging, so no Shizuku
+ * app is needed. Pairing happens once; afterwards OnTumMai reconnects (and switches Wireless
  * debugging on) by itself.
  */
 @Composable
@@ -690,7 +690,7 @@ private fun BuiltInPairing(state: LiveGuardState, onRefresh: () -> Unit) {
     }
 
     if (showLog) {
-        val log = remember { "ScamSense ${com.scamsense.app.BuildConfig.VERSION_NAME}\n" + com.scamsense.app.livecall.adb.AdbLog.text().ifBlank { "(ยังไม่มีบันทึก)" } }
+        val log = remember { "OnTumMai ${com.scamsense.app.BuildConfig.VERSION_NAME}\n" + com.scamsense.app.livecall.adb.AdbLog.text().ifBlank { "(ยังไม่มีบันทึก)" } }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showLog = false },
             title = { Text("บันทึกการเชื่อมต่อ") },
@@ -703,7 +703,7 @@ private fun BuiltInPairing(state: LiveGuardState, onRefresh: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(android.content.Intent.EXTRA_TEXT, "ScamSense ${com.scamsense.app.BuildConfig.VERSION_NAME} connection log\n$log")
+                        .putExtra(android.content.Intent.EXTRA_TEXT, "OnTumMai ${com.scamsense.app.BuildConfig.VERSION_NAME} connection log\n$log")
                     runCatching { context.startActivity(android.content.Intent.createChooser(send, "ส่งบันทึก")) }
                 }) { Text("ส่งต่อ") }
             },
@@ -757,7 +757,7 @@ private fun PairingWizard(onClose: () -> Unit, requestCode: () -> Unit) {
             extra = {
                 when (val p = pairing) {
                     is com.scamsense.app.livecall.adb.PairingService.State.Waiting ->
-                        WizardStatus(false, "รอรหัสในการแจ้งเตือนของ ScamSense…")
+                        WizardStatus(false, "รอรหัสในการแจ้งเตือนของ OnTumMai…")
                     is com.scamsense.app.livecall.adb.PairingService.State.Working -> {
                         LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)))
                         Text("กำลังจับคู่…", style = MaterialTheme.typography.bodyMedium)
@@ -772,7 +772,7 @@ private fun PairingWizard(onClose: () -> Unit, requestCode: () -> Unit) {
         ),
         com.scamsense.app.ui.components.WizardStep(
             Icons.Rounded.CheckCircle, "จับคู่สำเร็จ",
-            "ScamSense ฟังระหว่างคุยได้แล้ว ต่อไปกด \"ทดสอบการฟัง\" เพื่อลองดู",
+            "OnTumMai ฟังระหว่างคุยได้แล้ว ต่อไปกด \"ทดสอบการฟัง\" เพื่อลองดู",
         ),
     )
     com.scamsense.app.ui.components.StepWizard("จับคู่ในแอป", steps, onClose = onClose, step = step, onStep = { step = it })

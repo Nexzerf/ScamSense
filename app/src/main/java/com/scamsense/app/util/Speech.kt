@@ -19,7 +19,7 @@ import java.util.Locale
 
 /**
  * Speech-to-text through the system recogniser Activity: the OS shows its own mic UI,
- * so ScamSense never needs the RECORD_AUDIO permission.
+ * so OnTumMai never needs the RECORD_AUDIO permission.
  */
 class SpeechInput(private val launch: () -> Boolean) {
     /** @return false if the device has no speech recogniser. */

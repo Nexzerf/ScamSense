@@ -74,7 +74,7 @@ class LiveCallService : Service() {
     @Volatile private var finished = false
     /** Whisper is CPU-heavy: give it its own thread so it never starves other coroutines. */
     private val sttDispatcher = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
-        Thread(r, "ScamSense-STT").apply { priority = Thread.NORM_PRIORITY - 1 }
+        Thread(r, "OnTumMai-STT").apply { priority = Thread.NORM_PRIORITY - 1 }
     }.asCoroutineDispatcher()
     private var callbackRegistration: Any? = null
     /** Loudest sample seen so far: tells "the phone gives us silence" apart from "nobody spoke". */
@@ -108,7 +108,7 @@ class LiveCallService : Service() {
         watching = true
         caller = display
         ensureChannel(this)
-        val n = buildNotification("ScamSense พร้อมฟังสายนี้", "สายจาก ${display.ifBlank { "เบอร์ที่ไม่รู้จัก" }} — จะเริ่มตรวจเมื่อรับสาย", RiskLevel.SAFE, false)
+        val n = buildNotification("OnTumMai พร้อมฟังสายนี้", "สายจาก ${display.ifBlank { "เบอร์ที่ไม่รู้จัก" }} — จะเริ่มตรวจเมื่อรับสาย", RiskLevel.SAFE, false)
         try {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, n,
                 if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
@@ -242,7 +242,7 @@ class LiveCallService : Service() {
             LiveCallMonitor.Action.WARN -> {
                 openRiskWindow(r, dangerous = true)
                 vibrate(longArrayOf(0, 500, 200, 500, 200, 500))
-                speak("คำเตือนจาก สแกมเซนส์ สายนี้อาจเป็นมิจฉาชีพ อย่าโอนเงิน และอย่าบอกรหัสใด ๆ")
+                speak("คำเตือนจากแอป โอนทำไม สายนี้อาจเป็นมิจฉาชีพ อย่าโอนเงิน และอย่าบอกรหัสใด ๆ")
                 notifyStatus("อันตราย! อาจเป็นมิจฉาชีพ: $why", RiskLevel.DANGEROUS, withActions = true, fullScreen = true)
                 raiseAlert(r, why, countdown = false)
             }
@@ -250,7 +250,7 @@ class LiveCallService : Service() {
                 if (hangUpJob != null) return // already counting down
                 openRiskWindow(r, dangerous = true)
                 vibrate(longArrayOf(0, 800, 200, 800))
-                speak("สแกมเซนส์ พบมิจฉาชีพ กำลังวางสายให้")
+                speak("แอป โอนทำไม พบมิจฉาชีพ กำลังวางสายให้")
                 notifyStatus("พบมิจฉาชีพ! จะวางสายให้ใน ${HANG_UP_DELAY_MS / 1000} วินาที (แตะยกเลิกได้)", RiskLevel.DANGEROUS,
                     withActions = true, countdown = true, fullScreen = true)
                 raiseAlert(r, why, countdown = true)
@@ -441,7 +441,7 @@ class LiveCallService : Service() {
     private fun notifyStatus(text: String, level: RiskLevel, withActions: Boolean, countdown: Boolean = false, fullScreen: Boolean = false) {
         val nm = getSystemService(NotificationManager::class.java) ?: return
         runCatching {
-            nm.notify(NOTIFICATION_ID, buildNotification("ScamSense ฟังสายนี้อยู่", text, level, withActions, countdown = countdown, fullScreen = fullScreen))
+            nm.notify(NOTIFICATION_ID, buildNotification("OnTumMai ฟังสายนี้อยู่", text, level, withActions, countdown = countdown, fullScreen = fullScreen))
         }
     }
 
@@ -534,7 +534,7 @@ class LiveCallService : Service() {
             val n = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_logo)
                 .setContentTitle("สายจาก ${callerDisplay.ifBlank { "เบอร์ที่ไม่รู้จัก" }}")
-                .setContentText("แตะเพื่อให้ ScamSense ฟังและตรวจสายนี้")
+                .setContentText("แตะเพื่อให้ OnTumMai ฟังและตรวจสายนี้")
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 .setCategory(NotificationCompat.CATEGORY_CALL)
                 .setContentIntent(pi)

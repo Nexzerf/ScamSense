@@ -31,7 +31,7 @@ class WeeklySummaryTest {
         val t = WeeklySummary.text(mapOf(
             ProtectionStats.Event.SCAM_CALL to 2, ProtectionStats.Event.HUNG_UP to 1, ProtectionStats.Event.DANGEROUS_MESSAGE to 3,
         ), from, to, bkk)
-        assertTrue(t, t.startsWith("ScamSense สรุปสัปดาห์ (22 พ.ย.-29 พ.ย.):"))
+        assertTrue(t, t.startsWith("OnTumMai สรุปสัปดาห์ (22 พ.ย.-29 พ.ย.):"))
         assertTrue(t, "สายมิจฉาชีพ 2, วางสายให้ 1, ข้อความอันตราย 3" in t)
         assertFalse(t, "http" in t)
     }

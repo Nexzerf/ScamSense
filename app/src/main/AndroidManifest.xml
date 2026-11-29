@@ -19,7 +19,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Granted once over ADB after built-in pairing (never by the system to normal apps):
-         lets ScamSense switch Wireless debugging back on by itself, e.g. after a reboot. -->
+         lets OnTumMai switch Wireless debugging back on by itself, e.g. after a reboot. -->
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -32,14 +32,14 @@
     <!-- Live in-call listening (opt-in, Android 11+, requires Shizuku):
          READ_PHONE_STATE only to know when a call is answered / ended (no call log, no numbers). -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
-    <!-- Granted over ADB in built-in mode: lets ScamSense hang up a confirmed scam call. -->
+    <!-- Granted over ADB in built-in mode: lets OnTumMai hang up a confirmed scam call. -->
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Restart the call-listening helper after a reboot (it lives until the phone restarts). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Lets the user exempt ScamSense from battery optimisation so the live listener may
+    <!-- Lets the user exempt OnTumMai from battery optimisation so the live listener may
          start from the background when a call arrives (Android 12+ FGS restriction). -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- "Stop before you transfer": Usage access shows which app is in front, so opening a
@@ -101,14 +101,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- "Share" a suspicious SMS / LINE message to ScamSense -->
+            <!-- "Share" a suspicious SMS / LINE message to OnTumMai -->
             <intent-filter android:label="@string/share_label">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
 
-            <!-- Select text in any app -> "ตรวจด้วย ScamSense" in the text menu -->
+            <!-- Select text in any app -> "ตรวจด้วย OnTumMai" in the text menu -->
             <intent-filter android:label="@string/process_text_label">
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -117,7 +117,7 @@
         </activity>
 
         <!-- Red full-screen scam warning over the call / lock screen. Own task so closing it
-             returns to the call, not to ScamSense. -->
+             returns to the call, not to OnTumMai. -->
         <activity
             android:name=".ui.alert.ScamAlertActivity"
             android:exported="false"

@@ -200,7 +200,7 @@ fun SettingsScreen(
                     Column(Modifier.weight(1f)) {
                         Text("ส่งสรุปรายสัปดาห์", style = MaterialTheme.typography.titleSmall)
                         Text(
-                            if (weeklyOn) "ทุก 7 วัน บอกว่า ScamSense ช่วยกันอะไรไว้บ้าง" else "ปิดอยู่",
+                            if (weeklyOn) "ทุก 7 วัน บอกว่า OnTumMai ช่วยกันอะไรไว้บ้าง" else "ปิดอยู่",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -425,7 +425,7 @@ fun SettingsScreen(
                 IconChip(Icons.Rounded.Info, MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(12.dp))
                 Column {
-                    Text("ScamSense เวอร์ชัน ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
+                    Text("OnTumMai เวอร์ชัน ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleSmall)
                     Text("ซอฟต์แวร์เสรี (GNU GPL v3)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }

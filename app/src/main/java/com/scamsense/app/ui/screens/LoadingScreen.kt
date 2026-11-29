@@ -86,7 +86,7 @@ fun LoadingScreen(state: StartupState, modifier: Modifier = Modifier) {
                 BrandMark(size = 150.dp, pulse = breathe)
             }
             Spacer(Modifier.height(28.dp))
-            Text("ScamSense", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold)
+            Text("OnTumMai", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold)
             Text(
                 "ผู้ช่วยรู้ทันมิจฉาชีพ สำหรับคุณและครอบครัว",
                 style = MaterialTheme.typography.bodyLarge,

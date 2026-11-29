@@ -59,7 +59,7 @@ const val POLICE_ONLINE_URL = "https://thaipoliceonline.go.th"
 
 /** Message to the caregiver: plain, no link. */
 fun scammedMessage(name: String): String =
-    "ScamSense: เจ้าของเครื่องนี้อาจโดนมิจฉาชีพหลอกให้โอนเงิน กรุณาโทรกลับด่วน " +
+    "OnTumMai: เจ้าของเครื่องนี้อาจโดนมิจฉาชีพหลอกให้โอนเงิน กรุณาโทรกลับด่วน " +
         "แล้วช่วยกันแจ้งธนาคารและโทร 1441 ให้ระงับบัญชีคนร้าย${if (name.isNotBlank()) " ($name)" else ""}"
 
 /**
@@ -118,14 +118,14 @@ fun ScamRecoveryWizard(
         ) else WizardStep(
             Icons.Rounded.FamilyRestroom, "บอกลูกหลานหรือคนที่ไว้ใจ",
             "ไม่ต้องอาย ใคร ๆ ก็โดนหลอกได้ ให้คนที่ไว้ใจช่วยโทรหาธนาคารและติดตามเรื่อง\n\n" +
-                "บันทึกเบอร์ผู้ดูแลไว้ ScamSense จะส่ง SMS เตือนให้เองครั้งต่อไป",
+                "บันทึกเบอร์ผู้ดูแลไว้ OnTumMai จะส่ง SMS เตือนให้เองครั้งต่อไป",
             actionLabel = "เพิ่มผู้ดูแล",
             onAction = onSetupCaregiver,
         ),
         WizardStep(
             Icons.Rounded.AppShortcut, "ตรวจเครื่องและเปลี่ยนรหัส",
             "ถ้าเคยติดตั้งแอปตามที่คนร้ายบอก ให้ลบทิ้ง แล้วเปลี่ยนรหัสแอปธนาคาร อีเมล และ LINE\n\n" +
-                "ScamSense ตรวจหาแอปควบคุมเครื่องและแอปปลอมให้ได้",
+                "OnTumMai ตรวจหาแอปควบคุมเครื่องและแอปปลอมให้ได้",
             actionLabel = "ตรวจแอปในเครื่อง",
             onAction = onOpenAppScan,
         ),

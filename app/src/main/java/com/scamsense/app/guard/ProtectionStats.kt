@@ -4,8 +4,8 @@ import android.content.Context
 import androidx.core.content.edit
 
 /**
- * Counts what ScamSense did for the user (scam calls caught, dangerous messages, …) so the
- * app and the weekly caregiver SMS can say "this week ScamSense stopped N scams".
+ * Counts what OnTumMai did for the user (scam calls caught, dangerous messages, …) so the
+ * app and the weekly caregiver SMS can say "this week OnTumMai stopped N scams".
  * Only counts and times are kept — never numbers or message text.
  */
 object ProtectionStats {

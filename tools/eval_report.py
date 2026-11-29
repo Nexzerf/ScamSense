@@ -50,7 +50,7 @@ miss_rows = "".join(
     f'<td>{html.escape(items[p["id"]])}</td><td>{html.escape(WHY.get(p["id"],""))}</td></tr>' for p in misses)
 
 page = f"""<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ScamSense — ผลประเมินความแม่นยำ</title>
+<title>OnTumMai — ผลประเมินความแม่นยำ</title>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: research report, calm and exact. IDEA: a lab test certificate. PICTURE: the confusion matrix + headline metrics.
@@ -69,7 +69,7 @@ table{{width:100%;border-collapse:collapse;font-size:15px}}th,td{{border-bottom:
 .note{{background:var(--soft);border-radius:14px;padding:14px 16px;color:var(--ink)}}.scroll{{overflow-x:auto}}
 @media(max-width:600px){{.bar{{grid-template-columns:1fr 46px}}.bar .track{{grid-column:1/3;grid-row:2}}}}
 </style></head><body>
-<header><h1>ScamSense จับข้อความมิจฉาชีพได้ {pct(s['recall'])} และเตือนผิดเพียง {pct(s['falsePositiveRate'])}</h1>
+<header><h1>OnTumMai จับข้อความมิจฉาชีพได้ {pct(s['recall'])} และเตือนผิดเพียง {pct(s['falsePositiveRate'])}</h1>
 <p>ผลประเมินบนชุดทดสอบภาษาไทยที่แยกจากข้อมูลที่ใช้สร้างระบบ ({r['datasetSize']} ข้อความ: มิจฉาชีพ {r['scams']} • ข้อความปกติ {r['benign']}) ตรวจในเครื่องเฉลี่ย {r['latencyMicrosMean']/1000:.2f} มิลลิวินาทีต่อข้อความ</p></header>
 <main>
 <div class="tiles">

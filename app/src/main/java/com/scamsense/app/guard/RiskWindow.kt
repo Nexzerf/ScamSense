@@ -19,7 +19,7 @@ data class RiskWindow(
     val smsSent: Boolean = false,
 ) {
     enum class Source(val label: String) {
-        LIVE_CALL("สายที่ ScamSense ฟังแล้วเข้าข่ายมิจฉาชีพ"),
+        LIVE_CALL("สายที่ OnTumMai ฟังแล้วเข้าข่ายมิจฉาชีพ"),
         UNKNOWN_CALL("สายจากเบอร์ที่ไม่รู้จัก"),
         MESSAGE("ข้อความที่เข้าข่ายหลอกลวง"),
     }

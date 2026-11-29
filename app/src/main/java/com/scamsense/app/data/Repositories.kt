@@ -55,7 +55,7 @@ data class AppSettings(
     val transferGuard: Boolean = true,
     /** Check incoming SMS / chat messages from their notifications (needs notification access). */
     val messageGuard: Boolean = true,
-    /** One SMS a week to the caregiver: what ScamSense caught. */
+    /** One SMS a week to the caregiver: what OnTumMai caught. */
     val weeklySummary: Boolean = true,
 ) {
     val hasCaregiver: Boolean get() = caregiverPhone.isNotBlank()

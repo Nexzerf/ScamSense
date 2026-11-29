@@ -5,7 +5,7 @@ import android.content.pm.PackageManager
 import androidx.core.net.toUri
 import rikka.shizuku.Shizuku
 
-/** Everything ScamSense needs from Shizuku: status, permission, and the shell helper. */
+/** Everything OnTumMai needs from Shizuku: status, permission, and the shell helper. */
 object ShizukuGate {
 
     enum class Status { NOT_INSTALLED, NOT_RUNNING, NO_PERMISSION, READY }

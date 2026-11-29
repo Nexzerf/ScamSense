@@ -150,7 +150,7 @@ fun TransferWarningContent(
         else -> window.who
     }
     val what = when (window.source) {
-        RiskWindow.Source.LIVE_CALL -> "คุณเพิ่งคุยกับเบอร์ $number $ago ซึ่ง ScamSense ฟังแล้วเข้าข่ายมิจฉาชีพ"
+        RiskWindow.Source.LIVE_CALL -> "คุณเพิ่งคุยกับเบอร์ $number $ago ซึ่ง OnTumMai ฟังแล้วเข้าข่ายมิจฉาชีพ"
         RiskWindow.Source.UNKNOWN_CALL -> "คุณเพิ่งรับสายจากเบอร์ $number $ago"
         RiskWindow.Source.MESSAGE -> "คุณเพิ่งได้รับข้อความที่เข้าข่ายหลอกลวง $ago"
     }
@@ -158,7 +158,7 @@ fun TransferWarningContent(
 
     Box(Modifier.fillMaxSize().background(bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp)) {
-            Text("ScamSense", style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.85f),
+            Text("OnTumMai", style = MaterialTheme.typography.titleSmall, color = Color.White.copy(alpha = 0.85f),
                 modifier = Modifier.padding(vertical = 12.dp))
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),

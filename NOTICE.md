@@ -1,6 +1,6 @@
-# ScamSense — licences and attributions
+# OnTumMai — licences and attributions
 
-ScamSense is free software, licensed under the **GNU General Public License v3.0**
+OnTumMai is free software, licensed under the **GNU General Public License v3.0**
 (see [LICENSE](LICENSE)), including the additional Section 7 terms that apply to the
 code derived from ShizuCallRecorder.
 
@@ -14,7 +14,7 @@ with either project.
 
 > This software is a fork of ShizuCallRecorder, available at https://github.com/kitsumed/ShizuCallRecorder.
 
-ScamSense uses its own name, package id (`com.scamsense.app`) and branding, and does not
+OnTumMai uses its own name, package id (`com.scamsense.app`) and branding, and does not
 use the names or logos of those projects for publicity.
 
 ## Third-party components

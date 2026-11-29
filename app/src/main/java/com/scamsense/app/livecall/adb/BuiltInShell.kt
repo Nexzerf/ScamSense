@@ -38,8 +38,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /**
- * "Built-in mode": ScamSense talks to the phone's own ADB daemon (Wireless debugging) itself,
- * so no separate Shizuku app is needed. The user pairs once with the 6-digit code; ScamSense
+ * "Built-in mode": OnTumMai talks to the phone's own ADB daemon (Wireless debugging) itself,
+ * so no separate Shizuku app is needed. The user pairs once with the 6-digit code; OnTumMai
  * keeps its own key, so later connections need no user action.
  *
  * Every step writes to [AdbLog] (and logcat tag SS:Adb) so failures on real phones can be
@@ -62,7 +62,7 @@ object BuiltInShell {
     fun isPaired(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PAIRED, false)
 
-    /** Granted once over ADB after pairing: lets ScamSense switch Wireless debugging on by itself. */
+    /** Granted once over ADB after pairing: lets OnTumMai switch Wireless debugging on by itself. */
     /** Why the last attempt to reach adbd stopped short (for a precise hint on screen). */
     enum class Blocker { NONE, NO_WIFI, WIRELESS_DEBUGGING_OFF, NOT_FOUND, UNPAIRED }
 
@@ -99,7 +99,7 @@ object BuiltInShell {
             !canToggleWirelessDebugging(context)
 
     /**
-     * Lets ScamSense switch Wireless debugging back on by itself after reboots. Retried
+     * Lets OnTumMai switch Wireless debugging back on by itself after reboots. Retried
      * whenever a shell is available, because the user may enable "Disable permission
      * monitoring" later.
      */
@@ -116,7 +116,7 @@ object BuiltInShell {
     fun canToggleWirelessDebugging(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
-    /** Creates (or loads) ScamSense's ADB key and certificate. Exposed for tests. */
+    /** Creates (or loads) OnTumMai's ADB key and certificate. Exposed for tests. */
     internal fun prepareKeys(context: Context): Boolean =
         runCatching { managerFor(context.applicationContext) }.onFailure { AdbLog.add("keys: ${it.javaClass.simpleName} ${it.message}") }.isSuccess
 
@@ -359,7 +359,7 @@ object BuiltInShell {
         }
     }
 
-    /** Runtime permission that lets ScamSense end a call through TelecomManager; granted over ADB. */
+    /** Runtime permission that lets OnTumMai end a call through TelecomManager; granted over ADB. */
     fun grantAnswerCalls(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED) return
@@ -497,7 +497,7 @@ object BuiltInShell {
             } else {
                 val kpg = KeyPairGenerator.getInstance("RSA").apply { initialize(2048, SecureRandom()) }
                 val pair = kpg.generateKeyPair()
-                val name = X500Name("CN=ScamSense")
+                val name = X500Name("CN=OnTumMai")
                 val now = System.currentTimeMillis()
                 val builder = JcaX509v3CertificateBuilder(
                     name, BigInteger.valueOf(SecureRandom().nextLong() and Long.MAX_VALUE),
@@ -514,7 +514,7 @@ object BuiltInShell {
 
         override fun getPrivateKey(): PrivateKey = key
         override fun getCertificate(): Certificate = cert
-        override fun getDeviceName(): String = "ScamSense"
+        override fun getDeviceName(): String = "OnTumMai"
     }
 
     // ------------------------------------------------------------------ helpers

@@ -162,7 +162,7 @@ class TransferGuardService : Service() {
                 .build()
             notify(n, ALERT_ID)
         }
-        // One SMS per window, and only when ScamSense was sure it was a scam.
+        // One SMS per window, and only when OnTumMai was sure it was a scam.
         if (w.dangerous && !w.smsSent) {
             val s = (application as ScamSenseApplication).container.settingsRepository.ensureLoaded()
             if (s.hasCaregiver && s.alertCaregiverSms && CaregiverAlert.hasSmsPermission(this)) {
@@ -183,7 +183,7 @@ class TransferGuardService : Service() {
             PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, WATCH_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_logo)
-            .setContentTitle("ScamSense เฝ้าระวังการโอนเงิน ถึง $until น.")
+            .setContentTitle("OnTumMai เฝ้าระวังการโอนเงิน ถึง $until น.")
             .setContentText("หลัง${w.source.label} จะเตือนถ้ามีการเปิดแอปธนาคาร")
             .setStyle(NotificationCompat.BigTextStyle().bigText("หลัง${w.source.label} จะเตือนถ้ามีการเปิดแอปธนาคาร"))
             .setOngoing(true)
@@ -233,7 +233,7 @@ class TransferGuardService : Service() {
             val nm = context.getSystemService(NotificationManager::class.java) ?: return
             if (nm.getNotificationChannel(WATCH_CHANNEL) == null) {
                 nm.createNotificationChannel(NotificationChannel(WATCH_CHANNEL, "เฝ้าระวังการโอนเงิน", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "แสดงขณะ ScamSense เฝ้าระวังหลังสายที่น่าสงสัย"
+                    description = "แสดงขณะ OnTumMai เฝ้าระวังหลังสายที่น่าสงสัย"
                 })
             }
             if (nm.getNotificationChannel(ALERT_CHANNEL) == null) {

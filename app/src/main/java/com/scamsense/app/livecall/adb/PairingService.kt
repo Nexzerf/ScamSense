@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 
 /**
  * One-time pairing for built-in mode. Android shows the 6-digit pairing code in a Settings
- * dialog that closes if the user switches apps, so ScamSense asks for the code in a
+ * dialog that closes if the user switches apps, so OnTumMai asks for the code in a
  * notification reply field (the user types it without leaving Settings), then pairs in this
  * short-lived foreground service.
  */
@@ -39,7 +39,7 @@ class PairingService : Service() {
         val code = intent?.let { RemoteInput.getResultsFromIntent(it)?.getCharSequence(KEY_CODE)?.toString() }
         if (code == null) { stopSelf(); return START_NOT_STICKY }
         ensureChannel(this)
-        val working = base(this, "กำลังจับคู่กับ ScamSense…", "อย่าเพิ่งปิดหน้าตั้งค่า อาจใช้เวลาประมาณ 10–30 วินาที").setOngoing(true)
+        val working = base(this, "กำลังจับคู่กับ OnTumMai…", "อย่าเพิ่งปิดหน้าตั้งค่า อาจใช้เวลาประมาณ 10–30 วินาที").setOngoing(true)
             .setProgress(0, 0, true).build()
         try {
             ServiceCompat.startForeground(this, NOTIFICATION_ID, working,
@@ -55,7 +55,7 @@ class PairingService : Service() {
             val nm = getSystemService(NotificationManager::class.java)
             if (result is BuiltInShell.Result.Ok) {
                 nm?.notify(NOTIFICATION_ID, base(this@PairingService, "จับคู่สำเร็จ ✓",
-                    "ScamSense ฟังระหว่างคุยได้แล้ว โดยไม่ต้องใช้แอป Shizuku").setAutoCancel(true).build())
+                    "OnTumMai ฟังระหว่างคุยได้แล้ว โดยไม่ต้องใช้แอป Shizuku").setAutoCancel(true).build())
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val msg = (result as BuiltInShell.Result.Failed).userMessage
                 // Offer the reply field again so the user can retry with a fresh code.

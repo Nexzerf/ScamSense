@@ -76,7 +76,7 @@ import com.scamsense.app.ui.theme.riskColors
 import com.scamsense.core.calls.CallGuard
 import com.scamsense.core.engine.RiskLevel
 
-/** Whether ScamSense currently holds the system call-screening role. */
+/** Whether OnTumMai currently holds the system call-screening role. */
 fun isCallScreeningEnabled(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
     val rm = context.getSystemService(RoleManager::class.java) ?: return false

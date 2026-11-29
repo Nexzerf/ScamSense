@@ -69,6 +69,6 @@ class CallAssistant(private val analyzer: ScamAnalyzer = ScamAnalyzer(), private
     /** Short spoken summary the protected person hears before the call connects. */
     fun whisper(transcript: List<String>): String {
         val said = TextNormalizer.preview(transcript.joinToString(" "), 140)
-        return "สายจากผู้ช่วย สแกมเซนส์ ผู้โทรแจ้งว่า $said ระบบตรวจแล้วไม่พบความเสี่ยงค่ะ"
+        return "สายจากผู้ช่วย โอนทำไม ผู้โทรแจ้งว่า $said ระบบตรวจแล้วไม่พบความเสี่ยงค่ะ"
     }
 }

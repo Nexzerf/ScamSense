@@ -1,4 +1,4 @@
-// ScamSense — builds the whole app design in the open Figma file:
+// OnTumMai — builds the whole app design in the open Figma file:
 // colour variables, text styles, icons, logo, components, 30 screens and the prototype.
 // Run it in an empty design file (Figma desktop: Plugins → Development → Import plugin from manifest).
 // Mirrors the Android app (app/src/main/java/com/scamsense/app/ui).
@@ -35,7 +35,7 @@ async function setPage(p) { await figma.setCurrentPageAsync(p); }
 
 // ------------------------------------------------------------------ 1. pages
 async function setupPages() {
-  if (figma.root.children.some(p => p.name === PAGE_NAMES.screens)) throw new Error('ไฟล์นี้มี ScamSense อยู่แล้ว ให้เปิดไฟล์ใหม่ที่ว่างแล้วรันอีกครั้ง');
+  if (figma.root.children.some(p => p.name === PAGE_NAMES.screens)) throw new Error('ไฟล์นี้มี OnTumMai อยู่แล้ว ให้เปิดไฟล์ใหม่ที่ว่างแล้วรันอีกครั้ง');
   const first = figma.root.children[0];
   const empty = figma.root.children.length === 1 && first.children.length === 0;
   let screens = first;
@@ -50,7 +50,7 @@ async function setupPages() {
 
 // ------------------------------------------------------------------ 2. tokens
 async function createTokens() {
-  const col = figma.variables.createVariableCollection('ScamSense / Color');
+  const col = figma.variables.createVariableCollection('OnTumMai / Color');
   const mode = col.modes[0].modeId; col.renameMode(mode, 'Light');
   const colors = {
     'primary': '#1F5EFF', 'on-primary': '#FFFFFF', 'primary-container': '#E6EEFF', 'on-primary-container': '#0A1F66',
@@ -68,7 +68,7 @@ async function createTokens() {
     v.scopes = /(^|\/)on-/.test(name) ? ['TEXT_FILL', 'SHAPE_FILL', 'STROKE_COLOR'] : ['FRAME_FILL', 'SHAPE_FILL', 'STROKE_COLOR', 'TEXT_FILL'];
     if (key[name]) V[key[name]] = v;
   }
-  const dim = figma.variables.createVariableCollection('ScamSense / Size');
+  const dim = figma.variables.createVariableCollection('OnTumMai / Size');
   const dm = dim.modes[0].modeId; dim.renameMode(dm, 'Default');
   for (const [name, val, scopes, k] of [['space/screen', 20, ['GAP'], 'screen'], ['space/section', 14, ['GAP'], 'section'], ['radius/card', 24, ['CORNER_RADIUS'], 'card'], ['radius/row', 20, ['CORNER_RADIUS'], 'row'], ['radius/pill', 28, ['CORNER_RADIUS'], 'pill'], ['radius/chip', 14, ['CORNER_RADIUS'], 'chip']]) {
     const v = figma.variables.createVariable(name, dim, 'FLOAT'); v.setValueForMode(dm, val); v.scopes = scopes; R[k] = v;
@@ -107,7 +107,7 @@ function createIcons(x0, y0) {
   mark.resize(lf.width, lf.height);
   [...lf.children].forEach((c, k) => { mark.appendChild(c); c.name = LOGO[k][1]; c.fills = LOGO[k][1] === 'bar' ? [WHITE] : [paint(LOGO[k][1] === 'fold' ? V.fold : V.tip)]; c.constraints = { horizontal: 'SCALE', vertical: 'SCALE' }; });
   lf.remove(); brand.appendChild(mark); mark.x = 40; mark.y = 60;
-  mark.description = 'ScamSense logo: white bars, light-blue folds, red tip = the call that was caught.';
+  mark.description = 'OnTumMai logo: white bars, light-blue folds, red tip = the call that was caught.';
   const tile = figma.createComponent(); tile.name = 'brand/app-icon'; tile.resize(120, 120); tile.cornerRadius = 30;
   tile.fills = [{ type: 'GRADIENT_LINEAR', gradientTransform: [[1, 1, -0.5], [-1, 1, 0.5]], gradientStops: [{ position: 0, color: { r: 0.231, g: 0.482, b: 1, a: 1 } }, { position: 1, color: { r: 0.082, g: 0.275, b: 0.851, a: 1 } }] }];
   const inst = mark.createInstance(); tile.appendChild(inst); inst.resize(64, 64 * mark.height / mark.width); inst.x = (120 - inst.width) / 2; inst.y = (120 - inst.height) / 2; inst.constraints = { horizontal: 'SCALE', vertical: 'SCALE' };
@@ -353,7 +353,7 @@ async function buildScreens() {
   const logo = figma.createFrame(); logo.name = 'Logo'; logo.resize(190, 190); logo.fills = [];
   const arc = figma.createEllipse(); arc.resize(190, 190); fill(arc, V.primary); arc.arcData = { startingAngle: -1.6, endingAngle: -0.55, innerRadius: 0.97 }; logo.appendChild(arc);
   const ai = APP_ICON.createInstance(); ai.resize(140, 140); ai.x = 25; ai.y = 25; logo.appendChild(ai); sp.appendChild(logo);
-  sp.appendChild(await text('ScamSense', 'display', V.on)); sp.appendChild(await text('ผู้ช่วยรู้ทันมิจฉาชีพ สำหรับคุณและครอบครัว', 'bodyL', V.onV));
+  sp.appendChild(await text('OnTumMai', 'display', V.on)); sp.appendChild(await text('ผู้ช่วยรู้ทันมิจฉาชีพ สำหรับคุณและครอบครัว', 'bodyL', V.onV));
   const gap = figma.createFrame(); gap.resize(10, 120); gap.fills = []; sp.appendChild(gap);
   const bar = figma.createFrame(); bar.name = 'Progress'; bar.resize(260, 8); bar.cornerRadius = 4; fill(bar, V.surfaceV); const bi = figma.createRectangle(); bi.resize(170, 8); bi.cornerRadius = 4; fill(bi, V.primary); bar.appendChild(bi); sp.appendChild(bar);
   sp.appendChild(await text('กำลังเตรียมฐานข้อมูลกลโกง…', 'bodyS', V.onV));
@@ -361,7 +361,7 @@ async function buildScreens() {
 
   // 02 Home
   const home = screen('02 · Home', col(1), ROW[0], { scroll: true }); const hb = body(home, 14, 110);
-  const head = al('HORIZONTAL', 'Header'); head.counterAxisAlignItems = 'CENTER'; const brand = await text('ScamSense', 'headM', V.on); head.appendChild(brand); brand.layoutGrow = 1;
+  const head = al('HORIZONTAL', 'Header'); head.counterAxisAlignItems = 'CENTER'; const brand = await text('OnTumMai', 'headM', V.on); head.appendChild(brand); brand.layoutGrow = 1;
   const gear = C.iconBtn.createInstance(); gear.setProperties({ [P.ibIcon]: ICON.settings.id }); gear.name = 'Settings button'; head.appendChild(gear); add(hb, head); HOT.gear = gear;
   const dial = card('SpeakDial', 14); dial.counterAxisAlignItems = 'CENTER';
   const d = figma.createFrame(); d.name = 'Dial'; d.resize(210, 210); d.fills = [];
@@ -441,7 +441,7 @@ async function buildScreens() {
   }
   add(sum, stats);
   const lock = al('HORIZONTAL', 'Privacy', 6); lock.counterAxisAlignItems = 'CENTER'; lock.appendChild(icon('lock', V.onV, 16)); lock.appendChild(await text('เข้ารหัส เก็บในเครื่องนี้เท่านั้น', 'labelS', V.onV)); add(sum, lock, false); add(hsb, sum);
-  const wk = card('Last 7 days', 6); add(wk, await text('7 วันที่ผ่านมา ScamSense ช่วยไว้ 6 ครั้ง', 'titleS', V.on));
+  const wk = card('Last 7 days', 6); add(wk, await text('7 วันที่ผ่านมา OnTumMai ช่วยไว้ 6 ครั้ง', 'titleS', V.on));
   for (const [l, n] of [['สายที่เข้าข่ายมิจฉาชีพ', '2'], ['ข้อความอันตรายที่ตรวจพบเอง', '3'], ['เตือนก่อนเปิดแอปธนาคาร', '1']]) {
     const r = al('HORIZONTAL', 'Stat/' + l, 8); r.counterAxisAlignItems = 'CENTER'; const lt2 = await text(l, 'bodyM', V.onV); r.appendChild(lt2); lt2.layoutGrow = 1; r.appendChild(await text(n, 'titleS', V.primary)); add(wk, r);
   }
@@ -462,12 +462,12 @@ async function buildScreens() {
   const who = al('VERTICAL', 'Who'); who.appendChild(await text('ลูกสาว สมใจ', 'titleM', V.on)); who.appendChild(await text('0812345678', 'bodyL', V.onV)); who.appendChild(await text('somjai@gmail.com', 'bodyM', V.onV)); person.appendChild(who); who.layoutGrow = 1;
   const ed = btn('Text', 'แก้ไข', 'edit'); person.appendChild(ed); ed.layoutSizingHorizontal = 'HUG'; ed.paddingLeft = ed.paddingRight = 8; add(cg, person);
   add(cg, await toggleRow('ส่ง SMS แจ้งอัตโนมัติ', 'เมื่อเจอสายมิจฉาชีพ จะส่งข้อความหาคนนี้ทันที', true));
-  add(cg, await toggleRow('ส่งสรุปรายสัปดาห์', 'ทุก 7 วัน บอกว่า ScamSense ช่วยกันอะไรไว้บ้าง', true)); add(sb, cg);
+  add(cg, await toggleRow('ส่งสรุปรายสัปดาห์', 'ทุก 7 วัน บอกว่า OnTumMai ช่วยกันอะไรไว้บ้าง', true)); add(sb, cg);
   add(sb, await text('ป้องกันสายโทร', 'titleM', V.on)); HOT.setGuard = add(sb, row('ยังไม่เปิด', 'กรองสาย และฟังระหว่างคุย', 'shield'));
   add(sb, await text('ตรวจข้อความอัตโนมัติ', 'titleM', V.on));
   const mg = card('Message guard', 10); add(mg, await toggleRow('ตรวจ SMS และข้อความแชทให้อัตโนมัติ', 'SMS, LINE, Messenger, WhatsApp — ตรวจในเครื่อง ไม่ส่งข้อความออกไปไหน', true));
   add(mg, check(false, 'อ่านการแจ้งเตือนข้อความ', 'จำเป็น: เพื่อเห็นข้อความที่เข้ามา', 'mark_chat_read')); HOT.allowMsg = add(mg, btn('Outline', 'อนุญาต', 'mark_chat_read'));
-  add(mg, await text('ถ้าขึ้นว่า "การตั้งค่าที่จำกัด" ให้เปิดข้อมูลแอป ScamSense แตะ ⋮ มุมขวาบน แล้วเลือก "อนุญาตการตั้งค่าที่จำกัด" ก่อน', 'bodyS', V.onV, 335)); add(sb, mg);
+  add(mg, await text('ถ้าขึ้นว่า "การตั้งค่าที่จำกัด" ให้เปิดข้อมูลแอป OnTumMai แตะ ⋮ มุมขวาบน แล้วเลือก "อนุญาตการตั้งค่าที่จำกัด" ก่อน', 'bodyS', V.onV, 335)); add(sb, mg);
   for (const [title, items] of [['ขนาดตัวอักษร', [['ปกติ', 'text_fields', false], ['ใหญ่', 'text_fields', true], ['ใหญ่มาก', 'text_fields', false]]], ['ธีม', [['ตามเครื่อง', 'brightness_auto', true], ['สว่าง', 'light_mode', false], ['มืด', 'dark_mode', false]]]]) {
     add(sb, await text(title, 'titleM', V.on)); const r = al('HORIZONTAL', title, 8);
     for (const [l, ic, sel] of items) { const c = variant(C.choice, 'Selected=' + sel).createInstance(); c.setProperties({ [P.ctLabel]: l, [P.ctIcon]: ICON[ic].id }); r.appendChild(c); c.layoutGrow = 1; }
@@ -486,7 +486,7 @@ async function buildScreens() {
   add(gb, await text('เตือนก่อนโอนเงิน', 'titleS', V.onV));
   const tg = card('Transfer guard', 10); add(tg, await toggleRow('เตือนเมื่อเปิดแอปธนาคารหลังสายน่าสงสัย', 'ภายใน 30 นาที จะขึ้นเตือนเต็มจอและแจ้งผู้ดูแล', true));
   add(tg, check(true, 'รู้ว่าเปิดแอปใดอยู่', 'อนุญาตแล้ว', 'app_settings_alt')); add(tg, check(true, 'เตือนเต็มจอทับแอปธนาคาร', 'อนุญาตแล้ว', 'fullscreen'));
-  add(tg, check(true, 'กำลังเฝ้าระวังอยู่', 'ถึง 14:35 น. หลังสายที่ ScamSense ฟังแล้วเข้าข่ายมิจฉาชีพ', 'money_off')); add(gb, tg);
+  add(tg, check(true, 'กำลังเฝ้าระวังอยู่', 'ถึง 14:35 น. หลังสายที่ OnTumMai ฟังแล้วเข้าข่ายมิจฉาชีพ', 'money_off')); add(gb, tg);
   add(gb, await stepHeader(2, 'ฟังระหว่างคุย', true));
   const s2 = card('Live listening', 6); add(s2, await text('ฟังเสียงปลายสายของเบอร์แปลก แล้วเตือนหรือวางสายให้ ไม่บันทึกเสียง', 'bodyM', V.onV, 335));
   for (const [t, dd, ic] of [['จับคู่ในแอปแล้ว', 'ทำครั้งเดียว ไม่ต้องจับคู่ใหม่', 'link'], ['ตัวช่วยฟังสาย', 'ทำงานอยู่ ไม่ต้องเชื่อมใหม่จนกว่าจะปิดเปิดเครื่อง', 'hearing'], ['รู้ว่ารับสายหรือวางสายแล้ว', 'อนุญาตแล้ว', 'call'], ['เริ่มฟังเองได้ทันทีที่มีสาย', 'อนุญาตแล้ว', 'battery_charging_full'], ['เตือนเต็มจอทับหน้าโทร', 'อนุญาตแล้ว', 'fullscreen'], ['โมเดลแปลงเสียงภาษาไทย', 'ติดตั้งแล้ว (133 MB)', 'hearing']]) add(s2, check(true, t, dd, ic));
@@ -557,7 +557,7 @@ async function buildScreens() {
     const a = screen(name, x, ROW[2]);
     a.fills = [{ type: 'GRADIENT_LINEAR', gradientTransform: [[0, 1, 0], [-1, 0, 1]], gradientStops: [{ position: 0, color: Object.assign(hex(safe ? '#0F7A4A' : '#C81E1E'), { a: 1 }) }, { position: 1, color: Object.assign(hex(safe ? '#0A4A30' : '#7F1212'), { a: 1 }) }] }];
     a.paddingTop = 36; a.paddingLeft = a.paddingRight = 24; a.paddingBottom = 24; a.itemSpacing = 14;
-    const top = al('HORIZONTAL', 'Top'); top.counterAxisAlignItems = 'CENTER'; const brand2 = await text('ScamSense', 'titleS', 'white'); brand2.opacity = 0.85; top.appendChild(brand2); brand2.layoutGrow = 1; const x2 = icon('close', 'white', 24); x2.name = 'Close'; top.appendChild(x2); add(a, top);
+    const top = al('HORIZONTAL', 'Top'); top.counterAxisAlignItems = 'CENTER'; const brand2 = await text('OnTumMai', 'titleS', 'white'); brand2.opacity = 0.85; top.appendChild(brand2); brand2.layoutGrow = 1; const x2 = icon('close', 'white', 24); x2.name = 'Close'; top.appendChild(x2); add(a, top);
     const mid = al('VERTICAL', 'Message', 12); mid.counterAxisAlignItems = 'CENTER'; mid.primaryAxisAlignItems = 'CENTER';
     const o2 = circle(104, null, [icon(safe ? 'verified_user' : 'gpp_maybe', 'white', 60)]); o2.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 0.22 }];
     const o1 = circle(140, null, [o2]); o1.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 0.16 }]; o1.name = 'Pulse'; mid.appendChild(o1);
@@ -595,12 +595,12 @@ async function buildScreens() {
   async function transferScreen(name, x, dangerous) {
     const a = screen(name, x, ROW[3]); a.fills = gradient(dangerous ? '#C81E1E' : '#B45309', dangerous ? '#7F1212' : '#6B3006');
     a.paddingTop = 36; a.paddingLeft = a.paddingRight = 24; a.paddingBottom = 24; a.itemSpacing = 12;
-    const brand2 = await text('ScamSense', 'titleS', 'white'); brand2.opacity = 0.85; add(a, brand2);
+    const brand2 = await text('OnTumMai', 'titleS', 'white'); brand2.opacity = 0.85; add(a, brand2);
     const mid = al('VERTICAL', 'Message', 10); mid.counterAxisAlignItems = 'CENTER'; mid.primaryAxisAlignItems = 'CENTER';
     const o2 = circle(96, null, [icon('money_off', 'white', 54)]); o2.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 0.22 }];
     const o1 = circle(128, null, [o2]); o1.fills = [{ type: 'SOLID', color: { r: 1, g: 1, b: 1 }, opacity: 0.16 }]; o1.name = 'Pulse'; mid.appendChild(o1);
     const h = await text(dangerous ? 'หยุดก่อนโอนเงิน!' : 'ก่อนโอนเงิน ตรวจให้แน่ใจ', 'headM', 'white', 363); h.textAlignHorizontal = 'CENTER'; add(mid, h);
-    const sub = await text(dangerous ? 'คุณเพิ่งคุยกับเบอร์ 02-123-4567 เมื่อ 4 นาทีที่แล้ว ซึ่ง ScamSense ฟังแล้วเข้าข่ายมิจฉาชีพ แล้วกำลังเปิดแอป K PLUS'
+    const sub = await text(dangerous ? 'คุณเพิ่งคุยกับเบอร์ 02-123-4567 เมื่อ 4 นาทีที่แล้ว ซึ่ง OnTumMai ฟังแล้วเข้าข่ายมิจฉาชีพ แล้วกำลังเปิดแอป K PLUS'
       : 'คุณเพิ่งรับสายจากเบอร์ที่ซ่อนไว้ เมื่อสักครู่ แล้วกำลังเปิดแอป SCB EASY', 'titleS', 'white', 363); sub.textAlignHorizontal = 'CENTER'; sub.opacity = 0.92; add(mid, sub);
     const tips = glassBox('If someone asks you to transfer', 6); add(tips, await text('ถ้ามีคนบอกให้โอนเงิน', 'titleS', 'white'));
     await bullet(tips, 'ตำรวจ ศาล ธนาคาร หรือหน่วยงานรัฐ ไม่เคยให้โอนเงินเพื่อ "ตรวจสอบบัญชี"', 'white');
@@ -659,15 +659,15 @@ async function buildScreens() {
     add(n2, await text(title, 'titleS', V.on, 340)); add(n2, await text(body2, 'bodyS', V.onV, 340)); return add(ls, n2);
   }
   await notif('SMS', 'ข้อความ · เมื่อสักครู่', 'KBank', 'แจ้งเตือน! บัญชีของท่านถูกระงับ กรุณายืนยันตัวตนที่ kbank-verify.xyz');
-  HOT.msgNotif = await notif('ScamSense warning', 'ScamSense · เมื่อสักครู่', 'อันตราย! ข้อความจาก ข้อความ · KBank', 'ลิงก์ปลอมแอบอ้างธนาคาร\nอย่ากดลิงก์ อย่าโทรกลับ และอย่าโอนเงิน\nแตะเพื่อดูเหตุผล', V.danger);
-  const lsHint = await text('ScamSense ตรวจ SMS, LINE, Messenger, WhatsApp ให้เองในเครื่อง', 'bodyS', 'white', 340); lsHint.opacity = 0.75; lsHint.textAlignHorizontal = 'CENTER'; add(ls, lsHint);
+  HOT.msgNotif = await notif('OnTumMai warning', 'OnTumMai · เมื่อสักครู่', 'อันตราย! ข้อความจาก ข้อความ · KBank', 'ลิงก์ปลอมแอบอ้างธนาคาร\nอย่ากดลิงก์ อย่าโทรกลับ และอย่าโอนเงิน\nแตะเพื่อดูเหตุผล', V.danger);
+  const lsHint = await text('OnTumMai ตรวจ SMS, LINE, Messenger, WhatsApp ให้เองในเครื่อง', 'bodyS', 'white', 340); lsHint.opacity = 0.75; lsHint.textAlignHorizontal = 'CENTER'; add(ls, lsHint);
   S.msgLock = ls;
 
   // 20 What the caregiver receives every week
-  const cs = screen('20 · Weekly summary (caregiver phone)', col(5), ROW[3]); add(cs, appBar('ScamSense (แม่)', false)); const csb = body(cs, 12);
+  const cs = screen('20 · Weekly summary (caregiver phone)', col(5), ROW[3]); add(cs, appBar('OnTumMai (แม่)', false)); const csb = body(cs, 12);
   async function bubble(chars, time) { const bb = al('VERTICAL', 'SMS', 4); pad(bb, 14, 16); bb.cornerRadius = 20; fill(bb, V.surface); add(bb, await text(chars, 'bodyM', V.on, 300)); const tm = await text(time, 'labelS', V.onV); add(bb, tm, false); csb.appendChild(bb); bb.layoutSizingHorizontal = 'HUG'; return bb; }
-  await bubble('ScamSense แจ้งเตือน: เครื่องนี้เพิ่งได้รับสายที่เข้าข่ายมิจฉาชีพ (แก๊งคอลเซ็นเตอร์อ้างเป็นตำรวจ) จากเบอร์ 02-123-4567 เวลา 14:05 น. ระบบเตือนและวางสายให้แล้ว กรุณาโทรหาเจ้าของเครื่องโดยเร็ว', 'พฤ. 14:05');
-  await bubble('ScamSense สรุปสัปดาห์ (22 พ.ย.-29 พ.ย.): สายมิจฉาชีพ 2, วางสายให้ 1, ข้อความอันตราย 3, เตือนก่อนโอนเงิน 1 มีการเปิดแอปธนาคารหลังสายน่าสงสัย ควรโทรถามว่าไม่ได้โอนเงิน', 'ส. 09:12');
+  await bubble('OnTumMai แจ้งเตือน: เครื่องนี้เพิ่งได้รับสายที่เข้าข่ายมิจฉาชีพ (แก๊งคอลเซ็นเตอร์อ้างเป็นตำรวจ) จากเบอร์ 02-123-4567 เวลา 14:05 น. ระบบเตือนและวางสายให้แล้ว กรุณาโทรหาเจ้าของเครื่องโดยเร็ว', 'พฤ. 14:05');
+  await bubble('OnTumMai สรุปสัปดาห์ (22 พ.ย.-29 พ.ย.): สายมิจฉาชีพ 2, วางสายให้ 1, ข้อความอันตราย 3, เตือนก่อนโอนเงิน 1 มีการเปิดแอปธนาคารหลังสายน่าสงสัย ควรโทรถามว่าไม่ได้โอนเงิน', 'ส. 09:12');
   const csHint = await text('ส่งอัตโนมัติทุก 7 วัน เก็บแค่จำนวนครั้ง ไม่เก็บเบอร์หรือข้อความ', 'bodyS', V.onV, 371); add(csb, csHint);
   S.weekly = cs;
 
@@ -706,7 +706,7 @@ async function buildScreens() {
     await guide(4, 'local_police', 'แจ้งความออนไลน์', 'แจ้งความได้ที่เว็บ thaipoliceonline.go.th ตลอด 24 ชั่วโมง ไม่ต้องไปโรงพัก\n\nใบแจ้งความใช้ประกอบการขอเงินคืนจากธนาคาร', 'เปิดเว็บแจ้งความออนไลน์'),
     await guide(5, 'photo_camera', 'เก็บหลักฐานไว้', 'อย่าลบแชทหรือ SMS ให้แคปหน้าจอเก็บไว้:\n• เบอร์โทรหรือ LINE ของคนร้าย\n• เลขบัญชีและชื่อบัญชีที่โอนไป\n• สลิปการโอน วันที่ และเวลา\n• ลิงก์หรือแอปที่ถูกให้กด/ติดตั้ง'),
     await guide(6, 'family_restroom', 'บอกลูกสาว สมใจ', 'ไม่ต้องอาย ใคร ๆ ก็โดนหลอกได้ ให้ลูกสาว สมใจ ช่วยโทรหาธนาคารและติดตามเรื่อง', 'ส่งข้อความหาลูกสาว สมใจ'),
-    await guide(7, 'app_shortcut', 'ตรวจเครื่องและเปลี่ยนรหัส', 'ถ้าเคยติดตั้งแอปตามที่คนร้ายบอก ให้ลบทิ้ง แล้วเปลี่ยนรหัสแอปธนาคาร อีเมล และ LINE\n\nScamSense ตรวจหาแอปควบคุมเครื่องและแอปปลอมให้ได้', 'ตรวจแอปในเครื่อง'),
+    await guide(7, 'app_shortcut', 'ตรวจเครื่องและเปลี่ยนรหัส', 'ถ้าเคยติดตั้งแอปตามที่คนร้ายบอก ให้ลบทิ้ง แล้วเปลี่ยนรหัสแอปธนาคาร อีเมล และ LINE\n\nOnTumMai ตรวจหาแอปควบคุมเครื่องและแอปปลอมให้ได้', 'ตรวจแอปในเครื่อง'),
   ];
 
   // titles above the rows
@@ -791,9 +791,9 @@ async function wire(page) {
 // ------------------------------------------------------------------ 8. foundations page
 async function foundations(x, y) {
   const root = al('VERTICAL', 'Foundations', 40); pad(root, 48); root.cornerRadius = 24; root.fills = [WHITE]; root.x = x; root.y = y;
-  root.appendChild(await text('ScamSense · Foundations', 'display', V.on));
+  root.appendChild(await text('OnTumMai · Foundations', 'display', V.on));
   root.appendChild(await text('สีและตัวอักษรตรงกับโค้ดแอป (ui/theme/Color.kt, Type.kt) · ฟอนต์ IBM Plex Sans Thai · สีความเสี่ยงใช้บอกระดับความเสี่ยงเท่านั้น', 'bodyL', V.onV));
-  const cols = await figma.variables.getLocalVariableCollectionsAsync(); const col = cols.find(c => c.name === 'ScamSense / Color');
+  const cols = await figma.variables.getLocalVariableCollectionsAsync(); const col = cols.find(c => c.name === 'OnTumMai / Color');
   const vars = []; for (const id of col.variableIds) vars.push(await figma.variables.getVariableByIdAsync(id));
   for (const [title, pred] of [['Brand & surfaces', n => n.indexOf('/') < 0], ['Risk (ใช้บอกความเสี่ยงเท่านั้น)', n => n.indexOf('risk/') === 0], ['Scam alert & logo', n => n.indexOf('alert/') === 0 || n.indexOf('brand/') === 0]]) {
     root.appendChild(await text(title, 'titleL', V.on));
@@ -811,7 +811,7 @@ async function foundations(x, y) {
   for (const st of Object.values(TS)) {
     const r = al('HORIZONTAL', st.name, 24); r.counterAxisAlignItems = 'CENTER';
     const meta = await text(st.name + '\n' + st.fontSize + '/' + Math.round(st.lineHeight.value) + ' · ' + st.fontName.style, 'labelS', V.onV, 200); r.appendChild(meta);
-    const sample = figma.createText(); await sample.setTextStyleIdAsync(st.id); sample.characters = 'หยุด! สายนี้คือมิจฉาชีพ ScamSense 1441'; sample.fills = [paint(V.on)]; r.appendChild(sample);
+    const sample = figma.createText(); await sample.setTextStyleIdAsync(st.id); sample.characters = 'หยุด! สายนี้คือมิจฉาชีพ OnTumMai 1441'; sample.fills = [paint(V.on)]; r.appendChild(sample);
     ramp.appendChild(r);
   }
   root.appendChild(ramp);
@@ -842,8 +842,8 @@ async function foundations(x, y) {
     await foundations(pages.shared ? 3200 : 0, pages.shared ? 2600 : 0);
     await setPage(pages.screens);
     figma.viewport.scrollAndZoomIntoView(pages.screens.children.filter(n => n.type === 'FRAME'));
-    figma.closePlugin('ScamSense: สร้างเสร็จแล้ว — 30 หน้าจอ, ' + links + ' interaction, 9 flow (กด ▶ Present)');
+    figma.closePlugin('OnTumMai: สร้างเสร็จแล้ว — 30 หน้าจอ, ' + links + ' interaction, 9 flow (กด ▶ Present)');
   } catch (e) {
-    figma.closePlugin('ScamSense: หยุดทำงาน — ' + (e && e.message ? e.message : e));
+    figma.closePlugin('OnTumMai: หยุดทำงาน — ' + (e && e.message ? e.message : e));
   }
 })();

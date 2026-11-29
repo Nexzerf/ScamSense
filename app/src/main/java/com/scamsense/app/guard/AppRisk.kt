@@ -2,7 +2,7 @@ package com.scamsense.app.guard
 
 import java.util.Locale
 
-/** What ScamSense knows about one installed app (collected by [AppScanner]). */
+/** What OnTumMai knows about one installed app (collected by [AppScanner]). */
 data class AppFacts(
     val packageName: String,
     val label: String,

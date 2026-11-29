@@ -8,7 +8,7 @@ import java.util.Calendar
 import java.util.TimeZone
 
 /**
- * Once a week the caregiver gets one short SMS: what ScamSense caught (or that all was
+ * Once a week the caregiver gets one short SMS: what OnTumMai caught (or that all was
  * quiet, which also tells them the protection is still running). Counts only — never
  * numbers or message text.
  */
@@ -34,10 +34,10 @@ object WeeklySummary {
         val range = "${day(from, zone)}-${day(to, zone)}"
         val parts = LINES.mapNotNull { (e, label) -> counts[e]?.takeIf { it > 0 }?.let { "$label $it" } }
         return if (parts.isEmpty()) {
-            "ScamSense สรุปสัปดาห์ ($range): ไม่พบสายหรือข้อความอันตราย ระบบป้องกันยังทำงานปกติ"
+            "OnTumMai สรุปสัปดาห์ ($range): ไม่พบสายหรือข้อความอันตราย ระบบป้องกันยังทำงานปกติ"
         } else {
             val worry = counts[ProtectionStats.Event.TRANSFER_WARNING] ?: 0
-            "ScamSense สรุปสัปดาห์ ($range): " + parts.joinToString(", ") +
+            "OnTumMai สรุปสัปดาห์ ($range): " + parts.joinToString(", ") +
                 if (worry > 0) " มีการเปิดแอปธนาคารหลังสายน่าสงสัย ควรโทรถามว่าไม่ได้โอนเงิน" else " โทรคุยกันสักนิดก็ดี"
         }
     }

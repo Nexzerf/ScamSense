@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Screens incoming calls before they ring (requires the user to give ScamSense the
+ * Screens incoming calls before they ring (requires the user to give OnTumMai the
  * "call screening" role, Android 10+). Only numbers NOT in the user's contacts reach
  * this service, and only the number is visible — never the call audio.
  */

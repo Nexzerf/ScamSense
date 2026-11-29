@@ -63,7 +63,7 @@ class AppRiskTest {
 
     @Test fun systemAppsAndScamSenseItselfAreSkipped() {
         assertNull(AppRisk.assess(AppFacts("com.android.talkback", "TalkBack", system = true, accessibilityEnabled = true)))
-        assertNull(AppRisk.assess(AppFacts("com.scamsense.app", "ScamSense", installer = null, notificationAccess = true, readsSms = true)))
+        assertNull(AppRisk.assess(AppFacts("com.scamsense.app", "OnTumMai", installer = null, notificationAccess = true, readsSms = true)))
     }
 
     @Test fun plainSideloadedAppIsNotFlagged() {

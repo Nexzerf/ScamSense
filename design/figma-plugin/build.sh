@@ -3,8 +3,8 @@
 set -e
 cd "$(dirname "$0")"
 cat src/icons.js src/main.js > code.js
-rm -f ScamSense-Figma-Plugin.zip
-mkdir -p dist && rm -rf dist/ScamSense-Figma-Plugin && mkdir dist/ScamSense-Figma-Plugin
-cp manifest.json code.js README.md dist/ScamSense-Figma-Plugin/
-(cd dist && rm -f ScamSense-Figma-Plugin.zip && zip -qr ScamSense-Figma-Plugin.zip ScamSense-Figma-Plugin)
-echo "built dist/ScamSense-Figma-Plugin.zip"
+rm -f OnTumMai-Figma-Plugin.zip
+mkdir -p dist && rm -rf dist/OnTumMai-Figma-Plugin && mkdir dist/OnTumMai-Figma-Plugin
+cp manifest.json code.js README.md dist/OnTumMai-Figma-Plugin/
+(cd dist && rm -f OnTumMai-Figma-Plugin.zip && zip -qr OnTumMai-Figma-Plugin.zip OnTumMai-Figma-Plugin)
+echo "built dist/OnTumMai-Figma-Plugin.zip"

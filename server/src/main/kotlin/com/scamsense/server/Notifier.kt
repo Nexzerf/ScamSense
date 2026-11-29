@@ -43,7 +43,7 @@ object NoopSms : SmsSender {
 
 object Alerts {
     fun scamBlocked(caller: String, scamType: String?, transcript: List<String>): String = buildString {
-        append("ScamSense: ผู้ช่วยวางสายมิจฉาชีพให้แล้ว\n")
+        append("OnTumMai: ผู้ช่วยวางสายมิจฉาชีพให้แล้ว\n")
         append("จาก: ${caller.ifBlank { "ไม่แสดงเบอร์" }}\n")
         scamType?.let { append("ลักษณะ: $it\n") }
         if (transcript.isNotEmpty()) append("เขาพูดว่า: \"${TextNormalizer.preview(transcript.joinToString(" "), 120)}\"\n")
@@ -51,6 +51,6 @@ object Alerts {
     }
 
     fun messageTaken(caller: String, transcript: List<String>): String =
-        "ScamSense: สายน่าสงสัยจาก ${caller.ifBlank { "ไม่แสดงเบอร์" }} ผู้ช่วยรับฝากข้อความไว้: " +
+        "OnTumMai: สายน่าสงสัยจาก ${caller.ifBlank { "ไม่แสดงเบอร์" }} ผู้ช่วยรับฝากข้อความไว้: " +
             "\"${TextNormalizer.preview(transcript.joinToString(" "), 140)}\" ตรวจสอบก่อนโทรกลับนะคะ"
 }

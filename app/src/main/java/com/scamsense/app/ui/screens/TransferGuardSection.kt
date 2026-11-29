@@ -79,7 +79,7 @@ fun TransferGuardSection(
                             if (done) onRefresh() else Intents.openSettings(context, *TransferGuard.usageAccessSettings(context))
                         }
                     })
-                    Text("ในหน้าตั้งค่า เลือก ScamSense แล้วเปิด \"อนุญาตการเข้าถึงการใช้งาน\"",
+                    Text("ในหน้าตั้งค่า เลือก OnTumMai แล้วเปิด \"อนุญาตการเข้าถึงการใช้งาน\"",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp))
                 }

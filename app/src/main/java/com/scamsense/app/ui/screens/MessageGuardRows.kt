@@ -58,11 +58,11 @@ fun MessageGuardRows(
                     if (done) tick++ else Intents.openSettings(context, *MessageWatchService.settingsIntents(context))
                 }
             })
-            Text("ถ้าขึ้นว่า \"การตั้งค่าที่จำกัด\" ให้เปิดข้อมูลแอป ScamSense แตะ ⋮ มุมขวาบน แล้วเลือก \"อนุญาตการตั้งค่าที่จำกัด\" ก่อน",
+            Text("ถ้าขึ้นว่า \"การตั้งค่าที่จำกัด\" ให้เปิดข้อมูลแอป OnTumMai แตะ ⋮ มุมขวาบน แล้วเลือก \"อนุญาตการตั้งค่าที่จำกัด\" ก่อน",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp))
             TextButton(onClick = { Intents.openSettings(context, AppScanner.appInfoIntent(context.packageName)) }) {
-                Text("เปิดข้อมูลแอป ScamSense", style = MaterialTheme.typography.labelLarge)
+                Text("เปิดข้อมูลแอป OnTumMai", style = MaterialTheme.typography.labelLarge)
             }
         }
     }

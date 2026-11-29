@@ -11,7 +11,7 @@ import com.scamsense.core.engine.TextNormalizer
 
 /**
  * Every outbound action opens the user's own app with the content pre-filled, so the
- * user always sees and confirms what is sent, and ScamSense needs no SMS/CALL permission.
+ * user always sees and confirms what is sent, and OnTumMai needs no SMS/CALL permission.
  */
 object Intents {
 
@@ -67,10 +67,10 @@ object Intents {
         append(greet)
         append(
             when {
-                result.shouldBlock -> "⚠️ ScamSense เตือน: อันตราย ควรบล็อก"
-                result.level == RiskLevel.DANGEROUS -> "⚠️ ScamSense เตือน: อันตราย"
-                result.level == RiskLevel.SUSPICIOUS -> "⚠️ ScamSense เตือน: น่าสงสัย"
-                else -> "ScamSense: ความเสี่ยงต่ำ"
+                result.shouldBlock -> "⚠️ OnTumMai เตือน: อันตราย ควรบล็อก"
+                result.level == RiskLevel.DANGEROUS -> "⚠️ OnTumMai เตือน: อันตราย"
+                result.level == RiskLevel.SUSPICIOUS -> "⚠️ OnTumMai เตือน: น่าสงสัย"
+                else -> "OnTumMai: ความเสี่ยงต่ำ"
             },
         )
         append(" (คะแนนเสี่ยง ${result.score}/100)\n")

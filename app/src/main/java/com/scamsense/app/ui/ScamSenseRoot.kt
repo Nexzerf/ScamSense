@@ -158,7 +158,7 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
     LaunchedEffect(assistantMessage) {
         assistantMessage?.let { toast(it); vm.clearAssistantMessage() }
     }
-    // Text shared from another app ("ตรวจด้วย ScamSense"): check it immediately.
+    // Text shared from another app ("ตรวจด้วย OnTumMai"): check it immediately.
     LaunchedEffect(shared) {
         val s = shared ?: return@LaunchedEffect
         sharedForCheck = s.text

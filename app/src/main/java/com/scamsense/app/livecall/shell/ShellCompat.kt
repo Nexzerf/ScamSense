@@ -2,7 +2,7 @@
  * Adapted from CallVault (https://github.com/madkongo/CallVault), a fork of ShizuCallRecorder
  * (https://github.com/kitsumed/ShizuCallRecorder), Copyright (C) kitsumed (Med).
  * Licensed under the GNU GPL v3 with additional Section 7 terms — see LICENSE and NOTICE.md.
- * Modified for ScamSense (logging, packaging, live streaming instead of file recording).
+ * Modified for OnTumMai (logging, packaging, live streaming instead of file recording).
  */
 package com.scamsense.app.livecall.shell
 

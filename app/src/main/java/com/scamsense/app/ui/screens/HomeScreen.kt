@@ -99,7 +99,7 @@ fun HomeScreen(
     ) {
         // Page title + one quiet action, like the other tabs.
         Row(Modifier.padding(top = 12.dp).enterUp(0), verticalAlignment = Alignment.CenterVertically) {
-            Text("ScamSense", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground,
+            Text("OnTumMai", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f).semantics { heading() })
             com.scamsense.app.ui.components.GlassIconButton(Icons.Rounded.Settings, "ตั้งค่า", onOpenSettings)
         }

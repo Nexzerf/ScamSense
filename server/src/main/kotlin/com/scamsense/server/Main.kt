@@ -70,7 +70,7 @@ fun Application.scamSenseModule(
     assistant: CallAssistant,
     clock: () -> Long = System::currentTimeMillis,
 ) {
-    val log = LoggerFactory.getLogger("ScamSense")
+    val log = LoggerFactory.getLogger("OnTumMai")
     val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
     val pairLimiter = RateLimiter(max = 10, windowMs = 60_000)
     install(ContentNegotiation) { json(json) }
