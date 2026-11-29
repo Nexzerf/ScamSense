@@ -88,7 +88,6 @@ async function createTokens() {
 }
 
 // ------------------------------------------------------------------ 3. icons + brand
-const LOGO = [['M89.06,16.00 L75.86,16.00 L75.86,31.70 L79.24,31.70 Z', 'tip'], ['M72.34,16.00 L39.38,16.00 L47.01,31.70 L72.34,31.70 Z', 'bar'], ['M36.54,17.38 L18.45,40.40 L38.96,39.71 L44.17,33.09 Z', 'fold'], ['M18.54,43.09 L34.25,60.54 L41.25,44.84 L39.05,42.40 Z', 'bar'], ['M37.19,61.85 L63.82,61.85 L70.81,46.15 L44.18,46.15 Z', 'fold'], ['M66.75,63.16 L68.95,65.60 L89.46,64.91 L73.75,47.46 Z', 'bar'], ['M69.04,68.29 L63.83,74.91 L71.46,90.62 L89.55,67.60 Z', 'fold'], ['M60.99,76.30 L30.01,76.30 L20.20,92.00 L68.62,92.00 Z', 'bar']];
 let APP_ICON = null;
 function createIcons(x0, y0) {
   const section = figma.createSection(); section.name = 'Icons (Material Rounded, 24)'; section.x = x0; section.y = y0;
@@ -102,15 +101,14 @@ function createIcons(x0, y0) {
   section.resizeWithoutConstraints(40 + 12 * 56, 60 + Math.ceil(i / 12) * 56 + 20);
   // brand
   const brand = figma.createSection(); brand.name = 'Brand'; brand.x = x0; brand.y = y0 + section.height + 60;
-  const mark = figma.createComponent(); mark.name = 'brand/mark (Ribbon S)'; mark.fills = [];
-  const lf = figma.createNodeFromSvg('<svg width="72" height="78" viewBox="18 14 73 80" xmlns="http://www.w3.org/2000/svg">' + LOGO.map(l => '<path d="' + l[0] + '" fill="#000"/>').join('') + '</svg>');
-  mark.resize(lf.width, lf.height);
-  [...lf.children].forEach((c, k) => { mark.appendChild(c); c.name = LOGO[k][1]; c.fills = LOGO[k][1] === 'bar' ? [WHITE] : [paint(LOGO[k][1] === 'fold' ? V.fold : V.tip)]; c.constraints = { horizontal: 'SCALE', vertical: 'SCALE' }; });
+  const mark = figma.createComponent(); mark.name = 'brand/mark (ยายแว่นดำ)'; mark.fills = []; mark.resize(100, 100);
+  const lf = figma.createNodeFromSvg(GRANNY_SVG);
+  [...lf.children].forEach(c => { mark.appendChild(c); c.constraints = { horizontal: 'SCALE', vertical: 'SCALE' }; });
   lf.remove(); brand.appendChild(mark); mark.x = 40; mark.y = 60;
-  mark.description = 'OnTumMai logo: white bars, light-blue folds, red tip = the call that was caught.';
+  mark.description = 'OnTumMai logo: ยายแว่นดำ (granny in pixel shades); the red "?" = โอนทำไม?, stop and ask before transferring.';
   const tile = figma.createComponent(); tile.name = 'brand/app-icon'; tile.resize(120, 120); tile.cornerRadius = 30;
   tile.fills = [{ type: 'GRADIENT_LINEAR', gradientTransform: [[1, 1, -0.5], [-1, 1, 0.5]], gradientStops: [{ position: 0, color: { r: 0.231, g: 0.482, b: 1, a: 1 } }, { position: 1, color: { r: 0.082, g: 0.275, b: 0.851, a: 1 } }] }];
-  const inst = mark.createInstance(); tile.appendChild(inst); inst.resize(64, 64 * mark.height / mark.width); inst.x = (120 - inst.width) / 2; inst.y = (120 - inst.height) / 2; inst.constraints = { horizontal: 'SCALE', vertical: 'SCALE' };
+  const inst = mark.createInstance(); tile.appendChild(inst); inst.resize(150, 150); inst.x = 60 - 56 * 1.5; inst.y = 60 - 53 * 1.5; tile.clipsContent = true; inst.constraints = { horizontal: 'SCALE', vertical: 'SCALE' };
   brand.appendChild(tile); tile.x = 160; tile.y = 40; brand.resizeWithoutConstraints(320, 200);
   APP_ICON = tile;
   return { right: x0 + section.width };

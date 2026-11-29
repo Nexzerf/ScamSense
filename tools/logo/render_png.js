@@ -15,6 +15,6 @@ const dens = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
     await shot('icon_square.svg', px, path.join(res, `mipmap-${d}`, 'ic_launcher.png'));
     await shot('icon_round.svg', px, path.join(res, `mipmap-${d}`, 'ic_launcher_round.png'));
   }
-  await shot('icon_square.svg', 512, path.join(root, 'docs/brand/scamsense-icon-512.png'));
+  await shot('icon_square.svg', 512, path.join(root, 'docs/brand/ontummai-icon-512.png'));
   await b.close();
 })();
