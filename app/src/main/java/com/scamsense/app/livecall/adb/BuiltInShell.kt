@@ -271,10 +271,10 @@ object BuiltInShell {
     }
 
     /** Opens `exec:` (binary-clean stdout, no terminal). Caller closes the stream. */
-    fun exec(context: Context, command: String): AdbStream? {
+    fun exec(context: Context, command: String, service: String = "exec"): AdbStream? {
         if (!connect(context)) return null
         return synchronized(lock) {
-            runCatching { manager?.openStream("exec:$command") }
+            runCatching { manager?.openStream("$service:$command") }
                 .onFailure { AdbLog.add("exec failed: ${it.javaClass.simpleName} ${it.message}") }
                 .getOrNull()
         }
@@ -305,22 +305,33 @@ object BuiltInShell {
         if (!isPaired(app)) return false
         val apk = app.applicationInfo.sourceDir; val uid = app.applicationInfo.uid
         val ver = com.scamsense.app.BuildConfig.VERSION_CODE; val token = client.token(app)
-        for (detach in listOf("setsid", "nohup")) {
-            val cmd = client.startCommand(apk, uid, ver, token, detach) ?: return false
-            val out = adbShell(app, cmd, 8_000)
+        // The phone may kill what a finished ADB command left behind, so: keep the command open
+        // until the helper is up (it then answers while the command still runs), try the
+        // terminal "shell:" service Shizuku uses, then nohup. The first that sticks wins.
+        val attempts = listOf(Triple("exec", "setsid", 6), Triple("shell", "setsid", 6), Triple("exec", "nohup", 6))
+        for ((service, detach, hold) in attempts) {
+            val cmd = client.startCommand(apk, uid, ver, token, detach, hold) ?: return false
+            val label = "$service/$detach"
+            var upDuringHold = false
+            val waiter = Thread {
+                repeat(hold * 4 + 8) { if (!upDuringHold) { Thread.sleep(250); if (client.isRunning(app)) upDuringHold = true } }
+            }.apply { isDaemon = true; start() }
+            val out = adbShell(app, cmd, (hold + 8) * 1_000L, service)
             if (out == null) { AdbLog.add("helper: did not start (no adb connection)"); return false }
-            // app_process can take several seconds to start on low-end phones.
-            repeat(48) {
+            waiter.join(2_000)
+            // Still alive after the command ended?
+            repeat(16) {
                 Thread.sleep(250)
                 if (client.isRunning(app)) {
-                    AdbLog.add("helper: started ($detach)")
+                    AdbLog.add("helper: started ($label)")
                     lastBlocker = Blocker.NONE
                     // Shell is at hand: also make sure we can re-enable Wireless debugging after reboots.
                     ensureSecureSettingsGrant(app)
                     return true
                 }
             }
-            AdbLog.add("helper: did not start with $detach (${out.trim().take(60)})")
+            val logHead = adbShell(app, "head -c 240 ${com.scamsense.app.livecall.HelperClient.LOG} 2>&1 | tr '\\n' ' '", 5_000)?.trim().orEmpty()
+            AdbLog.add("helper: did not stay with $label (up while command open: $upDuringHold; log: ${logHead.ifEmpty { "empty" }.take(140)})")
         }
         // Why: the helper's own output, whether it runs, a short foreground run and the crash log.
         val probe = client.probeCommand(apk, uid, ver, token)?.let { adbShell(app, it, 15_000) }
@@ -330,8 +341,8 @@ object BuiltInShell {
         return false
     }
 
-    private fun adbShell(context: Context, command: String, timeoutMs: Long): String? {
-        val stream = exec(context, command) ?: return null
+    private fun adbShell(context: Context, command: String, timeoutMs: Long, service: String = "exec"): String? {
+        val stream = exec(context, command, service) ?: return null
         return withTimeout(timeoutMs) {
             stream.use { s ->
                 // libadb ends a finished command with IOException("Stream closed.") rather than

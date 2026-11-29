@@ -118,12 +118,14 @@ object HelperClient {
      * [detach] = "setsid" (new session, first choice) or "nohup" (ignore hang-up; fallback for
      * phones where the setsid start does not survive the ADB command ending).
      */
-    fun startCommand(apk: String, appUid: Int, version: Int, token: String, detach: String = "setsid"): String? {
-        if ('\'' in apk || !token.all { it.isLetterOrDigit() } || detach !in setOf("setsid", "nohup")) return null
+    fun startCommand(apk: String, appUid: Int, version: Int, token: String, detach: String = "setsid", holdSeconds: Int = 0): String? {
+        if ('\'' in apk || !token.all { it.isLetterOrDigit() } || detach !in setOf("setsid", "nohup") || holdSeconds !in 0..30) return null
         // CLASSPATH must be exported: as a "VAR=value" prefix it only works as the first word,
         // and setsid/nohup in front would try to run "CLASSPATH=..." as a program.
+        // holdSeconds keeps the ADB command open while the helper starts up.
         return "export CLASSPATH='$apk'; cd /data/local/tmp; " +
-            "( $detach ${launch(appUid, version, token)} </dev/null >$LOG 2>&1 & ) ; echo started"
+            "( $detach ${launch(appUid, version, token)} </dev/null >$LOG 2>&1 & ) ; " +
+            (if (holdSeconds > 0) "sleep $holdSeconds; " else "") + "echo started"
     }
 
     private fun launch(appUid: Int, version: Int, token: String) =

@@ -41,6 +41,8 @@ class HelperProtocolTest {
         assertTrue("&" in cmd && HelperClient.LOG in cmd)
         assertTrue("( nohup /system/bin/app_process " in HelperClient.startCommand("/a.apk", 1, 1, "ab12cd34ef56ab12", "nohup")!!)
         assertNull(HelperClient.startCommand("/a.apk", 1, 1, "ab12cd34ef56ab12", "rm"))
+        assertTrue(HelperClient.startCommand("/a.apk", 1, 1, "ab12cd34ef56ab12", "setsid", 6)!!.endsWith("sleep 6; echo started"))
+        assertNull(HelperClient.startCommand("/a.apk", 1, 1, "ab12cd34ef56ab12", "setsid", 99))
         val probe = HelperClient.probeCommand("/a.apk", 1, 1, "ab12cd34ef56ab12")!!
         assertTrue("timeout 4 /system/bin/app_process" in probe && "pidof scamsense_shell" in probe)
         assertTrue(cmd.contains("ShellDaemon 10234 25 ab12cd34ef56ab12cd34"))
