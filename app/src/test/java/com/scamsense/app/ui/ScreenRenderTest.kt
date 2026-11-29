@@ -315,6 +315,22 @@ class ScreenRenderTest {
         }
     }
 
+    // ---- app check
+    private fun scanResult(vararg apps: com.scamsense.app.guard.RiskyApp) =
+        com.scamsense.app.guard.AppScanner.Result(187, apps.toList(), System.currentTimeMillis())
+
+    @Test fun appScanFound() = shoot("47_app_scan_found") {
+        val anydesk = com.scamsense.app.guard.AppRisk.assess(com.scamsense.app.guard.AppFacts(
+            "com.anydesk.anydeskandroid", "AnyDesk", installer = "com.android.vending", accessibilityEnabled = true))!!
+        val fake = com.scamsense.app.guard.AppRisk.assess(com.scamsense.app.guard.AppFacts(
+            "com.land.dept.th", "กรมที่ดิน", installer = null, deviceAdmin = true, readsSms = true))!!
+        com.scamsense.app.ui.screens.AppScanScreen(onBack = {}, resultOverride = scanResult(anydesk, fake))
+    }
+
+    @Test fun appScanClean() = shoot("48_app_scan_clean") {
+        com.scamsense.app.ui.screens.AppScanScreen(onBack = {}, resultOverride = scanResult())
+    }
+
     @Test fun liveGuardPairedHelperStopped() = shoot("14c_live_guard_paired") {
         androidx.compose.foundation.layout.Column(
             androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp),

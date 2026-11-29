@@ -92,6 +92,7 @@ object Routes {
     const val RESULT = "result"
     const val CALL_GUARD = "callguard"
     const val CALL_LOG = "calllog"
+    const val APP_SCAN = "appscan"
     fun check(type: CheckType, voice: Boolean = false) = "check/${type.name}?voice=$voice"
 }
 
@@ -149,6 +150,9 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
             sharedForCheck = null
             nav.navigate(Routes.check(CheckType.MESSAGE, voice = true)) { popUpTo(Routes.HOME); launchSingleTop = true }
         }
+    }
+    LaunchedEffect(Unit) {
+        vm.appScanRequests.collect { nav.navigate(Routes.APP_SCAN) { popUpTo(Routes.HOME); launchSingleTop = true } }
     }
     LaunchedEffect(assistantMessage) {
         assistantMessage?.let { toast(it); vm.clearAssistantMessage() }
@@ -220,7 +224,11 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
                     onOpenCallGuard = { nav.navigate(Routes.CALL_GUARD) },
                     onOpenHistory = { selectTab(Routes.HISTORY) },
                     onOpenResult = { vm.openHistoryItem(it) },
+                    onOpenAppScan = { nav.navigate(Routes.APP_SCAN) },
                 )
+            }
+            composable(Routes.APP_SCAN) {
+                com.scamsense.app.ui.screens.AppScanScreen(onBack = { nav.popBackStack() })
             }
             composable(Routes.HISTORY) {
                 HistoryScreen(

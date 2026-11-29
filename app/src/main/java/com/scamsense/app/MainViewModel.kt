@@ -53,6 +53,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private val _voiceCheck = Channel<Unit>(Channel.CONFLATED)
     val voiceCheckRequests = _voiceCheck.receiveAsFlow()
 
+    /** Notification tap "risky app found": open the app check. */
+    private val _appScan = Channel<Unit>(Channel.CONFLATED)
+    val appScanRequests = _appScan.receiveAsFlow()
+    fun requestAppScan() { _appScan.trySend(Unit) }
+
     // ---- AI call assistant ----
     private val _assistantCalls = MutableStateFlow<List<CallRecordDto>>(emptyList())
     val assistantCalls: StateFlow<List<CallRecordDto>> = _assistantCalls.asStateFlow()

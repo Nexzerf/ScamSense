@@ -48,6 +48,12 @@
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
+    <!-- "Check the apps on this phone": find remote-control and fake government/bank apps
+         (scam gangs hide them from the launcher), and offer to remove them. On-device only. -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-sdk tools:overrideLibrary="rikka.shizuku.api,rikka.shizuku.provider,rikka.shizuku.shared,rikka.shizuku.aidl" />
 
     <!-- Android 11+ package visibility: needed to bind the system text-to-speech engine
@@ -160,6 +166,12 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="One-time pairing with the phone's own Wireless debugging so the call listener works without a separate app" />
         </service>
+
+        <!-- Twice a day: new risky apps, weekly caregiver summary. -->
+        <service
+            android:name=".guard.DailyCheckJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Boot / app update / Wi‑Fi back: restart the call-listening helper. -->
         <receiver

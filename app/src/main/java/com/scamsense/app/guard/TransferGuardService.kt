@@ -47,6 +47,32 @@ class TransferGuardService : Service() {
     private var lastWarnPackage: String? = null
     private val labels = HashMap<String, String>()
 
+    /**
+     * New apps while the window is open: scammers have the victim install a remote-control
+     * or fake app during the call. (PACKAGE_ADDED only reaches receivers registered at runtime.)
+     */
+    private val installs = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            if (i.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+            val pkg = i.data?.schemeSpecificPart ?: return
+            val pending = goAsync()
+            scope.launch {
+                try {
+                    val w = RiskWindows.current(c) ?: return@launch
+                    val risky = AppScanner.check(c, pkg)
+                    if (risky != null) {
+                        AppScanNotifier.notifyRisky(c, AppScanner.newlyFound(c, listOf(risky)), "ติดตั้งหลัง${w.source.label}")
+                    } else if (!AppRisk.fromStore(AppScanner.installer(packageManager, pkg))) {
+                        AppScanNotifier.notifyInstalledDuringRisk(c, label(pkg).ifBlank { pkg }, w)
+                    }
+                } finally {
+                    pending.finish()
+                }
+            }
+        }
+    }
+    private var installsRegistered = false
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -63,6 +89,12 @@ class TransferGuardService : Service() {
                 if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
         } catch (_: RuntimeException) {
             stopSelf(); return START_NOT_STICKY
+        }
+        if (!installsRegistered) {
+            installsRegistered = true
+            ContextCompat.registerReceiver(this, installs,
+                android.content.IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") },
+                ContextCompat.RECEIVER_NOT_EXPORTED)
         }
         if (loop?.isActive != true) loop = scope.launch { watch() }
         return START_NOT_STICKY
@@ -171,6 +203,7 @@ class TransferGuardService : Service() {
     }
 
     override fun onDestroy() {
+        if (installsRegistered) runCatching { unregisterReceiver(installs) }
         scope.cancel()
         super.onDestroy()
     }

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.AppShortcut
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FamilyRestroom
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -82,6 +83,7 @@ fun HomeScreen(
     onOpenCallGuard: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenResult: (RiskResult) -> Unit = {},
+    onOpenAppScan: () -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val screening = remember { isCallScreeningEnabled(context) }
@@ -127,6 +129,7 @@ fun HomeScreen(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.enterUp(4)) {
             HomeRow(Icons.Rounded.PhoneLocked, "ป้องกันสายโทร", if (screening) "เปิดอยู่" else "ยังไม่เปิด",
                 badge = if (screening) RiskLevel.SAFE else RiskLevel.SUSPICIOUS, onClick = onOpenCallGuard)
+            HomeRow(Icons.Rounded.AppShortcut, "ตรวจแอปในเครื่อง", "หาแอปควบคุมเครื่องและแอปปลอม", onClick = onOpenAppScan)
             HomeRow(Icons.Rounded.FamilyRestroom, if (settings.hasCaregiver) settings.caregiverName.ifBlank { "ผู้ดูแล" } else "เพิ่มผู้ดูแล",
                 if (settings.hasCaregiver) "แตะเพื่อโทร" else "รับคำเตือนเมื่อพบอันตราย",
                 onClick = if (settings.hasCaregiver) onCallCaregiver else onOpenSettings)

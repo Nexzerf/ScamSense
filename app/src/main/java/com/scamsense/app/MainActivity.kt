@@ -49,6 +49,8 @@ class MainActivity : ComponentActivity() {
             Thread { runCatching { com.scamsense.app.livecall.WhisperModels.removeLegacy(applicationContext) } }.start()
             // A scam-like call ended while the transfer guard could not start from the background.
             com.scamsense.app.guard.TransferGuard.resumeIfNeeded(this, viewModel.settings.value.transferGuard)
+            // Background check for risky apps (and the weekly caregiver summary).
+            com.scamsense.app.guard.DailyCheckJob.schedule(this)
         }
     }
 
@@ -61,6 +63,10 @@ class MainActivity : ComponentActivity() {
     private fun handleShareIntent(intent: Intent?) {
         if (intent?.action == CallNotifications.ACTION_CHECK_CALL) {
             viewModel.requestVoiceCheck()
+            return
+        }
+        if (intent?.action == com.scamsense.app.guard.AppScanNotifier.ACTION_OPEN_APP_SCAN) {
+            viewModel.requestAppScan()
             return
         }
         viewModel.onSharedText(Intents.extractSharedText(intent))
