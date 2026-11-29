@@ -1,0 +1,71 @@
+<!doctype html><html lang="th"><head><meta charset="utf-8"><title>OnTumMai logo concepts 2</title>
+<style>
+@font-face{font-family:Plex;src:url(file:///home/user/ScamSense/app/src/main/res/font/ibm_plex_sans_thai_bold.ttf);font-weight:700}
+@font-face{font-family:Plex;src:url(file:///home/user/ScamSense/app/src/main/res/font/ibm_plex_sans_thai_regular.ttf);font-weight:400}
+*{box-sizing:border-box}body{margin:0;font-family:Plex;background:#F4F5F7;color:#0B1530;width:1400px;padding:48px}
+h1{font-size:40px;margin:0}p.sub{color:#5B6475;font-size:20px;margin:6px 0 32px}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
+.card{background:#fff;border-radius:28px;padding:22px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.tag{align-self:flex-start;font-weight:700;font-size:22px}.tag b{color:#1F5EFF}
+.idea{align-self:flex-start;color:#5B6475;font-size:15px;line-height:1.45;min-height:88px}
+.row{display:flex;gap:12px;align-items:flex-end}.label{font-size:12px;color:#5B6475;text-align:center;margin-top:4px}
+.word{display:flex;align-items:center;gap:10px;margin-top:6px;align-self:stretch;border-radius:16px;padding:10px 14px}
+.word .t{font-weight:700;font-size:24px;line-height:1}.word .t i{font-style:normal;color:#FF5A4E}
+.word .th{font-size:13px;opacity:.7}
+</style></head><body>
+<h1>OnTumMai · โลโก้รอบ 2</h1>
+<p class="sub">แนวใหม่ทั้งหมด: มีคาแรกเตอร์ · ปั่น · ไซเบอร์ · อ่านออกทันที · แต่ละการ์ด: ไอคอนแอป · ขนาดเล็ก · โลโก้คู่ชื่อ</p>
+<div class="grid" id="g"></div>
+<script>
+const RED='#FF5A4E';
+const DEF=`<defs>
+<linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3B7BFF"/><stop offset="1" stop-color="#1546D9"/></linearGradient>
+<linearGradient id="night" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1B2A4A"/><stop offset="1" stop-color="#070D1C"/></linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFD54A"/><stop offset="1" stop-color="#F5A300"/></linearGradient>
+<linearGradient id="coral" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF6B5E"/><stop offset="1" stop-color="#D9302A"/></linearGradient>
+</defs>`;
+const L={
+ // 1 Hacker grandma: bun, round face, black shades, smirk
+ granny:{bg:'url(#night)',g:`
+   <circle cx="50" cy="22" r="10" fill="#E8ECF4"/>
+   <circle cx="50" cy="55" r="26" fill="#F7C9A4"/>
+   <path d="M24 52c0-17 11-27 26-27s26 10 26 27c-6-8-15-12-26-12s-20 4-26 12z" fill="#E8ECF4"/>
+   <rect x="29" y="49" width="18" height="11" rx="5" fill="#0B1530"/><rect x="53" y="49" width="18" height="11" rx="5" fill="#0B1530"/>
+   <path d="M47 53h6" stroke="#0B1530" stroke-width="3"/><path d="M33 52l5 0" stroke="#5AA2FF" stroke-width="2" stroke-linecap="round"/><path d="M57 52l5 0" stroke="#5AA2FF" stroke-width="2" stroke-linecap="round"/>
+   <path d="M43 69q7 4 15-3" fill="none" stroke="#9A4A2A" stroke-width="3" stroke-linecap="round"/>
+   <circle cx="76" cy="80" r="10" fill="${RED}"/><path d="M73 76a3.6 3.6 0 1 1 4.6 3.4c-1.2.5-1.6 1.2-1.6 2.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><circle cx="76" cy="85.6" r="1.4" fill="#fff"/>`,
+  name:'ยายแว่นดำ', idea:'ยายแฮกเกอร์ใส่แว่นดำ มิจฉาชีพหลอกไม่ได้ ป้ายแดง "?" ที่มุมคือ "โอนทำไม?" เป็นมาสคอตทำสติกเกอร์ต่อได้', wbg:'#0B1530', wfg:'#fff'},
+ // 2 Suspicious coin 🤨
+ coin:{bg:'url(#blue)',g:`
+   <circle cx="50" cy="52" r="31" fill="url(#gold)"/><circle cx="50" cy="52" r="25" fill="none" stroke="#E09600" stroke-width="3"/>
+   <path d="M33 40l11 -4" stroke="#6B3A00" stroke-width="4" stroke-linecap="round"/><path d="M56 42h11" stroke="#6B3A00" stroke-width="4" stroke-linecap="round"/>
+   <circle cx="40" cy="48" r="4" fill="#6B3A00"/><circle cx="61" cy="49" r="4" fill="#6B3A00"/>
+   <path d="M41 65h18" stroke="#6B3A00" stroke-width="4" stroke-linecap="round"/>`,
+  name:'เหรียญเลิกคิ้ว 🤨', idea:'เงินในกระเป๋ามองค้อนว่า "จะโอนผมไปไหน?" มุกเลิกคิ้วที่คนไทยคุ้น ปั่นแต่ยังสื่อเรื่องเงิน', wbg:'#fff', wfg:'#0B1530'},
+ // 3 Terminal prompt
+ term:{bg:'url(#night)',g:`
+   <rect x="14" y="20" width="72" height="60" rx="10" fill="#0E1A33" stroke="#27406E" stroke-width="2"/>
+   <circle cx="23" cy="28" r="2.4" fill="${RED}"/><circle cx="30" cy="28" r="2.4" fill="#F5B83D"/><circle cx="37" cy="28" r="2.4" fill="#2BD67B"/>
+   <path d="M24 44l9 7-9 7" fill="none" stroke="#2BD67B" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+   <path d="M44 45a7 7 0 1 1 10 6.3c-2.4 1.2-3.4 2.6-3.4 5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="50.6" cy="64" r="3" fill="#fff"/>
+   <rect x="62" y="61" width="13" height="5" rx="1" fill="#2BD67B"/>`,
+  name:'> ?_', idea:'หน้าจอเทอร์มินัลที่พิมพ์คำถาม "?" รอคำตอบ แนว Linux/Kali เข้ากับชื่อทีม KaliYuNai คนสายไซเบอร์ขำแน่', wbg:'#0B1530', wfg:'#2BD67B'},
+ // 4 Thai text
+ thai:{bg:'url(#blue)',g:`<text x="47" y="63" text-anchor="middle" font-family="Plex" font-weight="700" font-size="34" fill="#fff">โอน</text>
+   <text x="79" y="63" text-anchor="middle" font-family="Plex" font-weight="700" font-size="34" fill="${RED}">?</text>`,
+  name:'โอน?', idea:'ตัวอักษรไทยตรง ๆ "โอน?" ผู้สูงอายุอ่านออกทันทีบนหน้าจอโทรศัพท์ ไม่ต้องตีความ', wbg:'#fff', wfg:'#0B1530'},
+ // 5 Stop hand
+ hand:{bg:'url(#coral)',g:`
+   <g fill="#fff"><rect x="31" y="26" width="9" height="34" rx="4.5"/><rect x="41.5" y="19" width="9" height="40" rx="4.5"/><rect x="52" y="21" width="9" height="38" rx="4.5"/><rect x="62.5" y="28" width="8.5" height="32" rx="4.25"/>
+   <path d="M31 50h40v14c0 12-9 20-20 20s-20-8-20-20z"/><rect x="27" y="40" width="9" height="28" rx="4.5" transform="rotate(-38 31.5 66)"/></g>
+   <circle cx="51" cy="64" r="8" fill="url(#gold)"/><text x="51" y="68" text-anchor="middle" font-family="Plex" font-weight="700" font-size="11" fill="#8A5200">฿</text>`,
+  name:'มือห้าม', idea:'มือขึ้นห้าม "เดี๋ยวก่อน!" ถือเหรียญไว้ไม่ให้หลุดไป สีแดงส้มเห็นชัดบนหน้าจอ ไม่ซ้ำแอปธนาคารที่เป็นสีน้ำเงิน', wbg:'#fff', wfg:'#0B1530'},
+};
+const svg=(k,size,tile)=>{const o=L[k];return `<svg width="${size}" height="${size}" viewBox="0 0 100 100">${DEF}${tile?`<rect width="100" height="100" rx="24" fill="${o.bg}"/>`:''}<g transform="translate(50 50) scale(${tile?0.86:1}) translate(-50 -50)">${o.g}</g></svg>`;};
+document.getElementById('g').innerHTML=Object.keys(L).map((k,i)=>{const o=L[k];return `<div class="card">
+ <div class="tag"><b>${'FGHIJ'[i]}</b> · ${o.name}</div><div class="idea">${o.idea}</div>
+ ${svg(k,170,true)}
+ <div class="row"><div>${svg(k,56,true)}<div class="label">56 px</div></div><div>${svg(k,36,true)}<div class="label">36 px</div></div></div>
+ <div class="word" style="background:${o.wbg};color:${o.wfg};${o.wbg==='#fff'?'border:1px solid #ECEEF2':''}">${svg(k,44,true)}<div><div class="t">OnTumMai<i>?</i></div><div class="th">โอนทำไม · by KaliYuNai</div></div></div>
+</div>`;}).join('');
+</script></body></html>
