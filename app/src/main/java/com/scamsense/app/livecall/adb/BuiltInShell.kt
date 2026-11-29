@@ -273,7 +273,8 @@ object BuiltInShell {
         val cmd = client.startCommand(app.applicationInfo.sourceDir, app.applicationInfo.uid, com.scamsense.app.BuildConfig.VERSION_CODE, client.token(app))
             ?: return false
         val out = adbShell(app, cmd, 8_000)
-        repeat(24) {
+        // app_process can take several seconds to start on low-end phones.
+        repeat(60) {
             Thread.sleep(250)
             if (client.isRunning(app)) {
                 AdbLog.add("helper: started")
@@ -284,6 +285,9 @@ object BuiltInShell {
             }
         }
         AdbLog.add("helper: did not start (${out?.trim()?.take(120) ?: "no adb connection"})")
+        // Why: the helper's own output and whether its process exists.
+        adbShell(app, "tail -n 6 ${com.scamsense.app.livecall.HelperClient.LOG} 2>&1; ps -A -o PID,NAME 2>/dev/null | grep scamsense_shell", 6_000)
+            ?.lines()?.filter { it.isNotBlank() }?.take(8)?.forEach { AdbLog.add("helper log: ${it.trim().take(160)}") }
         return false
     }
 

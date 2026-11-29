@@ -35,8 +35,10 @@ class HelperProtocolTest {
 
     @Test fun startCommandDetachesAndQuotes() {
         val cmd = HelperClient.startCommand("/data/app/x/base.apk", 10_234, 25, "ab12cd34ef56ab12cd34")!!
-        assertTrue("CLASSPATH='/data/app/x/base.apk'" in cmd)
-        assertTrue("setsid" in cmd && "&" in cmd)
+        // Regression: "setsid CLASSPATH=... app_process" runs a program named "CLASSPATH=...".
+        assertTrue(cmd.startsWith("export CLASSPATH='/data/app/x/base.apk';"))
+        assertTrue("\$S app_process " in cmd)
+        assertTrue("setsid" in cmd && "&" in cmd && HelperClient.LOG in cmd)
         assertTrue(cmd.contains("ShellDaemon 10234 25 ab12cd34ef56ab12cd34"))
         assertNull(HelperClient.startCommand("/data/app/it's/base.apk", 1, 1, "ab12cd34ef56ab12"))
         assertNull(HelperClient.startCommand("/a.apk", 1, 1, "bad token; reboot"))

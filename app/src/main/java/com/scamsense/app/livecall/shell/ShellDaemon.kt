@@ -40,7 +40,8 @@ object ShellDaemon {
         val loopback = InetAddress.getByName("127.0.0.1")
         val server = ports(appUid).firstNotNullOfOrNull { port ->
             runCatching { ServerSocket(port, 8, loopback) }.getOrNull()
-        } ?: exitProcess(3)
+        } ?: run { System.err.println("scamsense helper: no free port in ${ports(appUid)}"); exitProcess(3) }
+        System.err.println("scamsense helper: version $version listening on 127.0.0.1:${server.localPort}")
         @Suppress("DEPRECATION") // app_process has no ActivityThread; a main looper is still needed
         runCatching { if (Looper.getMainLooper() == null) Looper.prepareMainLooper() }
         ShellApplication.install()

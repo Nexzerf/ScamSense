@@ -116,10 +116,15 @@ object HelperClient {
      */
     fun startCommand(apk: String, appUid: Int, version: Int, token: String): String? {
         if ('\'' in apk || !token.all { it.isLetterOrDigit() }) return null
-        val launch = "CLASSPATH='$apk' app_process /system/bin --nice-name=scamsense_shell " +
-            "${ShellDaemon::class.java.name} $appUid $version $token"
-        return "S=\$(command -v setsid || command -v nohup); ( \$S $launch </dev/null >/dev/null 2>&1 & ) ; echo started"
+        // CLASSPATH must be exported: as a "VAR=value" prefix it only works as the first word,
+        // and setsid/nohup in front would try to run "CLASSPATH=..." as a program.
+        val launch = "app_process /system/bin --nice-name=scamsense_shell ${ShellDaemon::class.java.name} $appUid $version $token"
+        return "export CLASSPATH='$apk'; S=\$(command -v setsid || command -v nohup); " +
+            "( \$S $launch </dev/null >$LOG 2>&1 & ) ; echo started"
     }
+
+    /** The helper's own output (start-up errors); readable over ADB for the connection log. */
+    const val LOG = "/data/local/tmp/scamsense_helper.log"
 
     private fun readLine(input: InputStream): String? {
         val sb = StringBuilder()

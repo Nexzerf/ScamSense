@@ -184,7 +184,7 @@ object ShellAudio {
         val cmd = HelperClient.startCommand(context.applicationInfo.sourceDir, context.applicationInfo.uid,
             com.scamsense.app.BuildConfig.VERSION_CODE, HelperClient.token(context)) ?: return false
         runCatching { start(arrayOf("sh", "-c", cmd))?.waitFor() }
-        repeat(24) { Thread.sleep(250); if (HelperClient.isRunning(context)) return true }
+        repeat(60) { Thread.sleep(250); if (HelperClient.isRunning(context)) return true }
         return false
     }
 
