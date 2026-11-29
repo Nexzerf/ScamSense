@@ -288,6 +288,19 @@ class ScreenRenderTest {
         SettingsScreen(caregiver.copy(caregiverEmail = "somjai@gmail.com"), {}, {})
     }
 
+    @Test fun liveGuardPairedHelperStopped() = shoot("14c_live_guard_paired") {
+        androidx.compose.foundation.layout.Column(
+            androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp),
+        ) {
+            LiveGuardSection(
+                AppSettings(),
+                LiveGuardState(supported = true, shizuku = ShizukuGate.Status.NOT_INSTALLED, phonePermission = true,
+                    modelInstalled = true, nativeAvailable = true, builtInPaired = true, autoEnable = false, helperRunning = false),
+                downloadProgress = null, onUpdate = {}, onDownloadModel = {}, onRefresh = {},
+            )
+        }
+    }
+
     @Test fun checkScreenExampleChipFillsText() {
         var analyzed: String? = null
         compose.setContent {

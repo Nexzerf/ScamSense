@@ -374,9 +374,9 @@ private fun HelperStatus(running: Boolean, autoEnable: Boolean, onRefresh: () ->
     if (!running) {
         Spacer(Modifier.height(8.dp))
         if (off) {
-            BigButton("เปิดการแก้ไขข้อบกพร่องแบบไร้สาย", onClick = { ShizukuGate.openDeveloperOptions(context) })
+            StepButton("เปิดการแก้ไขข้อบกพร่องแบบไร้สาย", onClick = { ShizukuGate.openDeveloperOptions(context) })
         } else {
-            BigButton(if (starting) "กำลังเริ่ม…" else "เริ่มตัวช่วยฟังตอนนี้", enabled = !starting, onClick = { start() })
+            StepButton(if (starting) "กำลังเริ่ม…" else "เริ่มตัวช่วยฟังตอนนี้", enabled = !starting, onClick = { start() })
         }
     }
     if (!autoEnable) {
@@ -419,7 +419,22 @@ private fun Check(icon: ImageVector, title: String, ok: Boolean, subtitle: Strin
 @Composable
 private fun Action(label: String, onClick: () -> Unit) {
     Spacer(Modifier.height(8.dp))
-    BigButton(label, onClick = onClick)
+    StepButton(label, onClick = onClick)
+}
+
+/**
+ * Button for a step inside the setup checklist: full width and easy to hit (52 dp), but
+ * lighter than the screen's main BigButton so a list of steps does not turn into a wall
+ * of huge buttons.
+ */
+@Composable
+private fun StepButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    androidx.compose.material3.Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+        shape = RoundedCornerShape(26.dp),
+    ) { Text(label, style = MaterialTheme.typography.labelLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 }
 
 @Composable
@@ -550,6 +565,7 @@ private fun BuiltInPairing(state: LiveGuardState, onRefresh: () -> Unit) {
                 Text("ดูบันทึกการเชื่อมต่อ", style = MaterialTheme.typography.labelLarge)
             }
         } else {
+        Spacer(Modifier.height(16.dp))
         // Fallback when automatic discovery is slow on a phone: the Wireless debugging page
         // shows "IP address & Port"; the number after ':' is the connect port.
         var portText by remember { mutableStateOf(com.scamsense.app.livecall.adb.BuiltInShell.savedConnectPort(context)?.toString().orEmpty()) }
