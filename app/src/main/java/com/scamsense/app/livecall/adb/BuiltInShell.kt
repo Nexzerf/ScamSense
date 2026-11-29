@@ -317,7 +317,8 @@ object BuiltInShell {
                 repeat(hold * 4 + 8) { if (!upDuringHold) { Thread.sleep(250); if (client.isRunning(app)) upDuringHold = true } }
             }.apply { isDaemon = true; start() }
             val out = adbShell(app, cmd, (hold + 8) * 1_000L, service)
-            if (out == null) { AdbLog.add("helper: did not start (no adb connection)"); return false }
+            // A null result can also be a stream that never reported its end: check anyway.
+            if (out == null && !connect(app)) { AdbLog.add("helper: did not start (no adb connection)"); return false }
             waiter.join(2_000)
             // Still alive after the command ended?
             repeat(16) {

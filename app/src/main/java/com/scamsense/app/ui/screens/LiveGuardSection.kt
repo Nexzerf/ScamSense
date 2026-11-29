@@ -106,7 +106,14 @@ fun rememberLiveGuardState(settings: AppSettings, refreshKey: Any?): LiveGuardSt
     val context = LocalContext.current
     var tick by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
-    return remember(tick, refreshKey, settings.liveModel) {
+    // The helper answers over TCP: never ask it on the main thread (Android throws
+    // NetworkOnMainThreadException, which made a running helper look "not running").
+    val helperRunning by androidx.compose.runtime.produceState(false, tick, refreshKey) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.scamsense.app.livecall.HelperClient.isRunning(context) }.getOrDefault(false)
+        }
+    }
+    return remember(tick, refreshKey, settings.liveModel, helperRunning) {
         LiveGuardState(
             supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
             shizuku = ShizukuGate.status(context),
@@ -118,7 +125,7 @@ fun rememberLiveGuardState(settings: AppSettings, refreshKey: Any?): LiveGuardSt
             builtInPaired = com.scamsense.app.livecall.adb.BuiltInShell.isPaired(context),
             autoEnable = com.scamsense.app.livecall.adb.BuiltInShell.canToggleWirelessDebugging(context),
             overlayAllowed = com.scamsense.app.livecall.ScamAlert.canShowOnTop(context),
-            helperRunning = runCatching { com.scamsense.app.livecall.HelperClient.isRunning(context) }.getOrDefault(false),
+            helperRunning = helperRunning,
         )
     }
 }
