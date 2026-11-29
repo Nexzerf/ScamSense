@@ -321,5 +321,12 @@ class QaFlowTest {
         assertFalse(f.exists())
     }
 
+    /** Regression: two checks with the same timestamp crashed the list (duplicate LazyColumn key). */
+    @Test fun historyWithSameTimestampDoesNotCrash() {
+        val r = result(CheckType.MESSAGE, dangerMsg).copy(analyzedAt = 1_700_000_000_000)
+        show { HistoryScreen(listOf(r, r.copy(inputPreview = "อีกรายการ"), r), true, {}, {}) }
+        compose.onNodeWithText("ประวัติ").assertIsDisplayed()
+    }
+
     private fun <T : Any> assertNotNullAndGet(v: T?): T { assertNotNull(v); return v!! }
 }

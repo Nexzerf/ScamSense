@@ -296,10 +296,11 @@ class LiveCallService : Service() {
                 )
                 ScamAlert.show(this@LiveCallService)
                 if (sms == ScamAlert.CaregiverStatus.SENDING) {
-                    val ok = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                        CaregiverAlert.sendSms(this@LiveCallService, settings.caregiverPhone, message)
+                    val res = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        CaregiverAlert.sendSmsConfirmed(this@LiveCallService, settings.caregiverPhone, message)
                     }
-                    ScamAlert.update { it.copy(sms = if (ok) ScamAlert.CaregiverStatus.SENT else ScamAlert.CaregiverStatus.FAILED) }
+                    com.scamsense.app.livecall.adb.AdbLog.add("caregiver SMS: ${res.outcome} ${res.detail}")
+                    ScamAlert.update { it.copy(sms = if (res.sent) ScamAlert.CaregiverStatus.SENT else ScamAlert.CaregiverStatus.FAILED) }
                 }
             }
         }

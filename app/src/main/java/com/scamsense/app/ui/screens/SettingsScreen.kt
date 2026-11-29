@@ -57,6 +57,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -178,6 +179,27 @@ fun SettingsScreen(
                         )
                     }
                     Switch(checked = autoOn, onCheckedChange = null)
+                }
+                if (autoOn) {
+                    // Lets the family check, on this phone and SIM, that the alert SMS really goes out.
+                    val scope = androidx.compose.runtime.rememberCoroutineScope()
+                    var sending by remember { mutableStateOf(false) }
+                    TextButton(
+                        onClick = {
+                            sending = true
+                            scope.launch {
+                                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    com.scamsense.app.livecall.CaregiverAlert.sendSmsConfirmed(context, settings.caregiverPhone,
+                                        com.scamsense.app.livecall.CaregiverAlert.TEST_MESSAGE)
+                                }
+                                sending = false
+                                val name = settings.caregiverName.ifBlank { "ผู้ดูแล" }
+                                onSaved(if (r.sent) "ส่งข้อความทดสอบแล้ว ให้ $name เช็คว่าได้รับ" else r.message(name))
+                            }
+                        },
+                        enabled = !sending,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) { Text(if (sending) "กำลังส่ง…" else "ส่งข้อความทดสอบ (คิดค่า SMS ตามปกติ)", style = MaterialTheme.typography.labelLarge) }
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {

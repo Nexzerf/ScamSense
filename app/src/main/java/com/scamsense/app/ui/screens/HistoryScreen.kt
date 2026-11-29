@@ -122,12 +122,17 @@ fun HistoryScreen(
                 }
             }
         }
+        // Keys must be unique: two checks can share a timestamp (same millisecond), which made
+        // the list crash. Repeats get a running number, stable while the order stays.
+        val seen = HashMap<Long, Int>()
         groups.forEach { (day, rows) ->
             item(key = "h-$day") {
                 Text(day, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp, start = 4.dp).semantics { heading() })
             }
-            items(rows, key = { it.analyzedAt }) { r ->
+            val keys = rows.map { r -> val n = (seen[r.analyzedAt] ?: 0) + 1; seen[r.analyzedAt] = n; "${r.analyzedAt}-$n" }
+            items(rows.size, key = { keys[it] }) { i ->
+                val r = rows[i]
                 Box(Modifier.enterUp(2 + shown.indexOf(r), enabled = reveal).animateItem()) { HistoryRow(r) { onOpen(r) } }
             }
         }
