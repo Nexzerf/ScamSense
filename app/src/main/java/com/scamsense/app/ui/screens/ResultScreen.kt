@@ -31,6 +31,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.rounded.Healing
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Gavel
@@ -107,6 +108,7 @@ fun ResultScreen(
     onShare: () -> Unit,
     onCallHotline: () -> Unit,
     onBlockNumber: (String) -> Unit,
+    onScammed: () -> Unit = {},
 ) {
     val colors = riskColors(result.level)
     val haptic = LocalHapticFeedback.current
@@ -205,6 +207,7 @@ fun ResultScreen(
             ResultCard(Modifier.enterUp(3), padded = false) {
                 val rows = buildList<Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>> {
                     if (result.level != RiskLevel.SAFE) add(Triple(Icons.Rounded.Call, "โทรสายด่วน 1441 (24 ชม.)", onCallHotline))
+                    if (result.level != RiskLevel.SAFE) add(Triple(Icons.Rounded.Healing, "โอนเงินไปแล้ว? ทำตามขั้นตอนนี้", onScammed))
                     add(Triple(Icons.Rounded.Share, "ส่งให้ลูกหลานดู", onShare))
                     if (speaker.available) add(Triple(
                         if (speaker.speaking) Icons.Rounded.StopCircle else Icons.Rounded.PlayCircle,

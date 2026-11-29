@@ -129,6 +129,7 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var sharedForCheck by remember { mutableStateOf<String?>(null) }
+    var recovery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val assistantCalls by vm.assistantCalls.collectAsStateWithLifecycle()
     val assistantBusy by vm.assistantBusy.collectAsStateWithLifecycle()
     val assistantMessage by vm.assistantMessage.collectAsStateWithLifecycle()
@@ -225,6 +226,7 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
                     onOpenHistory = { selectTab(Routes.HISTORY) },
                     onOpenResult = { vm.openHistoryItem(it) },
                     onOpenAppScan = { nav.navigate(Routes.APP_SCAN) },
+                    onScammed = { recovery = true },
                 )
             }
             composable(Routes.APP_SCAN) {
@@ -309,9 +311,18 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
                     onShare = { if (!Intents.shareText(context, Intents.buildReport(r))) toast("ไม่พบแอปสำหรับส่งต่อ") },
                     onCallHotline = { if (!Intents.dial(context, Intents.AOC_HOTLINE)) toast("เครื่องนี้โทรออกไม่ได้ กรุณาโทร 1441") },
                     onBlockNumber = { vm.blockNumber(it); toast("บันทึกเบอร์ $it ว่าเป็นมิจฉาชีพแล้ว") },
+                    onScammed = { recovery = true },
                 )
             }
         }
+    }
+    if (recovery) {
+        com.scamsense.app.ui.screens.ScamRecoveryWizard(
+            settings = settings,
+            onClose = { recovery = false },
+            onOpenAppScan = { recovery = false; nav.navigate(Routes.APP_SCAN) },
+            onSetupCaregiver = { recovery = false; selectTab(Routes.SETTINGS) },
+        )
     }
 }
 

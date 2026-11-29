@@ -76,6 +76,47 @@ class QaFlowTest {
         compose.waitForIdle()
     }
 
+    // ------------------------------------------------------------------ "I was scammed" guide
+
+    @Test fun scamRecoveryGuideWalksThroughAllSteps() {
+        var appScan = false
+        var closed = false
+        show {
+            com.scamsense.app.ui.screens.ScamRecoveryWizard(caregiver, onClose = { closed = true }, onOpenAppScan = { appScan = true }, onSetupCaregiver = {})
+        }
+        val titles = listOf("หยุดคุยกับคนร้ายก่อน", "โทร 1441 ให้ระงับบัญชีคนร้าย", "โทรหาธนาคารของคุณ", "แจ้งความออนไลน์",
+            "เก็บหลักฐานไว้", "บอกลูกสาว สมใจ", "ตรวจเครื่องและเปลี่ยนรหัส")
+        titles.forEachIndexed { i, t ->
+            compose.onNodeWithText(t).assertIsDisplayed()
+            compose.onNodeWithText("ขั้นที่ ${i + 1} จาก ${titles.size}").assertIsDisplayed()
+            if (t == "โทรหาธนาคารของคุณ") compose.onNodeWithText("02-888-8888").assertExists()
+            if (i < titles.lastIndex) { compose.onNodeWithText("ถัดไป").performClick(); compose.mainClock.advanceTimeBy(600); compose.waitForIdle() }
+        }
+        compose.onNodeWithText("ตรวจแอปในเครื่อง").performClick()
+        assertTrue(appScan)
+        compose.onNodeWithText("เสร็จแล้ว").performClick()
+        assertTrue(closed)
+    }
+
+    @Test fun scamRecoveryWithoutCaregiverOffersToAddOne() {
+        var setup = false
+        show { com.scamsense.app.ui.screens.ScamRecoveryWizard(AppSettings(), onClose = {}, onOpenAppScan = {}, onSetupCaregiver = { setup = true }) }
+        repeat(5) { compose.onNodeWithText("ถัดไป").performClick(); compose.mainClock.advanceTimeBy(600); compose.waitForIdle() }
+        compose.onNodeWithText("บอกลูกหลานหรือคนที่ไว้ใจ").assertIsDisplayed()
+        compose.onNodeWithText("เพิ่มผู้ดูแล").performClick()
+        assertTrue(setup)
+    }
+
+    @Test fun dangerousResultLinksToTheScamGuide() {
+        var opened = false
+        show {
+            ResultScreen(result(CheckType.MESSAGE, dangerMsg), caregiver, {}, {}, {}, {}, {}, {}, {}, onScammed = { opened = true })
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("โอนเงินไปแล้ว? ทำตามขั้นตอนนี้"))
+        compose.onNodeWithText("โอนเงินไปแล้ว? ทำตามขั้นตอนนี้").performClick()
+        assertTrue(opened)
+    }
+
     // ------------------------------------------------------------------ step wizard
 
     @Test fun wizardNextBackAndBlockedStep() {

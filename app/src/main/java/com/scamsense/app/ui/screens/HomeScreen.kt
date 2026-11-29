@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.AppShortcut
+import androidx.compose.material.icons.rounded.Healing
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FamilyRestroom
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -84,6 +85,7 @@ fun HomeScreen(
     onOpenHistory: () -> Unit = {},
     onOpenResult: (RiskResult) -> Unit = {},
     onOpenAppScan: () -> Unit = {},
+    onScammed: () -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val screening = remember { isCallScreeningEnabled(context) }
@@ -133,6 +135,7 @@ fun HomeScreen(
             HomeRow(Icons.Rounded.FamilyRestroom, if (settings.hasCaregiver) settings.caregiverName.ifBlank { "ผู้ดูแล" } else "เพิ่มผู้ดูแล",
                 if (settings.hasCaregiver) "แตะเพื่อโทร" else "รับคำเตือนเมื่อพบอันตราย",
                 onClick = if (settings.hasCaregiver) onCallCaregiver else onOpenSettings)
+            HomeRow(Icons.Rounded.Healing, "โดนหลอกแล้ว ทำอย่างไร", "ทำตามทีละขั้น เพื่อมีโอกาสได้เงินคืน", onClick = onScammed)
             HomeRow(Icons.Rounded.SupportAgent, "สายด่วน 1441", "โดนหลอกหรือไม่แน่ใจ โทรได้ 24 ชม.", onClick = onCallHotline)
         }
     }

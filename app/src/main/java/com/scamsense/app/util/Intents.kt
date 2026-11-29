@@ -29,6 +29,9 @@ object Intents {
         return start(context, Intent(Intent.ACTION_DIAL, ("tel:" + Uri.encode(code)).toUri()))
     }
 
+    /** Opens a web page (police online report) in the user's browser. */
+    fun openUrl(context: Context, url: String): Boolean = start(context, Intent(Intent.ACTION_VIEW, url.toUri()))
+
     fun smsCaregiver(context: Context, phone: String, body: String): Boolean {
         val clean = phone.filter { it.isDigit() || it == '+' }
         if (clean.isEmpty()) return false
