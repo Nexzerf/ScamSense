@@ -24,6 +24,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
@@ -123,112 +127,105 @@ fun ResultScreen(
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState()),
     ) {
-        // ------------------------------------------------------------- verdict header
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
-                .background(MaterialTheme.colorScheme.surface)
-                .statusBarsPadding()
-                .padding(bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "ย้อนกลับ", tint = MaterialTheme.colorScheme.onSurface)
-                }
-                Text(
-                    "ผลการตรวจ" + typeSuffix(result.type),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                IconButton(onClick = onDone, modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Rounded.Close, contentDescription = "ปิด กลับหน้าหลัก", tint = MaterialTheme.colorScheme.onSurface)
-                }
-            }
-            if (result.shouldBlock) BlockBanner(colors.onMain, blockText(result.type))
-            com.scamsense.app.ui.components.SegmentedGauge(result.score, result.level, colors.main, onColor = MaterialTheme.colorScheme.onSurface)
-            Text(
-                result.level.label(),
-                style = MaterialTheme.typography.headlineLarge,
-                color = colors.main,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                result.summary,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .padding(horizontal = 28.dp, vertical = 6.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            result.matchedScamType?.let { type ->
-                Surface(
-                    shape = RoundedCornerShape(20.dp), color = colors.container, contentColor = colors.onContainer,
-                    modifier = Modifier.padding(horizontal = 24.dp),
-                ) {
-                    Text("ลักษณะ: $type", Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge,
-                        textAlign = TextAlign.Center)
-                }
-            }
-        }
+        // ------------------------------------------------------------- top bar
+        com.scamsense.app.ui.components.GlowHeader(
+            "ผลการตรวจ" + typeSuffix(result.type), onBack,
+            actions = { com.scamsense.app.ui.components.GlassIconButton(Icons.Rounded.Close, "ปิด กลับหน้าหลัก", onDone) },
+        )
 
         Column(
-            Modifier.padding(20.dp).navigationBarsPadding().enterUp(2),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // ------------------------------------------------------------- primary actions
+            // ------------------------------------------------------------- verdict card
+            ResultCard(Modifier.enterUp(0)) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    com.scamsense.app.ui.components.ArcGauge(result.score, colors.main, "คะแนนความเสี่ยง",
+                        modifier = Modifier.semantics { contentDescription = "คะแนนความเสี่ยง ${result.score} จาก 100 ระดับ${result.level.label()}" })
+                    Spacer(Modifier.height(10.dp))
+                    Surface(shape = CircleShape, color = colors.container, contentColor = colors.onContainer) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(colors.main))
+                            Spacer(Modifier.width(8.dp))
+                            Text(result.level.label(), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold,
+                                modifier = Modifier.semantics { heading() })
+                        }
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        result.summary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                    result.matchedScamType?.let { type ->
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            Modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Rounded.Info, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("ลักษณะ: $type", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------- stop callout
+            if (result.shouldBlock) {
+                val danger = riskColors(RiskLevel.DANGEROUS)
+                Row(
+                    Modifier.fillMaxWidth().enterUp(1).clip(RoundedCornerShape(22.dp)).background(danger.container).padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(44.dp).clip(CircleShape).background(danger.main), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.Block, null, tint = danger.onMain, modifier = Modifier.size(24.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(blockText(result.type), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = danger.onContainer)
+                        Text("อย่าโอนเงิน กดลิงก์ หรือบอกรหัสใด ๆ", style = MaterialTheme.typography.bodySmall, color = danger.onContainer)
+                    }
+                }
+            }
+
+            // ------------------------------------------------------------- actions
             if (result.level != RiskLevel.SAFE) {
                 if (settings.hasCaregiver) {
-                    BigButton(
-                        "แจ้งเตือน ${settings.caregiverName.ifBlank { "ผู้ดูแล" }}",
-                        onClick = onNotifyCaregiver,
-                        icon = Icons.Rounded.Sms,
-                        containerColor = colors.main,
-                        contentColor = colors.onMain,
-                    )
+                    BigButton("แจ้งเตือน ${settings.caregiverName.ifBlank { "ผู้ดูแล" }}", onClick = onNotifyCaregiver,
+                        icon = Icons.Rounded.Sms, modifier = Modifier.enterUp(2))
                 } else {
-                    BigButton(
-                        "ตั้งค่าผู้ดูแล เพื่อส่งคำเตือน",
-                        onClick = onSetupCaregiver,
-                        icon = Icons.Rounded.PersonSearch,
-                        containerColor = colors.main,
-                        contentColor = colors.onMain,
-                    )
-                }
-                BigOutlinedButton("โทรสายด่วน 1441 (24 ชม.)", onClick = onCallHotline, icon = Icons.Rounded.Call, contentColor = colors.main)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                BigOutlinedButton("ส่งให้ลูกหลาน", onClick = onShare, icon = Icons.Rounded.Share, modifier = Modifier.weight(1f))
-                if (speaker.available) {
-                    BigOutlinedButton(
-                        if (speaker.speaking) "หยุดอ่าน" else "ฟังผล",
-                        onClick = { if (speaker.speaking) speaker.stop() else speaker.speak(spokenText(result)) },
-                        icon = if (speaker.speaking) Icons.Rounded.StopCircle else Icons.Rounded.PlayCircle,
-                        modifier = Modifier.weight(1f),
-                    )
+                    BigButton("ตั้งค่าผู้ดูแล เพื่อส่งคำเตือน", onClick = onSetupCaregiver,
+                        icon = Icons.Rounded.PersonSearch, modifier = Modifier.enterUp(2))
                 }
             }
-            if (result.type == CheckType.PHONE && result.extractedPhones.isNotEmpty()) {
-                val done = alreadyBlocked || blockedNow
-                BigOutlinedButton(
-                    if (done) "บันทึกเบอร์นี้ว่าเป็นมิจฉาชีพแล้ว" else "รายงานว่าเบอร์นี้เป็นมิจฉาชีพ",
-                    onClick = {
-                        if (!done) {
-                            result.extractedPhones.forEach(onBlockNumber)
-                            blockedNow = true
-                        }
-                    },
-                    icon = Icons.Rounded.Block,
-                    contentColor = riskColors(RiskLevel.DANGEROUS).main,
-                )
+            ResultCard(Modifier.enterUp(3), padded = false) {
+                val rows = buildList<Triple<androidx.compose.ui.graphics.vector.ImageVector, String, () -> Unit>> {
+                    if (result.level != RiskLevel.SAFE) add(Triple(Icons.Rounded.Call, "โทรสายด่วน 1441 (24 ชม.)", onCallHotline))
+                    add(Triple(Icons.Rounded.Share, "ส่งให้ลูกหลานดู", onShare))
+                    if (speaker.available) add(Triple(
+                        if (speaker.speaking) Icons.Rounded.StopCircle else Icons.Rounded.PlayCircle,
+                        if (speaker.speaking) "หยุดอ่าน" else "ฟังผลเป็นเสียง",
+                    ) { if (speaker.speaking) speaker.stop() else speaker.speak(spokenText(result)) })
+                    if (result.type == CheckType.PHONE && result.extractedPhones.isNotEmpty()) {
+                        val done = alreadyBlocked || blockedNow
+                        add(Triple(Icons.Rounded.Block, if (done) "รายงานเบอร์นี้แล้ว" else "รายงานว่าเบอร์นี้เป็นมิจฉาชีพ") {
+                            if (!done) { result.extractedPhones.forEach(onBlockNumber); blockedNow = true }
+                        })
+                    }
+                }
+                rows.forEachIndexed { i, (icon, label, action) ->
+                    ActionRow(icon, label, action)
+                    if (i < rows.lastIndex) androidx.compose.material3.HorizontalDivider(
+                        Modifier.padding(start = 72.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                }
             }
 
             // ------------------------------------------------------------- reasons
-            SectionTitle("ทำไมระบบประเมินแบบนี้")
+            Text("ทำไมจึงได้ผลนี้", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
             ResultCard {
                 val shown = result.signals.filter { it.weight > 0 || it.category == SignalCategory.INFO }.take(8)
                 shown.forEachIndexed { i, s ->
@@ -239,7 +236,7 @@ fun ResultScreen(
 
             // ------------------------------------------------------------- checked content
             if (result.inputPreview.isNotBlank() || result.extractedUrls.isNotEmpty() || result.extractedPhones.isNotEmpty()) {
-                SectionTitle("สิ่งที่ตรวจ")
+                Text("สิ่งที่ตรวจ", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
                 ResultCard {
                     if (result.inputPreview.isNotBlank()) {
                         Text("\"${result.inputPreview}\"", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -257,7 +254,7 @@ fun ResultScreen(
             }
 
             // ------------------------------------------------------------- advice
-            SectionTitle("ควรทำอย่างไรต่อ")
+            Text("ควรทำอย่างไรต่อ", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
             ResultCard {
                 result.advice.forEachIndexed { i, a ->
                     IconRow(Icons.Rounded.CheckCircle, MaterialTheme.colorScheme.primary, a)
@@ -265,7 +262,7 @@ fun ResultScreen(
                 }
             }
 
-            BigButton("ตรวจรายการอื่น", onClick = onDone)
+            BigOutlinedButton("ตรวจรายการอื่น", onClick = onDone)
             Text(
                 "ตรวจเมื่อ ${formatTime(result.analyzedAt)} • วิเคราะห์ในเครื่อง ${maxOf(1, result.elapsedMs)} มิลลิวินาที",
                 style = MaterialTheme.typography.labelSmall,
@@ -284,33 +281,32 @@ fun ResultScreen(
     }
 }
 
-@Composable
-private fun BlockBanner(onColor: Color, text: String) {
-    val t = rememberInfiniteTransition(label = "block")
-    val pulse by t.animateFloat(1f, 1.04f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "pulse")
-    Surface(
-        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp).scale(pulse),
-        shape = RoundedCornerShape(30.dp),
-        // Solid coral pill with near-black wine text: unmistakable, AA contrast.
-        color = riskColors(RiskLevel.DANGEROUS).main,
-        contentColor = riskColors(RiskLevel.DANGEROUS).onMain,
-    ) {
-        Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Block, null, Modifier.size(28.dp))
-            Spacer(Modifier.width(10.dp))
-            Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        }
-    }
-}
 
 @Composable
-private fun ResultCard(content: @Composable () -> Unit) {
+private fun ResultCard(modifier: Modifier = Modifier, padded: Boolean = true, content: @Composable () -> Unit) {
     Card(
-        shape = RoundedCornerShape(24.dp),
+        modifier = modifier,
+        shape = RoundedCornerShape(26.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.fillMaxWidth().padding(18.dp)) { content() }
+        Column(Modifier.fillMaxWidth().padding(if (padded) 18.dp else 0.dp)) { content() }
+    }
+}
+
+/** Settings-style action row: icon in a soft circle, label, chevron. */
+@Composable
+private fun ActionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(16.dp))
+        Text(label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

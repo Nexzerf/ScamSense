@@ -265,7 +265,7 @@ object BuiltInShell {
         return Settings.Global.getInt(cr, "adb_wifi_enabled", 0) == 1
     }
 
-    private fun onWifi(context: Context): Boolean {
+    fun onWifi(context: Context): Boolean {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
         return cm.allNetworks.any { n -> cm.getNetworkCapabilities(n)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
     }

@@ -23,6 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.rounded.PersonSearch
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.graphics.graphicsLayer
@@ -89,11 +92,47 @@ fun TransactionScreen(
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { AnalyzingIndicator(label = "กำลังประเมินการโอน…") }
                 return@AnimatedContent
             }
-            Column(
-                Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                StepTitle(1, "จะโอนเท่าไร", Modifier.padding(top = 8.dp).enterUp(0))
+            // One question per page: easier to follow than a long form.
+            var page by rememberSaveable { mutableIntStateOf(0) }
+            val pages = 4
+            fun analyze() = onAnalyze(
+                TransactionInput(
+                    amount = amount.toDoubleOrNull(),
+                    knowsRecipientPersonally = knows,
+                    situations = TransactionSituation.entries.filter { it.name in selected }.toSet(),
+                    note = note,
+                ),
+            )
+            Column(Modifier.fillMaxSize().imePadding()) {
+                Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        repeat(pages) { k ->
+                            val fill by androidx.compose.animation.core.animateFloatAsState(if (k <= page) 1f else 0f, label = "seg")
+                            Box(Modifier.weight(1f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                                Box(Modifier.fillMaxWidth(fill).height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.primary))
+                            }
+                        }
+                    }
+                    Text("ขั้นที่ ${page + 1} จาก $pages", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                }
+                AnimatedContent(
+                    targetState = page,
+                    transitionSpec = {
+                        val dir = if (targetState > initialState) 1 else -1
+                        (androidx.compose.animation.slideInHorizontally { it / 6 * dir } + fadeIn()) togetherWith
+                            (androidx.compose.animation.slideOutHorizontally { -it / 6 * dir } + fadeOut())
+                    },
+                    label = "txPage",
+                    modifier = Modifier.weight(1f),
+                ) { p ->
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        when (p) {
+                            0 -> {
+                                PageTitle("จะโอนเงินเท่าไร", "ไม่ใส่ก็ได้")
                 OutlinedTextField(
                     value = amount,
                     onValueChange = { v -> amount = v.filter { it.isDigit() || it == '.' }.take(12) },
@@ -108,38 +147,16 @@ fun TransactionScreen(
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                     ),
-                    modifier = Modifier.fillMaxWidth().enterUp(1),
+                    modifier = Modifier.fillMaxWidth(),
                 )
-                StepTitle(2, "ผู้รับเงินเป็นใคร", Modifier.enterUp(2))
-                Card(
-                    modifier = Modifier.enterUp(2),
-                    shape = RoundedCornerShape(26.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .toggleable(value = knows, role = Role.Switch, onValueChange = { knows = it })
-                            .padding(18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        com.scamsense.app.ui.components.IconChip(Icons.Rounded.Person, MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text("รู้จักผู้รับเงินเป็นการส่วนตัว", style = MaterialTheme.typography.titleSmall)
-                            Text("เคยเจอตัวจริง หรือเป็นญาติ/เพื่อนที่ติดต่อได้", style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Switch(checked = knows, onCheckedChange = null)
-                    }
-                }
-
-                StepTitle(3, "มีเหตุการณ์เหล่านี้ไหม", Modifier.enterUp(3))
-                Text(
-                    if (selected.isEmpty()) "เลือกได้หลายข้อ ถ้าไม่มีเลยก็ข้ามได้" else "เลือกแล้ว ${selected.size} ข้อ",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.enterUp(3),
-                )
+                            }
+                            1 -> {
+                                PageTitle("รู้จักผู้รับเงินไหม", "เคยเจอตัวจริง หรือเป็นญาติ/เพื่อนที่ติดต่อได้")
+                                ChoiceCard(Icons.Rounded.Person, "รู้จัก", "เคยเจอตัว หรือเป็นญาติ/เพื่อน", knows) { knows = true }
+                                ChoiceCard(Icons.Rounded.PersonSearch, "ไม่รู้จัก", "รู้จักแค่ทางโทรศัพท์หรือออนไลน์", !knows) { knows = false }
+                            }
+                            2 -> {
+                                PageTitle("มีเหตุการณ์เหล่านี้ไหม", if (selected.isEmpty()) "เลือกได้หลายข้อ ไม่มีก็ข้ามได้" else "เลือกแล้ว ${selected.size} ข้อ")
                 TransactionSituation.entries.forEachIndexed { idx, s ->
                     val checked = s.name in selected
                     val border by androidx.compose.animation.animateColorAsState(
@@ -149,7 +166,7 @@ fun TransactionScreen(
                         if (checked) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface, label = "f",
                     )
                     Card(
-                        modifier = Modifier.enterUp(4 + idx),
+                        modifier = Modifier.enterUp(idx),
                         shape = RoundedCornerShape(22.dp),
                         colors = CardDefaults.cardColors(containerColor = fill),
                         border = BorderStroke(if (checked) 2.dp else 1.dp, border),
@@ -169,6 +186,9 @@ fun TransactionScreen(
                     }
                 }
 
+                            }
+                            else -> {
+                                PageTitle("เขาบอกว่าอะไร", "ไม่บังคับ ใส่แล้วช่วยให้ตรวจแม่นขึ้น")
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it.take(1000) },
@@ -185,35 +205,62 @@ fun TransactionScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                BigButton(
-                    "ประเมินความเสี่ยง",
-                    icon = Icons.Rounded.Search,
-                    onClick = {
-                        onAnalyze(
-                            TransactionInput(
-                                amount = amount.toDoubleOrNull(),
-                                knowsRecipientPersonally = knows,
-                                situations = TransactionSituation.entries.filter { it.name in selected }.toSet(),
-                                note = note,
-                            ),
-                        )
-                    },
-                )
-                Spacer(Modifier.size(8.dp))
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (page > 0) {
+                        androidx.compose.material3.TextButton(onClick = { page-- }, modifier = Modifier.heightIn(min = 56.dp)) {
+                            Text("ย้อนกลับ", style = MaterialTheme.typography.titleSmall)
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    BigButton(
+                        if (page < pages - 1) "ถัดไป" else "ประเมินความเสี่ยง",
+                        icon = if (page < pages - 1) null else Icons.Rounded.Search,
+                        onClick = { if (page < pages - 1) page++ else analyze() },
+                        modifier = Modifier.weight(1.6f),
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun StepTitle(n: Int, text: String, modifier: Modifier = Modifier) {
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier.size(30.dp).clip(androidx.compose.foundation.shape.CircleShape).background(com.scamsense.app.ui.theme.Navy900),
-            contentAlignment = Alignment.Center,
-        ) { Text("$n", style = MaterialTheme.typography.labelLarge, color = com.scamsense.app.ui.theme.Lime) }
-        Spacer(Modifier.width(10.dp))
-        Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+private fun PageTitle(title: String, subtitle: String) {
+    Column {
+        Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** Big single-choice card with a round check. */
+@Composable
+private fun ChoiceCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
+    val border by androidx.compose.animation.animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, label = "cb",
+    )
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(if (selected) 2.dp else 1.dp, border),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 72.dp)
+                .toggleable(value = selected, role = Role.RadioButton, onValueChange = { onClick() })
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            com.scamsense.app.ui.components.IconChip(icon, MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            CheckDot(selected)
+        }
     }
 }
 

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Check
@@ -288,5 +290,56 @@ fun StepHeader(n: Int, title: String, modifier: Modifier = Modifier, done: Boole
         androidx.compose.foundation.layout.Spacer(Modifier.size(10.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.semantics { heading() })
+    }
+}
+
+/**
+ * Clean score dial: thin tick ring, a soft track and a coloured progress arc ending in a knob,
+ * with the score in the middle. Animates from 0.
+ */
+@Composable
+fun ArcGauge(score: Int, color: Color, label: String, modifier: Modifier = Modifier, size: Dp = 230.dp) {
+    val anim = remember { Animatable(0f) }
+    LaunchedEffect(score) { anim.snapTo(0f); anim.animateTo(score.toFloat(), tween(900, easing = FastOutSlowInEasing)) }
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    val tick = MaterialTheme.colorScheme.outlineVariant
+    val surface = MaterialTheme.colorScheme.surface
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    // The 240° dial leaves its lower fifth empty: crop the box so no dead space remains.
+    Box(Modifier.size(width = size, height = size * 0.84f), contentAlignment = Alignment.TopCenter) {
+        Canvas(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).requiredSize(size)) {
+            val r = this.size.minDimension / 2
+            val c = center
+            for (k in 0..40) {
+                val a = Math.toRadians(150.0 + 240.0 * k / 40)
+                val r1 = r - 1.dp.toPx()
+                val r2 = r1 - (if (k % 10 == 0) 9.dp.toPx() else 5.dp.toPx())
+                drawLine(tick, Offset(c.x + (r1 * cos(a)).toFloat(), c.y + (r1 * sin(a)).toFloat()),
+                    Offset(c.x + (r2 * cos(a)).toFloat(), c.y + (r2 * sin(a)).toFloat()), strokeWidth = 1.5.dp.toPx())
+            }
+            val inset = 22.dp.toPx()
+            val stroke = 12.dp.toPx()
+            val arc = androidx.compose.ui.geometry.Size(this.size.width - inset * 2, this.size.height - inset * 2)
+            val tl = Offset(inset, inset)
+            drawArc(track, 150f, 240f, false, tl, arc, style = Stroke(stroke, cap = StrokeCap.Round))
+            val sweep = 240f * anim.value / 100f
+            if (sweep > 0.5f) drawArc(color, 150f, sweep, false, tl, arc, style = Stroke(stroke, cap = StrokeCap.Round))
+            // knob at the end of the arc
+            val ar = arc.width / 2
+            val ang = Math.toRadians((150f + sweep).toDouble())
+            val k = Offset(c.x + (ar * cos(ang)).toFloat(), c.y + (ar * sin(ang)).toFloat())
+            drawCircle(surface, 10.dp.toPx(), k)
+            drawCircle(color, 10.dp.toPx(), k, style = Stroke(4.dp.toPx()))
+        }
+        androidx.compose.foundation.layout.Row(
+            Modifier.padding(top = size * 0.34f), verticalAlignment = Alignment.Bottom,
+        ) {
+            Text(anim.value.toInt().toString(), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface)
+            Text("/100", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 8.dp, start = 2.dp))
+        }
+    }
+    Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

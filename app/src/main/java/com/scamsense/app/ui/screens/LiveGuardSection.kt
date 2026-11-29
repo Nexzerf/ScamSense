@@ -23,6 +23,9 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
@@ -267,41 +270,34 @@ private val GUIDE_STEPS = listOf(
     "กลับไปแอป Shizuku กด \"เริ่ม\" แล้วกลับมาที่ ScamSense กด \"อนุญาตให้ใช้ Shizuku\"",
 )
 
-/** Step-by-step Thai guide for the person setting Shizuku up (usually a family member). */
+/** Shizuku setup as a one-step-per-screen wizard (for the family member helping). */
 @Composable
 private fun ShizukuGuide(onOpenDevOptions: () -> Unit) {
-    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    Spacer(Modifier.height(8.dp))
-    Text(
-        if (open) "ซ่อนวิธีเปิด Shizuku" else "ดูวิธีเปิด Shizuku ทีละขั้น",
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)
-            .toggleable(open, role = Role.Button) { open = it }.padding(vertical = 10.dp),
-    )
+    val context = LocalContext.current
+    var open by rememberSaveable { mutableStateOf(false) }
+    TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text("ดูวิธีเปิด Shizuku ทีละขั้น", style = MaterialTheme.typography.labelLarge)
+    }
     if (!open) return
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(14.dp),
-    ) {
-        GUIDE_STEPS.forEachIndexed { i, step ->
-            Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
-                Box(Modifier.size(26.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary), contentAlignment = Alignment.Center) {
-                    Text("${i + 1}", color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelMedium)
-                }
-                Spacer(Modifier.width(10.dp))
-                Text(step, style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        BigOutlinedButton("เปิดตัวเลือกสำหรับนักพัฒนา", onClick = onOpenDevOptions)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "สำคัญ: หลังปิด-เปิดเครื่องใหม่ ต้องเปิดแอป Shizuku แล้วกด \"เริ่ม\" อีกครั้ง (Android 13 ขึ้นไปตั้งให้เริ่มเองได้ในการตั้งค่าของ Shizuku เมื่อต่อ Wi‑Fi ที่เชื่อถือ) " +
-                "• มือถือ OPPO / OnePlus / Realme: เปิด \"Disable system optimization\" ในตัวเลือกสำหรับนักพัฒนาก่อน",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+    val steps = GUIDE_STEPS.mapIndexed { i, text ->
+        val dev = "นักพัฒนา" in text || "Wireless debugging" in text || "ไร้สาย" in text
+        com.scamsense.app.ui.components.WizardStep(
+            icon = if (i == 0) Icons.Rounded.Download else Icons.Rounded.Terminal,
+            title = "ขั้นที่ ${i + 1}",
+            body = text,
+            actionLabel = when {
+                i == 0 -> "เปิด Play Store"
+                dev -> "เปิดตัวเลือกสำหรับนักพัฒนา"
+                else -> null
+            },
+            onAction = when {
+                i == 0 -> ({ ShizukuGate.openInstallPage(context); Unit })
+                dev -> onOpenDevOptions
+                else -> null
+            },
         )
     }
+    com.scamsense.app.ui.components.StepWizard("ตั้งค่า Shizuku", steps, onClose = { open = false })
 }
 
 @Composable
@@ -430,13 +426,6 @@ private fun ImportModel(installed: Boolean, onDone: () -> Unit) {
     error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
 }
 
-private val PAIR_STEPS = listOf(
-    "เปิดโหมดนักพัฒนา: ตั้งค่า → เกี่ยวกับโทรศัพท์ → แตะ \"หมายเลขบิลด์\" 7 ครั้ง",
-    "ต่อ Wi‑Fi (ไม่ต้องมีอินเทอร์เน็ตก็ได้)",
-    "กดปุ่ม \"เริ่มจับคู่\" ด้านล่าง ScamSense จะเปิดหน้าตัวเลือกสำหรับนักพัฒนาให้",
-    "เปิด \"การแก้ไขข้อบกพร่องแบบไร้สาย\" แล้วแตะเข้าไป → \"จับคู่อุปกรณ์ด้วยรหัสจับคู่\"",
-    "ลากแถบแจ้งเตือนลงมา ในการแจ้งเตือนของ ScamSense พิมพ์รหัส 6 หลัก เว้นวรรค ตามด้วยเลขพอร์ต (ตัวเลขหลัง : ในบรรทัด IP) เช่น 123456 41235 แล้วกดส่ง",
-)
 
 /**
  * Built-in pairing: ScamSense connects to the phone's own Wireless debugging, so no Shizuku
@@ -491,29 +480,10 @@ private fun BuiltInPairing(state: LiveGuardState, onRefresh: () -> Unit) {
         }
     } else {
         Check(Icons.Rounded.Link, "จับคู่ในแอป", false, "ทำครั้งเดียว ไม่ต้องลงแอปอื่น")
-        var showSteps by remember { mutableStateOf(false) }
-        TextButton(onClick = { showSteps = !showSteps }, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text(if (showSteps) "ซ่อนวิธีจับคู่" else "ดูวิธีจับคู่ (5 ขั้น)", style = MaterialTheme.typography.labelLarge)
-        }
-        if (showSteps) PAIR_STEPS.forEachIndexed { i, step ->
-            Row(Modifier.padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
-                Text("${i + 1}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(20.dp))
-                Text(step, style = MaterialTheme.typography.bodySmall)
-            }
-        }
         Spacer(Modifier.height(8.dp))
-        when (val p = pairing) {
-            is com.scamsense.app.livecall.adb.PairingService.State.Working -> {
-                LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)))
-                Text("กำลังจับคู่… อย่าเพิ่งปิดหน้าตั้งค่า", style = MaterialTheme.typography.bodySmall)
-            }
-            is com.scamsense.app.livecall.adb.PairingService.State.Failed ->
-                Text(p.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-            is com.scamsense.app.livecall.adb.PairingService.State.Waiting ->
-                Text("รอรหัสจับคู่ในการแจ้งเตือนของ ScamSense…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-            else -> Unit
-        }
-        Action("เริ่มจับคู่") {
+        var wizard by remember { mutableStateOf(false) }
+        Action("ตั้งค่าทีละขั้น (5 ขั้น)") { wizard = true }
+        if (wizard) PairingWizard(onClose = { wizard = false; onRefresh() }, requestCode = {
             if (Build.VERSION.SDK_INT >= 33 &&
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
             ) {
@@ -522,7 +492,7 @@ private fun BuiltInPairing(state: LiveGuardState, onRefresh: () -> Unit) {
                 com.scamsense.app.livecall.adb.PairingService.requestCode(context)
                 ShizukuGate.openDeveloperOptions(context)
             }
-        }
+        })
         if (pairing is com.scamsense.app.livecall.adb.PairingService.State.Failed) {
             TextButton(onClick = { showLog = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("ดูบันทึกการเชื่อมต่อ (ส่งให้ผู้พัฒนา)", style = MaterialTheme.typography.labelLarge)
@@ -550,5 +520,88 @@ private fun BuiltInPairing(state: LiveGuardState, onRefresh: () -> Unit) {
             },
             dismissButton = { TextButton(onClick = { showLog = false }) { Text("ปิด") } },
         )
+    }
+}
+
+/**
+ * Built-in pairing as five single screens. Wi‑Fi is checked live, and the wizard jumps to the
+ * last step by itself once pairing succeeds.
+ */
+@Composable
+private fun PairingWizard(onClose: () -> Unit, requestCode: () -> Unit) {
+    val context = LocalContext.current
+    val pairing by com.scamsense.app.livecall.adb.PairingService.state.collectAsStateWithLifecycle()
+    var step by rememberSaveable { mutableIntStateOf(0) }
+    var tick by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
+    val wifi = remember(tick) { com.scamsense.app.livecall.adb.BuiltInShell.onWifi(context) }
+    val done = pairing is com.scamsense.app.livecall.adb.PairingService.State.Done
+    LaunchedEffect(done) { if (done) step = 4 }
+    fun open(action: String) = runCatching {
+        context.startActivity(android.content.Intent(action).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    val steps = listOf(
+        com.scamsense.app.ui.components.WizardStep(
+            Icons.Rounded.Info, "เปิดโหมดนักพัฒนา",
+            "ในหน้าเกี่ยวกับโทรศัพท์ แตะ \"หมายเลขบิลด์\" ติดกัน 7 ครั้ง จนขึ้นว่าเป็นนักพัฒนาแล้ว (บางรุ่นอยู่ใน \"เวอร์ชัน\")",
+            actionLabel = "เปิดหน้าเกี่ยวกับโทรศัพท์",
+            onAction = { open(android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS) },
+        ),
+        com.scamsense.app.ui.components.WizardStep(
+            Icons.Rounded.Wifi, "ต่อ Wi‑Fi",
+            "ต่อ Wi‑Fi ที่บ้าน หรือฮอตสปอตก็ได้ ไม่ต้องมีอินเทอร์เน็ต",
+            actionLabel = "เปิดการตั้งค่า Wi‑Fi",
+            onAction = { open(android.provider.Settings.ACTION_WIFI_SETTINGS) },
+            extra = { WizardStatus(wifi, if (wifi) "ต่อ Wi‑Fi แล้ว" else "ยังไม่ได้ต่อ Wi‑Fi") },
+            canProceed = wifi, waitingLabel = "รอต่อ Wi‑Fi",
+        ),
+        com.scamsense.app.ui.components.WizardStep(
+            Icons.Rounded.Terminal, "เปิด \"การแก้ไขข้อบกพร่องแบบไร้สาย\"",
+            "ในตัวเลือกสำหรับนักพัฒนา เปิดสวิตช์ \"การแก้ไขข้อบกพร่องแบบไร้สาย\" แล้วกด \"อนุญาต\"",
+            actionLabel = "เปิดตัวเลือกสำหรับนักพัฒนา",
+            onAction = { ShizukuGate.openDeveloperOptions(context) },
+        ),
+        com.scamsense.app.ui.components.WizardStep(
+            Icons.Rounded.Link, "ใส่รหัสจับคู่",
+            "กดปุ่มด้านล่าง แล้วแตะ \"การแก้ไขข้อบกพร่องแบบไร้สาย\" → \"จับคู่อุปกรณ์ด้วยรหัสจับคู่\" " +
+                "จากนั้นลากแถบแจ้งเตือนลง พิมพ์รหัส 6 หลัก เว้นวรรค แล้วตามด้วยเลขหลัง : (เช่น 123456 41235)",
+            actionLabel = "เริ่ม และเปิดหน้าจับคู่",
+            onAction = requestCode,
+            extra = {
+                when (val p = pairing) {
+                    is com.scamsense.app.livecall.adb.PairingService.State.Waiting ->
+                        WizardStatus(false, "รอรหัสในการแจ้งเตือนของ ScamSense…")
+                    is com.scamsense.app.livecall.adb.PairingService.State.Working -> {
+                        LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)))
+                        Text("กำลังจับคู่…", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    is com.scamsense.app.livecall.adb.PairingService.State.Failed ->
+                        Text(p.message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    else -> Unit
+                }
+            },
+            canProceed = done, waitingLabel = "รอจับคู่",
+        ),
+        com.scamsense.app.ui.components.WizardStep(
+            Icons.Rounded.CheckCircle, "จับคู่สำเร็จ",
+            "ScamSense ฟังระหว่างคุยได้แล้ว ต่อไปกด \"ทดสอบการฟัง\" เพื่อลองดู",
+        ),
+    )
+    com.scamsense.app.ui.components.StepWizard("จับคู่ในแอป", steps, onClose = onClose, step = step, onStep = { step = it })
+}
+
+@Composable
+private fun WizardStatus(ok: Boolean, text: String) {
+    Row(
+        Modifier.clip(RoundedCornerShape(20.dp)).background(
+            if (ok) riskColors(RiskLevel.SAFE).container else MaterialTheme.colorScheme.surfaceVariant,
+        ).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (ok) Icon(Icons.Rounded.CheckCircle, null, tint = riskColors(RiskLevel.SAFE).main, modifier = Modifier.size(18.dp))
+        else androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium)
     }
 }

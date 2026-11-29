@@ -205,10 +205,12 @@ class ScreenRenderTest {
             }
         }
         // Built-in pairing is the main path; Shizuku is an alternative behind a toggle.
-        compose.onNodeWithText("เริ่มจับคู่").assertExists()
+        compose.onNodeWithText("ตั้งค่าทีละขั้น (5 ขั้น)").assertExists()
         compose.onNodeWithText("หรือใช้แอป Shizuku แทน (ทางเลือก)").performClick()
         compose.onNodeWithText("ดูวิธีเปิด Shizuku ทีละขั้น").performClick()
-        compose.onNodeWithText("พิมพ์รหัส 6 หลักลงในการแจ้งเตือนของ Shizuku").assertExists()
+        compose.onNodeWithText("ขั้นที่ 1 จาก 7").assertExists()
+        compose.onNodeWithText("ถัดไป").performClick()
+        compose.onNodeWithText("ขั้นที่ 2 จาก 7").assertExists()
     }
 
     @Test fun callLog() = shoot("13_call_log") {
