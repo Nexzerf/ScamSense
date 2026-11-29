@@ -270,6 +270,7 @@ fun LiveGuardSection(
                 style = MaterialTheme.typography.bodySmall,
                 color = if (model.minRamGb > ram) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             )
+            InstalledModels(selected = model, busy = downloadProgress != null, onChanged = onRefresh)
             if (!state.modelInstalled && state.nativeAvailable) {
                 Spacer(Modifier.height(8.dp))
                 if (downloadProgress != null) {
@@ -411,6 +412,54 @@ private fun HelperStatus(running: Boolean, autoEnable: Boolean, onRefresh: () ->
                 onRefresh()
             }
         }, modifier = Modifier.heightIn(min = 48.dp)) { Text("เปิดแล้ว ลองอีกครั้ง", style = MaterialTheme.typography.labelLarge) }
+    }
+}
+
+/**
+ * Every downloaded model with its size and a delete button (asks first). Deleting the model
+ * in use turns live listening off until a model is downloaded again or another is chosen.
+ */
+@Composable
+private fun InstalledModels(selected: WhisperModel, busy: Boolean, onChanged: () -> Unit) {
+    val context = LocalContext.current
+    var tick by remember { mutableIntStateOf(0) }
+    val installed = remember(tick, selected) { WhisperModel.entries.filter { WhisperModels.isInstalled(context, it) } }
+    var confirm by remember { mutableStateOf<WhisperModel?>(null) }
+    if (installed.isEmpty()) return
+    Spacer(Modifier.height(8.dp))
+    Text("รุ่นที่ติดตั้งในเครื่อง", style = MaterialTheme.typography.labelLarge)
+    for (m in installed) {
+        val mb = WhisperModels.file(context, m).length() / 1_000_000
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "\"${m.short}\" · $mb MB" + if (m == selected) " · ใช้อยู่" else "",
+                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { confirm = m }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("ลบรุ่นนี้", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+    confirm?.let { m ->
+        val inUse = m == selected
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { confirm = null },
+            title = { Text("ลบรุ่น \"${m.short}\"?") },
+            text = {
+                Text(
+                    "คืนพื้นที่ประมาณ ${WhisperModels.file(context, m).length() / 1_000_000} MB" +
+                        if (inUse) " · รุ่นนี้ใช้อยู่ ฟังระหว่างคุยจะหยุดทำงานจนกว่าจะเลือกรุ่นอื่นที่ติดตั้งไว้หรือโหลดใหม่" else "",
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    WhisperModels.delete(context, m)
+                    android.widget.Toast.makeText(context, "ลบรุ่น \"${m.short}\" แล้ว", android.widget.Toast.LENGTH_SHORT).show()
+                    confirm = null; tick++; onChanged()
+                }) { Text("ลบ", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = null }) { Text("ยกเลิก") } },
+        )
     }
 }
 

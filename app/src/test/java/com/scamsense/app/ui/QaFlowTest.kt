@@ -3,6 +3,7 @@ package com.scamsense.app.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.MaterialTheme
@@ -294,6 +295,30 @@ class QaFlowTest {
         compose.onNodeWithText("ส่งอีเมลแจ้ง ลูกสาว").performClick()
         compose.onNodeWithText("โทรสายด่วน 1441").performClick()
         assertEquals(listOf(1, 1, 1), listOf(call, mail, hotline))
+    }
+
+    @Test fun deleteInstalledModelAsksThenRemovesTheFile() {
+        val ctx = compose.activity
+        val f = com.scamsense.app.livecall.WhisperModels.file(ctx, com.scamsense.app.livecall.WhisperModel.FAST)
+        java.io.RandomAccessFile(f, "rw").use { it.setLength(25_000_000); it.seek(0); it.write(byteArrayOf(0x6c, 0x6d, 0x67, 0x67)) }
+        assertTrue(com.scamsense.app.livecall.WhisperModels.isInstalled(ctx, com.scamsense.app.livecall.WhisperModel.FAST))
+        show {
+            androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                com.scamsense.app.ui.screens.LiveGuardSection(
+                    AppSettings(),
+                    com.scamsense.app.ui.screens.LiveGuardState(supported = true, shizuku = com.scamsense.app.livecall.ShizukuGate.Status.READY,
+                        phonePermission = true, modelInstalled = true, nativeAvailable = true),
+                    downloadProgress = null, onUpdate = {}, onDownloadModel = {}, onRefresh = {},
+                )
+            }
+        }
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("ลบรุ่นนี้"))
+        compose.onNodeWithText("\"เร็ว\" · 25 MB · ใช้อยู่").assertExists()
+        compose.onNodeWithText("ลบรุ่นนี้").performClick()
+        compose.onNodeWithText("ยกเลิก").assertExists()
+        compose.onNodeWithText("ลบ").performClick()
+        compose.waitForIdle()
+        assertFalse(f.exists())
     }
 
     private fun <T : Any> assertNotNullAndGet(v: T?): T { assertNotNull(v); return v!! }
