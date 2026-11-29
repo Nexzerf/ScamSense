@@ -126,9 +126,6 @@ object CaregiverAlert {
         return first?.let(::forSub) ?: base
     }
 
-    /** What the test button sends. */
-    const val TEST_MESSAGE = "ScamSense: ทดสอบการแจ้งเตือน ถ้าได้รับข้อความนี้ แปลว่าเมื่อมีสายมิจฉาชีพโทรเข้าเครื่องนี้ ระบบจะส่งข้อความแจ้งคุณอัตโนมัติ"
-
     fun isValidEmail(email: String): Boolean =
         Regex("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$").matches(email.trim())
 
