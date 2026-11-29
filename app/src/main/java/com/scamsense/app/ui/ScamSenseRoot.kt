@@ -233,7 +233,11 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
                 com.scamsense.app.ui.screens.AppScanScreen(onBack = { nav.popBackStack() })
             }
             composable(Routes.HISTORY) {
+                val weekStats = remember(history) {
+                    com.scamsense.app.guard.ProtectionStats.counts(context, System.currentTimeMillis() - com.scamsense.app.guard.WeeklySummary.WEEK_MS)
+                }
                 HistoryScreen(
+                    weekStats = weekStats,
                     items = history,
                     saveHistory = settings.saveHistory,
                     onOpen = { vm.openHistoryItem(it) },

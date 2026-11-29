@@ -44,8 +44,11 @@ class DailyCheckJob : JobService() {
 
         /** Blocking. Also run when the app opens. */
         fun runChecks(context: Context) {
-            val scan = AppScanner.scan(context)
-            AppScanNotifier.notifyRisky(context, AppScanner.newlyFound(context, scan.risky))
+            runCatching {
+                val scan = AppScanner.scan(context)
+                AppScanNotifier.notifyRisky(context, AppScanner.newlyFound(context, scan.risky))
+            }
+            WeeklySummary.sendIfDue(context)
         }
     }
 }

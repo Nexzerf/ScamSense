@@ -337,6 +337,13 @@ class ScreenRenderTest {
         }
     }
 
+    @Test fun historyWithWeekStats() = shoot("50_history_week_stats") {
+        HistoryScreen(listOf(result(CheckType.MESSAGE, dangerMsg)), true, {}, {},
+            weekStats = mapOf(com.scamsense.app.guard.ProtectionStats.Event.SCAM_CALL to 2,
+                com.scamsense.app.guard.ProtectionStats.Event.DANGEROUS_MESSAGE to 3,
+                com.scamsense.app.guard.ProtectionStats.Event.TRANSFER_WARNING to 1))
+    }
+
     @Test fun liveGuardPairedHelperStopped() = shoot("14c_live_guard_paired") {
         androidx.compose.foundation.layout.Column(
             androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp),

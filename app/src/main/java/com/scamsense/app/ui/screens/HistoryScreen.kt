@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -82,6 +83,8 @@ fun HistoryScreen(
     onClearAll: () -> Unit,
     modifier: Modifier = Modifier,
     onStartCheck: () -> Unit = {},
+    /** What ScamSense did in the last 7 days (calls, messages, …), beyond the checks listed here. */
+    weekStats: Map<com.scamsense.app.guard.ProtectionStats.Event, Int> = emptyMap(),
 ) {
     var confirmClear by remember { mutableStateOf(false) }
     var filter by rememberSaveable { mutableStateOf<RiskLevel?>(null) }
@@ -107,6 +110,7 @@ fun HistoryScreen(
                 modifier = Modifier.padding(top = 4.dp, bottom = 4.dp).semantics { heading() })
         }
         item { Box(Modifier.enterUp(0)) { SummaryHero(items) } }
+        if (weekStats.isNotEmpty()) item { Box(Modifier.enterUp(0)) { WeekStats(weekStats) } }
         item {
             // Wraps instead of scrolling sideways: every filter is visible at once.
             androidx.compose.foundation.layout.FlowRow(
@@ -314,5 +318,27 @@ internal fun relativeTime(ms: Long, now: Long = System.currentTimeMillis()): Str
         diff < 86_400 -> "${diff / 3600} ชั่วโมงที่แล้ว"
         diff < 7 * 86_400 -> "${diff / 86_400} วันที่แล้ว"
         else -> java.text.SimpleDateFormat("d MMM", java.util.Locale("th", "TH")).format(java.util.Date(ms))
+    }
+}
+
+/** "Last 7 days, ScamSense helped N times": one line per kind of event. */
+@Composable
+private fun WeekStats(stats: Map<com.scamsense.app.guard.ProtectionStats.Event, Int>) {
+    androidx.compose.material3.Card(
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(18.dp)) {
+            Text("7 วันที่ผ่านมา ScamSense ช่วยไว้ ${stats.values.sum()} ครั้ง", style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(8.dp))
+            stats.forEach { (e, n) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                    Text(e.label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f))
+                    Text("$n", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
     }
 }

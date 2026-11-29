@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.FamilyRestroom
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
@@ -180,6 +181,30 @@ fun SettingsScreen(
                         )
                     }
                     Switch(checked = autoOn, onCheckedChange = null)
+                }
+                // Weekly summary SMS.
+                val weeklyOn = settings.weeklySummary && smsAllowed
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .toggleable(weeklyOn, role = Role.Switch, onValueChange = { v ->
+                            if (v && !smsAllowed) { onUpdate { it.copy(weeklySummary = true) }; smsLauncher.launch(android.Manifest.permission.SEND_SMS) }
+                            else onUpdate { it.copy(weeklySummary = v) }
+                        })
+                        .heightIn(min = 64.dp)
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconChip(Icons.Rounded.DateRange, MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("ส่งสรุปรายสัปดาห์", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            if (weeklyOn) "ทุก 7 วัน บอกว่า ScamSense ช่วยกันอะไรไว้บ้าง" else "ปิดอยู่",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = weeklyOn, onCheckedChange = null)
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {

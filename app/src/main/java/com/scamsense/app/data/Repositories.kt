@@ -55,6 +55,8 @@ data class AppSettings(
     val transferGuard: Boolean = true,
     /** Check incoming SMS / chat messages from their notifications (needs notification access). */
     val messageGuard: Boolean = true,
+    /** One SMS a week to the caregiver: what ScamSense caught. */
+    val weeklySummary: Boolean = true,
 ) {
     val hasCaregiver: Boolean get() = caregiverPhone.isNotBlank()
     val assistantPaired: Boolean get() =
@@ -115,6 +117,7 @@ class SettingsRepository(private val store: BlobStore) {
         .put("liveModel", s.liveModel)
         .put("transferGuard", s.transferGuard)
         .put("messageGuard", s.messageGuard)
+        .put("weeklySummary", s.weeklySummary)
         .toString()
 
     private fun decode(json: String): AppSettings? = runCatching {
@@ -142,6 +145,7 @@ class SettingsRepository(private val store: BlobStore) {
             liveModel = o.optString("liveModel", "thai").take(20),
             transferGuard = o.optBoolean("transferGuard", true),
             messageGuard = o.optBoolean("messageGuard", true),
+            weeklySummary = o.optBoolean("weeklySummary", true),
         )
     }.getOrNull()
 
