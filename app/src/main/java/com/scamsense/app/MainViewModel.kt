@@ -71,7 +71,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             _modelDownload.value = 0f
             val r = com.scamsense.app.livecall.WhisperModels.download(container.appContext, model) { p -> _modelDownload.value = p }
             _modelDownload.value = null
-            _assistantMessage.value = if (r.isSuccess) "ดาวน์โหลดโมเดลเสร็จแล้ว" else "ดาวน์โหลดไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่"
+            _assistantMessage.value = if (r.isSuccess) "ดาวน์โหลดโมเดลเสร็จแล้ว"
+            else (r.exceptionOrNull() as? com.scamsense.app.livecall.ModelDownloadException)?.message
+                ?: "ดาวน์โหลดไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่"
         }
     }
 

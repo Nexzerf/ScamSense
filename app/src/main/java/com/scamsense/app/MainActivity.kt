@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
         runCatching {
             com.scamsense.app.livecall.HelperStarter.watchWifi(this)
             com.scamsense.app.livecall.HelperStarter.ensureAsync(this)
+            Thread { runCatching { com.scamsense.app.livecall.WhisperModels.removeLegacy(applicationContext) } }.start()
         }
     }
 

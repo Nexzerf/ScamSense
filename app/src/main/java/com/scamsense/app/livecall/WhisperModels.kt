@@ -11,28 +11,61 @@ import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.coroutineContext
 
 /** Speech models downloaded once (Wi-Fi recommended) into app-private storage. */
+/**
+ * Speech models for live listening. All three are Thonburian Whisper (Biomedical and Data Lab,
+ * Mahidol University), trained for Thai, in sizes for different phones. Each is downloaded as
+ * a Hugging Face checkpoint and converted + shrunk (q5_1) on the phone, because no
+ * phone-sized whisper.cpp build of them is published.
+ */
 enum class WhisperModel(
-    val id: String, val label: String, val fileName: String, val minBytes: Long, val approxMb: Int,
-    /**
-     * Downloaded as a Hugging Face (transformers) checkpoint and converted + shrunk on the
-     * phone, because no phone-sized whisper.cpp build of it is published.
-     */
-    val hfRepo: String? = null,
+    val id: String,
+    /** Short chip label. */
+    val short: String,
+    val label: String,
+    val fileName: String,
+    val minBytes: Long,
+    /** Size on the phone after shrinking, MB (approximate). */
+    val approxMb: Int,
+    /** RAM this model is meant for, GB. */
+    val minRamGb: Int,
+    val hfRepo: String,
 ) {
-    SMALL("small", "แม่นยำกว่า แต่ต้องใช้เครื่องแรง RAM 6 GB ขึ้นไป (~180 MB)", "ggml-small-q5_1.bin", 150_000_000, 181),
-    BASE("base", "เร็ว เหมาะกับเครื่องราคาประหยัด (~57 MB) แนะนำ", "ggml-base-q5_1.bin", 40_000_000, 57),
-    THAI(
-        "thai", "ฝึกด้วยภาษาไทย (Thonburian Whisper, ม.มหิดล) ดาวน์โหลดแล้วแปลงในเครื่อง ใช้เน็ตครั้งเดียว ~0.5–1 GB",
-        "ggml-thai-q5_1.bin", 20_000_000, 700, hfRepo = "biodatlab/distill-whisper-th-small",
+    FAST(
+        "thai", "เร็ว", "Thonburian ขนาดเล็กแบบกลั่น (distill-small) ตอบไวที่สุด เหมาะกับเครื่อง RAM 3–4 GB · ในเครื่อง ~130 MB · ดาวน์โหลดครั้งเดียว ~0.5–1 GB",
+        "ggml-thai-q5_1.bin", 20_000_000, 130, 3, "biodatlab/distill-whisper-th-small",
+    ),
+    BALANCED(
+        "thai_small", "สมดุล", "Thonburian small เต็มรูปแบบ แม่นขึ้น ช้ากว่าเล็กน้อย เหมาะกับเครื่อง RAM 4–6 GB · ในเครื่อง ~180 MB · ดาวน์โหลดครั้งเดียว ~1 GB",
+        "ggml-thai-small-q5_1.bin", 60_000_000, 180, 4, "biodatlab/whisper-th-small-combined",
+    ),
+    ACCURATE(
+        "thai_medium", "แม่นยำ", "Thonburian medium แบบกลั่น แม่นที่สุด แต่หนัก ต้องเครื่องแรง RAM 8 GB ขึ้นไป · ในเครื่อง ~300 MB · ดาวน์โหลดครั้งเดียว ~1.5–3 GB",
+        "ggml-thai-medium-q5_1.bin", 100_000_000, 300, 8, "biodatlab/distill-whisper-th-medium",
     ),
     ;
 
-    val url: String get() = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$fileName"
-
     companion object {
-        fun byId(id: String) = entries.firstOrNull { it.id == id } ?: BASE
+        /** Older ids ("base", "small": generic Whisper) fall back to the fast Thai model. */
+        fun byId(id: String) = entries.firstOrNull { it.id == id } ?: FAST
+
+        /** The largest model this phone's RAM is meant for. */
+        fun recommended(context: Context): WhisperModel {
+            val mi = android.app.ActivityManager.MemoryInfo()
+            context.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(mi)
+            val gb = mi.totalMem / 1_000_000_000.0
+            return when { gb >= 7.0 -> ACCURATE; gb >= 4.5 -> BALANCED; else -> FAST }
+        }
+
+        fun ramGb(context: Context): Int {
+            val mi = android.app.ActivityManager.MemoryInfo()
+            context.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(mi)
+            return Math.round(mi.totalMem / 1_000_000_000.0).toInt()
+        }
     }
 }
+
+/** A download failure with a message meant for the user (Thai). */
+class ModelDownloadException(message: String) : IOException(message)
 
 object WhisperModels {
 
@@ -54,42 +87,12 @@ object WhisperModels {
      * checks size and the ggml magic header, then atomically renames.
      */
     suspend fun download(context: Context, model: WhisperModel, onProgress: (Float) -> Unit): Result<File> =
-        if (model.hfRepo != null) downloadAndConvert(context, model, model.hfRepo, onProgress)
-        else withContext(Dispatchers.IO) {
-            val target = file(context, model)
-            val part = File(target.path + ".part")
-            runCatching {
-                val conn = URL(model.url).openConnection() as HttpsURLConnection
-                conn.connectTimeout = 15_000
-                conn.readTimeout = 30_000
-                try {
-                    if (conn.responseCode !in 200..299) throw IOException("HTTP ${conn.responseCode}")
-                    val total = conn.contentLength.toLong().takeIf { it > 0 } ?: (model.approxMb * 1_000_000L)
-                    if (total > 1_000_000_000L) throw IOException("unexpected size")
-                    conn.inputStream.use { input ->
-                        part.outputStream().use { out ->
-                            val buf = ByteArray(64 * 1024)
-                            var done = 0L
-                            var lastReport = 0L
-                            while (true) {
-                                coroutineContext.ensureActive()
-                                val n = input.read(buf)
-                                if (n < 0) break
-                                out.write(buf, 0, n)
-                                done += n
-                                if (done - lastReport > 1_000_000) { onProgress((done.toFloat() / total).coerceIn(0f, 1f)); lastReport = done }
-                            }
-                        }
-                    }
-                } finally {
-                    conn.disconnect()
-                }
-                if (part.length() < model.minBytes || !hasGgmlMagic(part)) throw IOException("downloaded file is not a valid model")
-                if (!part.renameTo(target)) throw IOException("could not save model")
-                onProgress(1f)
-                target
-            }.onFailure { part.delete() }
-        }
+        downloadAndConvert(context, model, model.hfRepo, onProgress)
+
+    /** Generic Whisper models offered by older versions; no longer used, removed to free space. */
+    fun removeLegacy(context: Context) {
+        for (name in listOf("ggml-base-q5_1.bin", "ggml-small-q5_1.bin")) File(dir(context), name).delete()
+    }
 
     /**
      * Downloads a Hugging Face Whisper checkpoint (config.json, vocab.json, safetensors),
@@ -115,12 +118,18 @@ object WhisperModels {
                         org.json.JSONObject(index.readText()).getJSONObject("weight_map").let { m ->
                             m.keys().asSequence().map { m.getString(it) }.toSortedSet().toList()
                         }
-                    } else listOf("model.safetensors")
+                    } else {
+                        // Some older uploads only have PyTorch weights, which the phone cannot convert.
+                        if (headStatus(base + "model.safetensors") == 404) throw ModelDownloadException(
+                            "รุ่น \"${model.short}\" ยังไม่มีไฟล์แบบที่แปลงในเครื่องได้ (safetensors) ลองเลือกรุ่นอื่น")
+                        listOf("model.safetensors")
+                    }
                 }
                 val sizes = names.map { contentLength(base + it) }
                 val total = sizes.sum().coerceAtLeast(1)
                 val free = android.os.StatFs(dir(context).path).availableBytes
-                if (free < total * 16 / 10) throw IOException("not enough storage")
+                if (free < total * 16 / 10) throw ModelDownloadException(
+                    "พื้นที่ในเครื่องไม่พอ ต้องว่างประมาณ ${total * 16 / 10 / 1_000_000} MB ระหว่างแปลงโมเดล")
                 var done = 0L
                 val shards = names.map { name ->
                     File(work, name).also { f ->
@@ -151,6 +160,11 @@ object WhisperModels {
             // getContentLengthLong() needs API 24; read the header directly.
             return (c.getHeaderField("Content-Length") ?: c.getHeaderField("X-Linked-Size"))?.toLongOrNull()?.coerceAtLeast(0) ?: 0
         } finally { c.disconnect() }
+    }
+
+    private fun headStatus(url: String): Int {
+        val c = open(url).apply { requestMethod = "HEAD" }
+        return try { c.responseCode } finally { c.disconnect() }
     }
 
     /** @return false when the file does not exist on the server (404). */
@@ -185,9 +199,8 @@ object WhisperModels {
      * Imports a whisper.cpp model chosen by the user (e.g. Thonburian Whisper converted on a
      * PC with tools/convert_thonburian.py). f16/f32 files are shrunk to q5_1 on the phone.
      */
-    suspend fun importModel(context: Context, uri: android.net.Uri, onPhase: (String) -> Unit): Result<File> =
+    suspend fun importModel(context: Context, model: WhisperModel, uri: android.net.Uri, onPhase: (String) -> Unit): Result<File> =
         withContext(Dispatchers.IO) {
-            val model = WhisperModel.THAI
             val target = file(context, model)
             val raw = File(dir(context), "import.part")
             val quant = File(dir(context), "import-q.part")

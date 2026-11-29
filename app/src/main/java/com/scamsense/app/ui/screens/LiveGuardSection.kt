@@ -251,7 +251,7 @@ fun LiveGuardSection(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 WhisperModel.entries.forEach { m ->
                     com.scamsense.app.ui.components.ChoicePill(
-                        when (m) { WhisperModel.SMALL -> "แม่นยำ"; WhisperModel.BASE -> "เร็ว"; WhisperModel.THAI -> "ภาษาไทย" },
+                        m.short,
                         selected = m == model,
                         onClick = { onUpdate { it.copy(liveModel = m.id) } },
                         modifier = Modifier.weight(1f),
@@ -261,13 +261,22 @@ fun LiveGuardSection(
             }
             Spacer(Modifier.height(6.dp))
             Text(model.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Which size suits this phone (by RAM); a heavier pick gets a plain warning.
+            val ram = remember { WhisperModel.ramGb(context) }
+            val best = remember { WhisperModel.recommended(context) }
+            if (ram > 0) Text(
+                if (model.minRamGb > ram) "เครื่องนี้ RAM ~$ram GB รุ่นนี้อาจช้าเกินไประหว่างคุย แนะนำ \"${best.short}\""
+                else "แนะนำสำหรับเครื่องนี้ (RAM ~$ram GB): \"${best.short}\"",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (model.minRamGb > ram) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+            )
             if (!state.modelInstalled && state.nativeAvailable) {
                 Spacer(Modifier.height(8.dp))
                 if (downloadProgress != null) {
                     LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)))
                     Text(
                         when {
-                            model.hfRepo == null || downloadProgress < 0.75f -> "กำลังดาวน์โหลด ${(downloadProgress * 100).toInt()}%"
+                            downloadProgress < 0.75f -> "กำลังดาวน์โหลด ${(downloadProgress * 100).toInt()}%"
                             downloadProgress < 0.94f -> "กำลังแปลงโมเดล ${(downloadProgress * 100).toInt()}%"
                             else -> "กำลังย่อโมเดลให้เร็วขึ้น อาจใช้เวลาหลายนาที อย่าปิดแอป…"
                         },
@@ -275,19 +284,19 @@ fun LiveGuardSection(
                     )
                 } else {
                     BigOutlinedButton(
-                        if (model.hfRepo != null) "ดาวน์โหลดและแปลงโมเดลภาษาไทย (ใช้ Wi-Fi)" else "ดาวน์โหลดโมเดล (${model.approxMb} MB, แนะนำ Wi-Fi)",
+                        "ดาวน์โหลดและแปลงรุ่น \"${model.short}\" (ใช้ Wi-Fi)",
                         icon = Icons.Rounded.Download, onClick = { onDownloadModel(model) },
                     )
                 }
             }
             // Optional, for people who converted the model on a PC: kept small and last so the
             // one-tap download above is the obvious path.
-            if (model.hfRepo != null && state.nativeAvailable && downloadProgress == null) {
-                ImportModel(installed = state.modelInstalled, onDone = onRefresh)
+            if (state.nativeAvailable && downloadProgress == null) {
+                ImportModel(model, installed = state.modelInstalled, onDone = onRefresh)
             }
             if (state.shellReady && state.modelInstalled && state.nativeAvailable) {
                 Spacer(Modifier.height(12.dp))
-                SelfTest(model, onUseFast = { onUpdate { it.copy(liveModel = WhisperModel.BASE.id) } })
+                SelfTest(model, onUseFast = { onUpdate { it.copy(liveModel = WhisperModel.FAST.id) } })
             }
             Spacer(Modifier.height(14.dp))
 
@@ -502,7 +511,7 @@ private fun SelfTest(model: WhisperModel, onUseFast: () -> Unit) {
                 Text("ผลตรวจ: ${r.score}/100 ${when (r.level) { RiskLevel.DANGEROUS -> "อันตราย"; RiskLevel.SUSPICIOUS -> "น่าสงสัย"; else -> "ปลอดภัย" }}",
                     style = MaterialTheme.typography.titleSmall)
             }
-            if (slow && model == WhisperModel.SMALL) Action("เปลี่ยนเป็นโมเดล \"เร็ว\"", onUseFast)
+            if (slow && model != WhisperModel.FAST) Action("เปลี่ยนเป็นโมเดล \"เร็ว\"", onUseFast)
         }
     }
 }
@@ -513,7 +522,7 @@ private fun SelfTest(model: WhisperModel, onUseFast: () -> Unit) {
  * .bin here; the app shrinks it to q5_1 on the phone.
  */
 @Composable
-private fun ImportModel(installed: Boolean, onDone: () -> Unit) {
+private fun ImportModel(model: WhisperModel, installed: Boolean, onDone: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var phase by remember { mutableStateOf<String?>(null) }
@@ -523,7 +532,7 @@ private fun ImportModel(installed: Boolean, onDone: () -> Unit) {
         error = null
         phase = "กำลังเตรียม…"
         scope.launch {
-            val r = WhisperModels.importModel(context.applicationContext, uri) { p -> scope.launch { phase = p } }
+            val r = WhisperModels.importModel(context.applicationContext, model, uri) { p -> scope.launch { phase = p } }
             phase = null
             r.onFailure { error = "นำเข้าไม่สำเร็จ: ไฟล์ต้องเป็นโมเดล whisper.cpp (.bin) ที่แปลงด้วยสคริปต์ของ ScamSense" }
             onDone()
