@@ -31,6 +31,22 @@ class LiveCallTest {
         assertEquals(Action.NONE, m.onTranscript("ห้ามวางสายนะครับ").action)
     }
 
+    @Test fun dangerousTwiceInARowHangsUpEvenWithoutBlockWords() {
+        // Police script without "safe account": dangerous, but not block-level on its own.
+        val m = LiveCallMonitor()
+        val first = m.onTranscript("ผมโทรจากสถานีตำรวจครับ บัญชีของคุณพัวพันคดีฟอกเงิน")
+        assertEquals(Action.WARN, first.action)
+        assertTrue(!first.result!!.shouldBlock)
+        assertEquals(Action.HANG_UP, m.onTranscript("ห้ามวางสาย ห้ามบอกใคร ต้องทำตามที่เจ้าหน้าที่บอก").action)
+    }
+
+    @Test fun oneDangerousSentenceThenNormalTalkDoesNotHangUp() {
+        val m = LiveCallMonitor(windowLines = 1)
+        assertEquals(Action.WARN, m.onTranscript("ผมโทรจากสถานีตำรวจครับ บัญชีของคุณพัวพันคดีฟอกเงิน").action)
+        val next = m.onTranscript("ขอโทษครับ โทรผิดเบอร์").action
+        assertTrue(next != Action.HANG_UP)
+    }
+
     @Test fun normalConversationNeverWarns() {
         val m = LiveCallMonitor()
         val actions = listOf(

@@ -15,12 +15,18 @@ import com.scamsense.core.engine.TextNormalizer
  * when it is spread over several sentences ("ผมโทรจากตำรวจ" … "บัญชีคุณพัวพันคดี" … "ต้องโอน…").
  *
  * Escalation only goes up, and each level fires once, so the user is not nagged:
- * NONE → CAUTION (suspicious) → WARN (dangerous) → HANG_UP (block-level, if allowed).
+ * NONE → CAUTION (suspicious) → WARN (dangerous) → HANG_UP (if allowed).
+ *
+ * HANG_UP comes from a block-level pattern ("safe account", remote-control app, OTP + link…)
+ * at once, or from the call staying DANGEROUS for [confirmations] utterances in a row:
+ * speech-to-text on a phone line often misses the exact block words, and one misheard
+ * sentence alone should not end a call.
  */
 class LiveCallMonitor(
     private val analyzer: ScamAnalyzer = ScamAnalyzer(),
     private val autoHangUp: Boolean = true,
     private val windowLines: Int = 12,
+    private val confirmations: Int = 2,
 ) {
     enum class Action { NONE, CAUTION, WARN, HANG_UP }
 
@@ -29,6 +35,7 @@ class LiveCallMonitor(
     private val lines = ArrayList<String>()
     private var lastResult: RiskResult? = null
     private var escalation = Action.NONE
+    private var dangerStreak = 0
 
     val transcript: List<String> get() = lines.toList()
     val latest: RiskResult? get() = lastResult
@@ -40,9 +47,11 @@ class LiveCallMonitor(
         val result = (analyzer.analyze(CheckType.MESSAGE, window, speech = true) as? AnalysisOutcome.Success)?.result
             ?: return Update(Action.NONE, lastResult)
         lastResult = result
+        val dangerous = result.level == RiskLevel.DANGEROUS
+        dangerStreak = if (dangerous) dangerStreak + 1 else 0
         val wanted = when {
-            result.shouldBlock && autoHangUp -> Action.HANG_UP
-            result.shouldBlock || result.level == RiskLevel.DANGEROUS -> Action.WARN
+            autoHangUp && (result.shouldBlock || dangerStreak >= confirmations) -> Action.HANG_UP
+            result.shouldBlock || dangerous -> Action.WARN
             result.level == RiskLevel.SUSPICIOUS -> Action.CAUTION
             else -> Action.NONE
         }
