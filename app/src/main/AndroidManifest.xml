@@ -42,6 +42,12 @@
     <!-- Lets the user exempt ScamSense from battery optimisation so the live listener may
          start from the background when a call arrives (Android 12+ FGS restriction). -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- "Stop before you transfer": Usage access shows which app is in front, so opening a
+         banking app right after a scam-like call brings up a warning. Granted by the user
+         (or over ADB in built-in mode); nothing about app use is stored or sent. -->
+    <uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
     <uses-sdk tools:overrideLibrary="rikka.shizuku.api,rikka.shizuku.provider,rikka.shizuku.shared,rikka.shizuku.aidl" />
 
     <!-- Android 11+ package visibility: needed to bind the system text-to-speech engine
@@ -52,6 +58,11 @@
         </intent>
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <!-- Names of launchable apps, to recognise banking apps (transfer warning). -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
     </queries>
 
@@ -111,6 +122,26 @@
             android:turnScreenOn="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:theme="@style/Theme.ScamSense" />
+
+        <!-- "Stop before you transfer" warning over a banking app. Own task: leaving it
+             returns to the home screen, continuing returns to the bank app. -->
+        <activity
+            android:name=".ui.alert.TransferWarningActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.scamsense.app.transfer"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:theme="@style/Theme.ScamSense" />
+
+        <service
+            android:name=".guard.TransferGuardService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="For up to 30 minutes after a scam-like call, warns the user if a banking app is opened" />
+        </service>
 
         <service
             android:name=".livecall.LiveCallService"

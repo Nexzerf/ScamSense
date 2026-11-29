@@ -155,8 +155,8 @@ class ScamAlertActivity : ComponentActivity() {
     }
 }
 
-private val AlertRed = Color(0xFFC81E1E)
-private val AlertRedDeep = Color(0xFF7F1212)
+internal val AlertRed = Color(0xFFC81E1E)
+internal val AlertRedDeep = Color(0xFF7F1212)
 private val SafeGreen = Color(0xFF0F7A4A)
 private val SafeGreenDeep = Color(0xFF0A4A30)
 
@@ -315,7 +315,7 @@ private fun caregiverLine(s: ScamAlert.State): Pair<ImageVector, String>? {
 }
 
 @Composable
-private fun PulseIcon(icon: ImageVector, pulse: Boolean) {
+internal fun PulseIcon(icon: ImageVector, pulse: Boolean) {
     val t = rememberInfiniteTransition(label = "pulse")
     val k by t.animateFloat(1f, if (pulse) 1.12f else 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "k")
     Box(Modifier.size(140.dp).scale(k).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
@@ -326,7 +326,7 @@ private fun PulseIcon(icon: ImageVector, pulse: Boolean) {
 }
 
 @Composable
-private fun GhostButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+internal fun GhostButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),

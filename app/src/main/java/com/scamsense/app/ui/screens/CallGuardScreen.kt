@@ -105,6 +105,7 @@ fun CallGuardScreen(
         Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     }
+    val transferReady = remember(refresh) { com.scamsense.app.guard.TransferGuard.hasUsageAccess(context) }
     val roleLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh++ }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
 
@@ -127,6 +128,7 @@ fun CallGuardScreen(
                 listOf(
                     "กรองสาย" to screeningOn,
                     "ฟังสาย" to settings.liveGuardEnabled,
+                    "กันโอน" to (settings.transferGuard && transferReady),
                 ),
                 Modifier.padding(top = 8.dp).enterUp(0),
             )
@@ -186,6 +188,9 @@ fun CallGuardScreen(
                     AssistantCard(settings, onUpdate, onDialCode, onOpenCallLog, onUnpair)
                 }
             }
+
+            // ---------------------------------------------------------------- stop before transferring
+            TransferGuardSection(settings, onUpdate, refresh, onRefresh = { refresh++ }, modifier = Modifier.enterUp(4))
 
             // ---------------------------------------------------------------- step 3: live listening
             val liveState = liveStateOverride ?: rememberLiveGuardState(settings, refresh)
@@ -290,7 +295,7 @@ private fun AssistantCard(
 private const val CANCEL_ALL_CONDITIONAL_FORWARDING = "##004#"
 
 @Composable
-private fun GuardCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun GuardCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Card(
         modifier = modifier,
         shape = RoundedCornerShape(28.dp),
@@ -300,7 +305,7 @@ private fun GuardCard(modifier: Modifier = Modifier, content: @Composable () -> 
 }
 
 @Composable
-private fun StatusRow(icon: ImageVector, title: String, ok: Boolean, subtitle: String) {
+internal fun StatusRow(icon: ImageVector, title: String, ok: Boolean, subtitle: String) {
     val c = riskColors(if (ok) RiskLevel.SAFE else RiskLevel.SUSPICIOUS)
     Row(verticalAlignment = Alignment.CenterVertically) {
         com.scamsense.app.ui.components.IconChip(icon, MaterialTheme.colorScheme.primary)
@@ -313,7 +318,7 @@ private fun StatusRow(icon: ImageVector, title: String, ok: Boolean, subtitle: S
 }
 
 @Composable
-private fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun ToggleRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange).padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,

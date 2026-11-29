@@ -144,6 +144,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     private suspend fun publish(result: RiskResult) {
         _currentResult.value = result
+        if (result.level == com.scamsense.core.engine.RiskLevel.DANGEROUS) {
+            com.scamsense.app.guard.ProtectionStats.record(container.appContext, com.scamsense.app.guard.ProtectionStats.Event.MANUAL_DANGER)
+        }
         if (settings.value.saveHistory) container.historyRepository.add(result)
         _showResult.send(Unit)
     }

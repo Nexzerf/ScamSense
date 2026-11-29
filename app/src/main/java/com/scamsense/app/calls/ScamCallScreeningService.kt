@@ -65,6 +65,18 @@ class ScamCallScreeningService : CallScreeningService() {
                 CallGuard.Action.BLOCK, CallGuard.Action.SEND_TO_ASSISTANT -> true
             }
             if (notify) CallNotifications.show(applicationContext, decision)
+            if (decision.action == CallGuard.Action.BLOCK) {
+                com.scamsense.app.guard.ProtectionStats.record(applicationContext, com.scamsense.app.guard.ProtectionStats.Event.CALL_BLOCKED)
+            }
+            // Unknown or hidden number: a softer "check before you transfer" if a bank app is
+            // opened soon after (a confirmed scam call upgrades this to the red warning).
+            if (decision.action == CallGuard.Action.ALLOW_WITH_WARNING && settings != null) {
+                val now = System.currentTimeMillis()
+                com.scamsense.app.guard.TransferGuard.onRisk(applicationContext, com.scamsense.app.guard.RiskWindow(
+                    startedAt = now, until = now + com.scamsense.app.guard.RiskWindow.SUSPICIOUS_MS,
+                    who = decision.display, dangerous = false, source = com.scamsense.app.guard.RiskWindow.Source.UNKNOWN_CALL,
+                ), settings.transferGuard)
+            }
             // Unknown caller allowed to ring: listen during the call if the user enabled it.
             if (decision.action == CallGuard.Action.ALLOW_WITH_WARNING && settings?.liveGuardEnabled == true &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.R

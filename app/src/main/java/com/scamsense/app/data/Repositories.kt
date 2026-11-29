@@ -51,6 +51,8 @@ data class AppSettings(
     val liveGuardEnabled: Boolean = false,
     val liveAutoHangUp: Boolean = true,
     val liveModel: String = "thai",
+    // ---- After a scam-like call: warn when a banking app is opened (needs Usage access)
+    val transferGuard: Boolean = true,
 ) {
     val hasCaregiver: Boolean get() = caregiverPhone.isNotBlank()
     val assistantPaired: Boolean get() =
@@ -109,6 +111,7 @@ class SettingsRepository(private val store: BlobStore) {
         .put("liveGuardEnabled", s.liveGuardEnabled)
         .put("liveAutoHangUp", s.liveAutoHangUp)
         .put("liveModel", s.liveModel)
+        .put("transferGuard", s.transferGuard)
         .toString()
 
     private fun decode(json: String): AppSettings? = runCatching {
@@ -134,6 +137,7 @@ class SettingsRepository(private val store: BlobStore) {
             liveGuardEnabled = o.optBoolean("liveGuardEnabled", false),
             liveAutoHangUp = o.optBoolean("liveAutoHangUp", true),
             liveModel = o.optString("liveModel", "thai").take(20),
+            transferGuard = o.optBoolean("transferGuard", true),
         )
     }.getOrNull()
 

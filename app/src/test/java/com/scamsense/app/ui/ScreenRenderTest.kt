@@ -288,6 +288,33 @@ class ScreenRenderTest {
         SettingsScreen(caregiver.copy(caregiverEmail = "somjai@gmail.com"), {}, {})
     }
 
+    // ---- "stop before you transfer"
+    @Test fun transferWarningDangerous() = shoot("44_transfer_warning", dark = true) {
+        val now = System.currentTimeMillis()
+        com.scamsense.app.ui.alert.TransferWarningContent(
+            com.scamsense.app.guard.RiskWindow(now - 4 * 60_000L, now + 26 * 60_000L, "02-123-4567", true,
+                com.scamsense.app.guard.RiskWindow.Source.LIVE_CALL, "แก๊งคอลเซ็นเตอร์อ้างเป็นตำรวจ"),
+            "K PLUS", "ลูกสาว สมใจ", "0812345678", now, {}, {}, {}, {},
+        )
+    }
+
+    @Test fun transferWarningUnknownCallXl() = shoot("45_transfer_unknown_xl", dark = true, scale = TextScale.EXTRA_LARGE.factor) {
+        val now = System.currentTimeMillis()
+        com.scamsense.app.ui.alert.TransferWarningContent(
+            com.scamsense.app.guard.RiskWindow(now - 30_000L, now + 20 * 60_000L, "ไม่แสดงเบอร์", false,
+                com.scamsense.app.guard.RiskWindow.Source.UNKNOWN_CALL),
+            "SCB EASY", "", "", now, {}, {}, {}, {},
+        )
+    }
+
+    @Test fun transferGuardSection() = shoot("46_transfer_guard_card") {
+        androidx.compose.foundation.layout.Column(
+            androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp),
+        ) {
+            com.scamsense.app.ui.screens.TransferGuardSection(AppSettings(), {}, 0, {}, usageAccessOverride = false)
+        }
+    }
+
     @Test fun liveGuardPairedHelperStopped() = shoot("14c_live_guard_paired") {
         androidx.compose.foundation.layout.Column(
             androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp),

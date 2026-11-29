@@ -235,10 +235,12 @@ class LiveCallService : Service() {
         when (u.action) {
             LiveCallMonitor.Action.NONE -> Unit
             LiveCallMonitor.Action.CAUTION -> {
+                openRiskWindow(r, dangerous = false)
                 vibrate(longArrayOf(0, 200, 150, 200))
                 notifyStatus("ระวัง สายนี้น่าสงสัย: $why", RiskLevel.SUSPICIOUS, withActions = true)
             }
             LiveCallMonitor.Action.WARN -> {
+                openRiskWindow(r, dangerous = true)
                 vibrate(longArrayOf(0, 500, 200, 500, 200, 500))
                 speak("คำเตือนจาก สแกมเซนส์ สายนี้อาจเป็นมิจฉาชีพ อย่าโอนเงิน และอย่าบอกรหัสใด ๆ")
                 notifyStatus("อันตราย! อาจเป็นมิจฉาชีพ: $why", RiskLevel.DANGEROUS, withActions = true, fullScreen = true)
@@ -246,6 +248,7 @@ class LiveCallService : Service() {
             }
             LiveCallMonitor.Action.HANG_UP -> {
                 if (hangUpJob != null) return // already counting down
+                openRiskWindow(r, dangerous = true)
                 vibrate(longArrayOf(0, 800, 200, 800))
                 speak("สแกมเซนส์ พบมิจฉาชีพ กำลังวางสายให้")
                 notifyStatus("พบมิจฉาชีพ! จะวางสายให้ใน ${HANG_UP_DELAY_MS / 1000} วินาที (แตะยกเลิกได้)", RiskLevel.DANGEROUS,
@@ -260,6 +263,7 @@ class LiveCallService : Service() {
         hangUpJob?.cancel()
         scope.launch(Dispatchers.IO) {
             val ok = ShellAudio.endCall(this@LiveCallService)
+            if (ok) com.scamsense.app.guard.ProtectionStats.record(this@LiveCallService, com.scamsense.app.guard.ProtectionStats.Event.HUNG_UP)
             ScamAlert.update { it.copy(phase = if (ok) ScamAlert.Phase.HUNG_UP else ScamAlert.Phase.HANG_UP_FAILED) }
             if (!ok) notifyStatus("วางสายอัตโนมัติไม่สำเร็จ กรุณากดวางสายเอง", RiskLevel.DANGEROUS, withActions = false)
         }
@@ -277,6 +281,7 @@ class LiveCallService : Service() {
             ScamAlert.update { it.copy(phase = phase, hangUpAt = System.currentTimeMillis() + HANG_UP_DELAY_MS, reason = why.ifBlank { it.reason }) }
         } else {
             alertRaised = true
+            com.scamsense.app.guard.ProtectionStats.record(this, com.scamsense.app.guard.ProtectionStats.Event.SCAM_CALL)
             scope.launch {
                 val settings = (application as ScamSenseApplication).container.settingsRepository.ensureLoaded()
                 val message = CaregiverAlert.message(caller, r.matchedScamType, System.currentTimeMillis(), countdown)
@@ -303,6 +308,23 @@ class LiveCallService : Service() {
                     ScamAlert.update { it.copy(sms = if (res.sent) ScamAlert.CaregiverStatus.SENT else ScamAlert.CaregiverStatus.FAILED) }
                 }
             }
+        }
+    }
+
+    /**
+     * Scam-like words on this call: for the next half hour, opening a banking app brings up
+     * "stop before you transfer" (the scammer often walks the victim through the bank app).
+     */
+    private fun openRiskWindow(r: com.scamsense.core.engine.RiskResult, dangerous: Boolean) {
+        scope.launch {
+            val settings = (application as ScamSenseApplication).container.settingsRepository.ensureLoaded()
+            val now = System.currentTimeMillis()
+            com.scamsense.app.guard.TransferGuard.onRisk(this@LiveCallService, com.scamsense.app.guard.RiskWindow(
+                startedAt = now,
+                until = now + if (dangerous) com.scamsense.app.guard.RiskWindow.DANGEROUS_MS else com.scamsense.app.guard.RiskWindow.SUSPICIOUS_MS,
+                who = caller, dangerous = dangerous, source = com.scamsense.app.guard.RiskWindow.Source.LIVE_CALL,
+                scamType = r.matchedScamType,
+            ), settings.transferGuard)
         }
     }
 
@@ -345,6 +367,14 @@ class LiveCallService : Service() {
         )
         if (settings.saveHistory) container.historyRepository.add(saved)
         if (saved.level != RiskLevel.SAFE) {
+            // The half hour after the call is when the money moves: keep watching from now.
+            val dangerous = saved.level == RiskLevel.DANGEROUS
+            com.scamsense.app.guard.TransferGuard.onRisk(this, com.scamsense.app.guard.RiskWindow(
+                startedAt = saved.analyzedAt,
+                until = saved.analyzedAt + if (dangerous) com.scamsense.app.guard.RiskWindow.DANGEROUS_MS else com.scamsense.app.guard.RiskWindow.SUSPICIOUS_MS,
+                who = caller, dangerous = dangerous, source = com.scamsense.app.guard.RiskWindow.Source.LIVE_CALL,
+                scamType = saved.matchedScamType,
+            ), settings.transferGuard)
             val nm = getSystemService(NotificationManager::class.java)
             runCatching {
                 nm?.notify(SUMMARY_ID, buildNotification(
