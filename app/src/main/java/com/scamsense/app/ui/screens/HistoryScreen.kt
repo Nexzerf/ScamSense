@@ -60,7 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.scamsense.app.ui.components.ChoicePill
 import com.scamsense.app.ui.components.IconChip
 import com.scamsense.app.ui.components.ScoreRing
-import com.scamsense.app.ui.components.ShieldOrb
+import com.scamsense.app.ui.components.BrandMark
 import com.scamsense.app.ui.components.enterUp
 import com.scamsense.app.ui.components.glowBackdrop
 import com.scamsense.app.ui.theme.Lime
@@ -264,7 +264,7 @@ private fun EmptyHistory(saveHistory: Boolean, onStartCheck: () -> Unit, modifie
         verticalArrangement = Arrangement.Center,
     ) {
         Box(Modifier.size(180.dp).clip(CircleShape).glowBackdrop(), contentAlignment = Alignment.Center) {
-            ShieldOrb(size = 168.dp, pulse = com.scamsense.app.ui.components.breathing())
+            BrandMark(size = 120.dp, pulse = com.scamsense.app.ui.components.breathing())
         }
         Spacer(Modifier.size(24.dp))
         Text("ยังไม่มีประวัติการตรวจ", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center,

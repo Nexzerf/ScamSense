@@ -50,7 +50,7 @@ object CallNotifications {
             else -> decision.detail
         }
         val n = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_shield)
+            .setSmallIcon(R.drawable.ic_stat_logo)
             .setContentTitle("${decision.title}: ${decision.display}")
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))

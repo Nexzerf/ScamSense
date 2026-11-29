@@ -112,7 +112,7 @@ class PairingService : Service() {
                 context, 1, Intent(context, PairingService::class.java),
                 PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0),
             )
-            val action = NotificationCompat.Action.Builder(R.drawable.ic_stat_shield, "ใส่รหัส", pi)
+            val action = NotificationCompat.Action.Builder(R.drawable.ic_stat_logo, "ใส่รหัส", pi)
                 .addRemoteInput(remoteInput).setAllowGeneratedReplies(false).build()
             base(context, title, text).addAction(action).setOnlyAlertOnce(false).build()
         }
@@ -121,7 +121,7 @@ class PairingService : Service() {
             val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
             return NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_shield)
+                .setSmallIcon(R.drawable.ic_stat_logo)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))

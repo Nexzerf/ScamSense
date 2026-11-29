@@ -226,7 +226,7 @@ fun AnalyzingIndicator(modifier: Modifier = Modifier, label: String = "กำล
                 drawCircle(primary.copy(alpha = (1f - ring) * 0.25f), radius = r * (0.55f + 0.4f * ring))
             }
             Box(Modifier.size(132.dp).clip(CircleShape).glowBackdrop(), contentAlignment = Alignment.Center) {
-                ShieldOrb(size = 124.dp, pulse = pulse)
+                BrandMark(size = 92.dp, pulse = pulse)
             }
         }
         Spacer(Modifier.size(16.dp))

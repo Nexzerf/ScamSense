@@ -47,7 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.scamsense.app.StartupState
-import com.scamsense.app.ui.components.ShieldOrb
+import com.scamsense.app.ui.components.BrandMark
 import com.scamsense.app.ui.components.glowBackdrop
 import com.scamsense.app.ui.theme.Lime
 
@@ -83,7 +83,7 @@ fun LoadingScreen(state: StartupState, modifier: Modifier = Modifier) {
                         style = Stroke(3.dp.toPx(), cap = StrokeCap.Round),
                     )
                 }
-                ShieldOrb(size = 196.dp, pulse = breathe)
+                BrandMark(size = 150.dp, pulse = breathe)
             }
             Spacer(Modifier.height(28.dp))
             Text("ScamSense", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold)

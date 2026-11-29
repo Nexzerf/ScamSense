@@ -78,7 +78,6 @@ import com.scamsense.app.data.TextScale
 import com.scamsense.app.data.ThemeMode
 import com.scamsense.app.ui.components.BigButton
 import com.scamsense.app.ui.components.IconChip
-import com.scamsense.app.ui.components.ShieldOrb
 import com.scamsense.app.ui.components.enterUp
 import com.scamsense.app.ui.components.glowBackdrop
 import com.scamsense.app.ui.theme.Lime

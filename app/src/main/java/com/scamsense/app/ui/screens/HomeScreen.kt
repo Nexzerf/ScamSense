@@ -61,7 +61,6 @@ import com.scamsense.core.engine.RiskLevel
 import com.scamsense.core.engine.RiskResult
 import com.scamsense.app.ui.components.ActionTile
 import com.scamsense.app.ui.components.SectionTitle
-import com.scamsense.app.ui.components.ShieldOrb
 import com.scamsense.app.ui.components.enterUp
 import com.scamsense.app.ui.components.glowBackdrop
 import com.scamsense.app.ui.theme.Lime
