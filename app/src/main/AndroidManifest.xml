@@ -167,6 +167,18 @@
                 android:value="One-time pairing with the phone's own Wireless debugging so the call listener works without a separate app" />
         </service>
 
+        <!-- Auto-check incoming SMS / chat messages from their notifications (user grants
+             notification access; text is checked on the phone and never sent anywhere). -->
+        <service
+            android:name=".guard.MessageWatchService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- Twice a day: new risky apps, weekly caregiver summary. -->
         <service
             android:name=".guard.DailyCheckJob"

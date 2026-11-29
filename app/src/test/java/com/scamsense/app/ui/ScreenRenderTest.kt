@@ -331,6 +331,12 @@ class ScreenRenderTest {
         com.scamsense.app.ui.screens.AppScanScreen(onBack = {}, resultOverride = scanResult())
     }
 
+    @Test fun settingsMessageGuardNeedsAccess() = shoot("49_settings_message_guard") {
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(20.dp)) {
+            com.scamsense.app.ui.screens.MessageGuardRows(AppSettings(), {}, accessOverride = false)
+        }
+    }
+
     @Test fun liveGuardPairedHelperStopped() = shoot("14c_live_guard_paired") {
         androidx.compose.foundation.layout.Column(
             androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp),

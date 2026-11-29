@@ -65,6 +65,10 @@ class MainActivity : ComponentActivity() {
             viewModel.requestVoiceCheck()
             return
         }
+        if (intent?.action == com.scamsense.app.guard.MessageWatchService.ACTION_OPEN_RESULT) {
+            viewModel.openHistoryAt(intent.getLongExtra(com.scamsense.app.guard.MessageWatchService.EXTRA_AT, 0L))
+            return
+        }
         if (intent?.action == com.scamsense.app.guard.AppScanNotifier.ACTION_OPEN_APP_SCAN) {
             viewModel.requestAppScan()
             return

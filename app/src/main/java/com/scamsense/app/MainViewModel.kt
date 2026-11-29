@@ -21,6 +21,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -165,6 +166,14 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun openHistoryItem(result: RiskResult) {
         _currentResult.value = result
         _showResult.trySend(Unit)
+    }
+
+    /** Notification "scam-like message" tap: open that saved result once the app is ready. */
+    fun openHistoryAt(at: Long) {
+        viewModelScope.launch {
+            startup.first { it.ready }
+            history.value.firstOrNull { it.analyzedAt == at }?.let(::openHistoryItem)
+        }
     }
 
     fun onSharedText(raw: CharSequence?) {

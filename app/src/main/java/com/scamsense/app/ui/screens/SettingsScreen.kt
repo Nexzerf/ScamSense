@@ -95,6 +95,7 @@ fun SettingsScreen(
     onSaved: (String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenCallGuard: () -> Unit = {},
+    messageAccessOverride: Boolean? = null,
 ) {
     var name by rememberSaveable { mutableStateOf(settings.caregiverName) }
     var phone by rememberSaveable { mutableStateOf(settings.caregiverPhone) }
@@ -254,6 +255,10 @@ fun SettingsScreen(
         }
 
         // ---------------------------------------------------------------- display
+        Group("ตรวจข้อความอัตโนมัติ", index = 2) {
+            MessageGuardRows(settings, onUpdate, accessOverride = messageAccessOverride)
+        }
+
         Group("ขนาดตัวอักษร", index = 3) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TextScale.entries.forEach { s ->
