@@ -95,7 +95,8 @@ object WhisperModels {
     }
 
     /**
-     * Downloads a Hugging Face Whisper checkpoint (config.json, vocab.json, safetensors),
+     * Downloads a Hugging Face Whisper checkpoint (config.json, vocab.json, safetensors or
+     * PyTorch .bin weights),
      * converts it to whisper.cpp format on the phone ([HfWhisperToGgml]) and shrinks it to
      * q5_1. Progress: download 0–75 %, convert 75–92 %, shrink 95 %.
      */
@@ -118,11 +119,19 @@ object WhisperModels {
                         org.json.JSONObject(index.readText()).getJSONObject("weight_map").let { m ->
                             m.keys().asSequence().map { m.getString(it) }.toSortedSet().toList()
                         }
-                    } else {
-                        // Some older uploads only have PyTorch weights, which the phone cannot convert.
-                        if (headStatus(base + "model.safetensors") == 404) throw ModelDownloadException(
-                            "รุ่น \"${model.short}\" ยังไม่มีไฟล์แบบที่แปลงในเครื่องได้ (safetensors) ลองเลือกรุ่นอื่น")
+                    } else if (headStatus(base + "model.safetensors") != 404) {
                         listOf("model.safetensors")
+                    } else {
+                        // Older uploads only have PyTorch weights: single file or shards.
+                        val ptIndex = File(work, "pt-index.json")
+                        when {
+                            fetchOrMissing(base + "pytorch_model.bin.index.json", ptIndex) ->
+                                org.json.JSONObject(ptIndex.readText()).getJSONObject("weight_map").let { m ->
+                                    m.keys().asSequence().map { m.getString(it) }.toSortedSet().toList()
+                                }
+                            headStatus(base + "pytorch_model.bin") != 404 -> listOf("pytorch_model.bin")
+                            else -> throw ModelDownloadException("รุ่น \"${model.short}\" ไม่มีไฟล์โมเดลที่แปลงได้ ลองเลือกรุ่นอื่น")
+                        }
                     }
                 }
                 val sizes = names.map { contentLength(base + it) }

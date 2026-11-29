@@ -63,4 +63,34 @@ class HfWhisperToGgmlTest {
             out.delete()
         }
     }
+
+    /** A PyTorch checkpoint and a safetensors file with the same tensors convert to the same bytes. */
+    @Test fun torchCheckpointConvertsLikeSafetensors() {
+        val dir = java.io.File(javaClass.getResource("/hf-tiny/config.json")!!.toURI()).parentFile
+        val viaSafetensors = java.io.File.createTempFile("viast", ".bin")
+        val viaTorch = java.io.File.createTempFile("viapt", ".bin")
+        try {
+            val n1 = HfWhisperToGgml.convert(java.io.File(dir, "config.json"), java.io.File(dir, "vocab.json"), listOf(java.io.File(dir, "model.safetensors")), viaSafetensors)
+            val n2 = HfWhisperToGgml.convert(java.io.File(dir, "config.json"), java.io.File(dir, "vocab.json"), listOf(java.io.File(dir, "pytorch_model.bin")), viaTorch)
+            org.junit.Assert.assertEquals(5, n1.toLong()) // proj_out is tied to the token embedding and skipped
+            org.junit.Assert.assertEquals(n1.toLong(), n2.toLong())
+            org.junit.Assert.assertArrayEquals(viaSafetensors.readBytes(), viaTorch.readBytes())
+            org.junit.Assert.assertTrue(TorchCheckpoint.isTorchZip(java.io.File(dir, "pytorch_model.bin")))
+            org.junit.Assert.assertFalse(TorchCheckpoint.isTorchZip(java.io.File(dir, "model.safetensors")))
+        } finally { viaSafetensors.delete(); viaTorch.delete() }
+    }
+
+    /** A pickle that tries to call anything outside the tensor-rebuilding globals is refused. */
+    @Test fun torchReaderRefusesArbitraryGlobals() {
+        val evil = "\u0080\u0002cos\nsystem\nq\u0000X\u0002\u0000\u0000\u0000idq\u0001\u0085q\u0002Rq\u0003.".toByteArray(Charsets.ISO_8859_1)
+        val zip = java.io.File.createTempFile("evil", ".bin")
+        try {
+            java.util.zip.ZipOutputStream(zip.outputStream()).use { z ->
+                val e = java.util.zip.ZipEntry("archive/data.pkl").apply { method = java.util.zip.ZipEntry.STORED; size = evil.size.toLong(); compressedSize = size; crc = java.util.zip.CRC32().apply { update(evil) }.value }
+                z.putNextEntry(e); z.write(evil); z.closeEntry()
+            }
+            val err = kotlin.runCatching { TorchCheckpoint.read(zip) }.exceptionOrNull()
+            org.junit.Assert.assertTrue("got: $err", err?.message?.contains("unsupported global os.system") == true)
+        } finally { zip.delete() }
+    }
 }

@@ -61,7 +61,8 @@ object HfWhisperToGgml {
     private val json = Json { ignoreUnknownKeys = true }
 
     /**
-     * @param shards the model's safetensors file(s), in any order
+     * @param shards the model's weight file(s), in any order: safetensors, or PyTorch
+     *   checkpoints (`pytorch_model.bin`, read by [TorchCheckpoint]) for older uploads
      * @return number of tensors written
      */
     fun convert(
@@ -74,7 +75,7 @@ object HfWhisperToGgml {
         val maxLength = cfg["max_length"]?.jsonPrimitive?.intOrNull ?: cfg["max_target_positions"]?.jsonPrimitive?.intOrNull ?: 448
 
         val tensors = shards.flatMap { readIndex(it) }
-        if (tensors.isEmpty()) throw IOException("no tensors in safetensors")
+        if (tensors.isEmpty()) throw IOException("no tensors in the model files")
         val total = tensors.sumOf { it.elements }
         var done = 0L
         var written = 0
@@ -120,7 +121,13 @@ object HfWhisperToGgml {
         val elements: Long get() = shape.fold(1L) { a, b -> a * b }
     }
 
-    private fun readIndex(file: File): List<TensorRef> = RandomAccessFile(file, "r").use { raf ->
+    private fun readIndex(file: File): List<TensorRef> =
+        if (TorchCheckpoint.isTorchZip(file)) {
+            // State-dict order, like the reference converter iterating model.state_dict().
+            TorchCheckpoint.read(file).map { TensorRef(file, it.name, it.dtype, it.shape, it.begin, it.end) }
+        } else readSafetensors(file)
+
+    private fun readSafetensors(file: File): List<TensorRef> = RandomAccessFile(file, "r").use { raf ->
         val lenBytes = ByteArray(8).also { raf.readFully(it) }
         val headerLen = ByteBuffer.wrap(lenBytes).order(ByteOrder.LITTLE_ENDIAN).long
         if (headerLen <= 0 || headerLen > 100_000_000) throw IOException("bad safetensors header")
