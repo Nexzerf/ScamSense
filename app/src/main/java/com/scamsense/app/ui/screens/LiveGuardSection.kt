@@ -345,29 +345,60 @@ private fun ShizukuGuide(onOpenDevOptions: () -> Unit) {
  * with no reconnecting, until the phone restarts (then it restarts by itself on Wi‑Fi).
  */
 @Composable
-private fun HelperStatus(running: Boolean, onRefresh: () -> Unit) {
+private fun HelperStatus(running: Boolean, autoEnable: Boolean, onRefresh: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val shell = com.scamsense.app.livecall.adb.BuiltInShell
     var starting by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    var tried by remember { mutableStateOf(false) }
+    var blocker by remember { mutableStateOf(shell.lastBlocker) }
+    fun start() {
+        if (starting) return
+        starting = true
+        scope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.scamsense.app.livecall.HelperStarter.ensure(context)
+            }
+            starting = false; tried = true; blocker = shell.lastBlocker
+            onRefresh()
+        }
+    }
+    // Back from Settings (e.g. after switching Wireless debugging on): try again by itself.
+    LifecycleResumeEffect(running) { if (!running) start(); onPauseOrDispose { } }
+
+    val off = !running && tried && blocker == com.scamsense.app.livecall.adb.BuiltInShell.Blocker.WIRELESS_DEBUGGING_OFF
     Check(Icons.Rounded.Hearing, "ตัวช่วยฟังสาย", running, when {
         running -> "ทำงานอยู่ ไม่ต้องเชื่อมใหม่จนกว่าจะปิดเปิดเครื่อง"
-        starting -> "กำลังเริ่ม… (ต้องต่อ Wi‑Fi)"
-        failed -> "เริ่มไม่สำเร็จ: ต่อ Wi‑Fi แล้วลองอีกครั้ง"
-        else -> "ยังไม่ทำงาน จะเริ่มเองเมื่อต่อ Wi‑Fi"
+        starting -> "กำลังเริ่ม…"
+        off -> "\"การแก้ไขข้อบกพร่องแบบไร้สาย\" ปิดอยู่ เปิดครั้งเดียวแล้วกลับมาที่นี่"
+        tried && blocker == com.scamsense.app.livecall.adb.BuiltInShell.Blocker.NO_WIFI -> "ต้องต่อ Wi‑Fi เพื่อเริ่มตัวช่วย"
+        tried -> "เริ่มไม่สำเร็จ ลองอีกครั้ง หรือดูบันทึกการเชื่อมต่อ"
+        else -> "ยังไม่ทำงาน"
     })
     if (!running) {
         Spacer(Modifier.height(8.dp))
-        BigButton(if (starting) "กำลังเริ่ม…" else "เริ่มตัวช่วยฟังตอนนี้", enabled = !starting, onClick = {
-            starting = true; failed = false
+        if (off) {
+            BigButton("เปิดการแก้ไขข้อบกพร่องแบบไร้สาย", onClick = { ShizukuGate.openDeveloperOptions(context) })
+        } else {
+            BigButton(if (starting) "กำลังเริ่ม…" else "เริ่มตัวช่วยฟังตอนนี้", enabled = !starting, onClick = { start() })
+        }
+    }
+    if (!autoEnable) {
+        // ColorOS / realme block the grant that lets ScamSense switch Wireless debugging on
+        // by itself after a reboot, unless "Disable permission monitoring" is on.
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "หลังปิดเปิดเครื่อง ScamSense ยังเปิด \"การแก้ไขข้อบกพร่องแบบไร้สาย\" เองไม่ได้ " +
+                "ถ้าเป็น OPPO / realme ให้เปิด \"ปิดใช้งานการตรวจสอบสิทธิ์\" (Disable permission monitoring) " +
+                "ในตัวเลือกสำหรับนักพัฒนา แล้วกลับมาที่หน้านี้ ครั้งต่อไปแอปจะเปิดให้เอง",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (running) TextButton(onClick = {
             scope.launch {
-                val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    com.scamsense.app.livecall.HelperStarter.ensure(context)
-                }
-                starting = false; failed = !ok
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { shell.ensureSecureSettingsGrant(context) }
                 onRefresh()
             }
-        })
+        }, modifier = Modifier.heightIn(min = 48.dp)) { Text("เปิดแล้ว ลองอีกครั้ง", style = MaterialTheme.typography.labelLarge) }
     }
 }
 
@@ -517,7 +548,7 @@ private fun BuiltInPairing(state: LiveGuardState, onRefresh: () -> Unit) {
     if (state.builtInPaired) {
         Check(Icons.Rounded.Link, "จับคู่ในแอปแล้ว", true, "ทำครั้งเดียว ไม่ต้องจับคู่ใหม่")
         Spacer(Modifier.height(8.dp))
-        HelperStatus(state.helperRunning, onRefresh)
+        HelperStatus(state.helperRunning, state.autoEnable, onRefresh)
         if (state.helperRunning) {
             TextButton(onClick = { showLog = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("ดูบันทึกการเชื่อมต่อ", style = MaterialTheme.typography.labelLarge)

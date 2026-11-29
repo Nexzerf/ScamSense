@@ -50,6 +50,7 @@ object BuiltInShell {
     private const val PREFS = "builtin_shell"
     private const val KEY_PAIRED = "paired"
     private const val KEY_PORT = "last_port"
+    private const val KEY_GRANT_BLOCKED = "secure_settings_grant_blocked"
     private const val LOCALHOST = "127.0.0.1"
 
     @Volatile private var manager: Manager? = null
@@ -61,6 +62,35 @@ object BuiltInShell {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PAIRED, false)
 
     /** Granted once over ADB after pairing: lets ScamSense switch Wireless debugging on by itself. */
+    /** Why the last attempt to reach adbd stopped short (for a precise hint on screen). */
+    enum class Blocker { NONE, NO_WIFI, WIRELESS_DEBUGGING_OFF, NOT_FOUND }
+
+    @Volatile var lastBlocker: Blocker = Blocker.NONE
+        private set
+
+    /**
+     * The phone refused `pm grant WRITE_SECURE_SETTINGS` (ColorOS / realme UI do unless
+     * "Disable permission monitoring" is on in Developer options).
+     */
+    fun grantBlocked(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_GRANT_BLOCKED, false) &&
+            !canToggleWirelessDebugging(context)
+
+    /**
+     * Lets ScamSense switch Wireless debugging back on by itself after reboots. Retried
+     * whenever a shell is available, because the user may enable "Disable permission
+     * monitoring" later.
+     */
+    fun ensureSecureSettingsGrant(context: Context): Boolean {
+        val app = context.applicationContext
+        if (canToggleWirelessDebugging(app)) return true
+        val out = runShell(app, "pm grant ${app.packageName} ${Manifest.permission.WRITE_SECURE_SETTINGS}")
+        val ok = canToggleWirelessDebugging(app)
+        AdbLog.add("grant WRITE_SECURE_SETTINGS: '${out?.trim()?.take(160).orEmpty()}' -> $ok")
+        if (out != null) app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(KEY_GRANT_BLOCKED, !ok) }
+        return ok
+    }
+
     fun canToggleWirelessDebugging(context: Context): Boolean =
         ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_SECURE_SETTINGS) == PackageManager.PERMISSION_GRANTED
 
@@ -162,8 +192,7 @@ object BuiltInShell {
         // Pairing dialog closes after success; give adbd a moment before connecting.
         Thread.sleep(800)
         if (!connect(app)) return fail("connect-after-pair", "จับคู่แล้ว แต่เชื่อมต่อไม่สำเร็จ ลองกด \"ทดสอบการฟัง\" อีกครั้ง")
-        val grant = runShell(app, "pm grant ${app.packageName} ${Manifest.permission.WRITE_SECURE_SETTINGS}")
-        AdbLog.add("grant WRITE_SECURE_SETTINGS: '${grant?.trim().orEmpty()}' -> ${canToggleWirelessDebugging(app)}")
+        ensureSecureSettingsGrant(app)
         grantAnswerCalls(app)
         grantOverlay(app)
         // Start the long-lived helper now, while Wireless debugging is surely on.
@@ -203,6 +232,7 @@ object BuiltInShell {
         AdbLog.add("connect: mDNS port = ${mdns ?: "not found"}")
         if (mdns != null && hosts.any { attempt(it, mdns) }) return true
         for (h in hosts) for (p in scanOpenPorts(h)) if (attempt(h, p)) return true
+        lastBlocker = Blocker.NOT_FOUND
         AdbLog.add("connect: no adb port answered")
         false
     }
@@ -237,7 +267,7 @@ object BuiltInShell {
         val app = context.applicationContext
         val client = com.scamsense.app.livecall.HelperClient
         val running = client.version(app)
-        if (running == com.scamsense.app.BuildConfig.VERSION_CODE) return true
+        if (running == com.scamsense.app.BuildConfig.VERSION_CODE) { lastBlocker = Blocker.NONE; return true }
         if (running != null) { AdbLog.add("helper: replacing version $running"); client.quit(app); Thread.sleep(400) }
         if (!isPaired(app)) return false
         val cmd = client.startCommand(app.applicationInfo.sourceDir, app.applicationInfo.uid, com.scamsense.app.BuildConfig.VERSION_CODE, client.token(app))
@@ -245,7 +275,13 @@ object BuiltInShell {
         val out = adbShell(app, cmd, 8_000)
         repeat(24) {
             Thread.sleep(250)
-            if (client.isRunning(app)) { AdbLog.add("helper: started"); return true }
+            if (client.isRunning(app)) {
+                AdbLog.add("helper: started")
+                lastBlocker = Blocker.NONE
+                // Shell is at hand: also make sure we can re-enable Wireless debugging after reboots.
+                ensureSecureSettingsGrant(app)
+                return true
+            }
         }
         AdbLog.add("helper: did not start (${out?.trim()?.take(120) ?: "no adb connection"})")
         return false
@@ -297,8 +333,9 @@ object BuiltInShell {
         val cr = context.contentResolver
         val on = Settings.Global.getInt(cr, "adb_wifi_enabled", 0) == 1
         if (on) return true
-        if (!onWifi(context)) { AdbLog.add("wireless debugging off and no Wi-Fi"); return false }
+        if (!onWifi(context)) { lastBlocker = Blocker.NO_WIFI; AdbLog.add("wireless debugging off and no Wi-Fi"); return false }
         if (!canToggleWirelessDebugging(context)) {
+            lastBlocker = Blocker.WIRELESS_DEBUGGING_OFF
             AdbLog.add("wireless debugging is off and cannot be switched on (no WRITE_SECURE_SETTINGS)")
             return false
         }
