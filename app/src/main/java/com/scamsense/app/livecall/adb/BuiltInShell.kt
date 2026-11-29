@@ -51,6 +51,7 @@ object BuiltInShell {
     private const val KEY_PAIRED = "paired"
     private const val KEY_PORT = "last_port"
     private const val KEY_GRANT_BLOCKED = "secure_settings_grant_blocked"
+    private const val KEY_PAIRING_LOST = "pairing_lost"
     private const val LOCALHOST = "127.0.0.1"
 
     @Volatile private var manager: Manager? = null
@@ -63,7 +64,28 @@ object BuiltInShell {
 
     /** Granted once over ADB after pairing: lets ScamSense switch Wireless debugging on by itself. */
     /** Why the last attempt to reach adbd stopped short (for a precise hint on screen). */
-    enum class Blocker { NONE, NO_WIFI, WIRELESS_DEBUGGING_OFF, NOT_FOUND }
+    enum class Blocker { NONE, NO_WIFI, WIRELESS_DEBUGGING_OFF, NOT_FOUND, UNPAIRED }
+
+    /**
+     * The phone stopped trusting our key (its paired-devices list was cleared, or debugging
+     * authorisations were revoked). The app then shows "pair again" instead of "paired".
+     */
+    fun pairingLost(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PAIRING_LOST, false)
+
+    private fun markPairingLost(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(KEY_PAIRED, false); putBoolean(KEY_PAIRING_LOST, true) }
+        PairingService.reset()
+        lastBlocker = Blocker.UNPAIRED
+        AdbLog.add("connect: the phone no longer accepts this pairing (removed from paired devices) - pair again")
+    }
+
+    /** Some phones let apps read the Wireless debugging port; saves a slow scan. */
+    @android.annotation.SuppressLint("PrivateApi", "DiscouragedPrivateApi")
+    private fun tlsPortProperty(): Int? = runCatching {
+        val get = Class.forName("android.os.SystemProperties").getMethod("get", String::class.java)
+        (get.invoke(null, "service.adb.tls.port") as? String)?.trim()?.toIntOrNull()?.takeIf { it in 1024..65535 }
+    }.getOrNull()
 
     @Volatile var lastBlocker: Blocker = Blocker.NONE
         private set
@@ -187,7 +209,7 @@ object BuiltInShell {
             return fail("pair-port", "ไม่พบหน้าต่างจับคู่ ให้เปิด \"จับคู่อุปกรณ์ด้วยรหัสจับคู่\" ค้างไว้ แล้วใส่รหัสพร้อมเลขพอร์ต")
         }
         if (!paired) return fail("pair", "จับคู่ไม่สำเร็จ ลองใส่รหัสพร้อมเลขพอร์ตจากหน้าต่างจับคู่ เช่น 123456 41235 (รหัสเปลี่ยนทุกครั้งที่เปิดหน้าต่าง)")
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(KEY_PAIRED, true) }
+        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putBoolean(KEY_PAIRED, true); putBoolean(KEY_PAIRING_LOST, false) }
 
         // Pairing dialog closes after success; give adbd a moment before connecting.
         Thread.sleep(800)
@@ -213,25 +235,36 @@ object BuiltInShell {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val hosts = candidateHosts(app)
         val tried = HashSet<Pair<String, Int>>()
+        var lost = false
         fun attempt(host: String, port: Int): Boolean {
-            if (!tried.add(host to port)) return false
+            if (lost || !tried.add(host to port)) return false
             val ok = withTimeout(8_000) {
                 mgr.setTimeout(6, TimeUnit.SECONDS)
                 mgr.connect(host, port)
                 mgr.isConnected
             }
             AdbLog.add("connect: $host:$port -> ${ok ?: "timeout"}")
-            if (ok == true) prefs.edit { putInt(KEY_PORT, port) }
-            else runCatching { mgr.disconnect() }
-            return ok == true
+            if (ok == true) { prefs.edit { putInt(KEY_PORT, port) }; return true }
+            runCatching { mgr.disconnect() }
+            // adbd itself answered "pairing required": our key is no longer trusted.
+            val err = lastError.orEmpty()
+            if ("AdbPairingRequired" in err || "AdbAuthenticationFailed" in err) { lost = true; markPairingLost(app) }
+            return false
         }
 
+        tlsPortProperty()?.let { p -> AdbLog.add("connect: port from system = $p"); if (attempt(LOCALHOST, p)) return true }
         val cached = prefs.getInt(KEY_PORT, -1)
         if (cached > 0 && hosts.any { attempt(it, cached) }) return true
+        if (lost) return false
         val mdns = mdnsPort(app, AdbMdns.SERVICE_TYPE_TLS_CONNECT, 6_000)
         AdbLog.add("connect: mDNS port = ${mdns ?: "not found"}")
         if (mdns != null && hosts.any { attempt(it, mdns) }) return true
-        for (h in hosts) for (p in scanOpenPorts(h)) if (attempt(h, p)) return true
+        // adbd answers on loopback; scan the range it usually picks first and try each open
+        // port as soon as its slice is done (scanning all 35k ports took >40 s on a slow phone).
+        for ((from, to) in listOf(36_000 to 46_999, 30_000 to 35_999, 47_000 to 65_535)) {
+            for (p in scanOpenPorts(LOCALHOST, from, to)) { if (attempt(LOCALHOST, p)) return true; if (lost) return false }
+        }
+        if (lost) return false
         lastBlocker = Blocker.NOT_FOUND
         AdbLog.add("connect: no adb port answered")
         false

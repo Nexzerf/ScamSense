@@ -600,7 +600,10 @@ private fun BuiltInPairing(state: LiveGuardState, onRefresh: () -> Unit) {
         }
         }
     } else {
-        Check(Icons.Rounded.Link, "จับคู่ในแอป", false, "ทำครั้งเดียว ไม่ต้องลงแอปอื่น")
+        val lost = remember(state) { com.scamsense.app.livecall.adb.BuiltInShell.pairingLost(context) }
+        Check(Icons.Rounded.Link, if (lost) "ต้องจับคู่ใหม่" else "จับคู่ในแอป", false,
+            if (lost) "โทรศัพท์ยกเลิกการจับคู่ไปแล้ว (เช่น ล้างรายการอุปกรณ์ที่จับคู่) ตั้งค่าทีละขั้นอีกครั้ง"
+            else "ทำครั้งเดียว ไม่ต้องลงแอปอื่น")
         Spacer(Modifier.height(8.dp))
         var wizard by remember { mutableStateOf(false) }
         Action("ตั้งค่าทีละขั้น (5 ขั้น)") { wizard = true }
@@ -622,7 +625,7 @@ private fun BuiltInPairing(state: LiveGuardState, onRefresh: () -> Unit) {
     }
 
     if (showLog) {
-        val log = remember { com.scamsense.app.livecall.adb.AdbLog.text().ifBlank { "(ยังไม่มีบันทึก)" } }
+        val log = remember { "ScamSense ${com.scamsense.app.BuildConfig.VERSION_NAME}\n" + com.scamsense.app.livecall.adb.AdbLog.text().ifBlank { "(ยังไม่มีบันทึก)" } }
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { showLog = false },
             title = { Text("บันทึกการเชื่อมต่อ") },
@@ -635,7 +638,7 @@ private fun BuiltInPairing(state: LiveGuardState, onRefresh: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(android.content.Intent.EXTRA_TEXT, "ScamSense connection log\n$log")
+                        .putExtra(android.content.Intent.EXTRA_TEXT, "ScamSense ${com.scamsense.app.BuildConfig.VERSION_NAME} connection log\n$log")
                     runCatching { context.startActivity(android.content.Intent.createChooser(send, "ส่งบันทึก")) }
                 }) { Text("ส่งต่อ") }
             },
