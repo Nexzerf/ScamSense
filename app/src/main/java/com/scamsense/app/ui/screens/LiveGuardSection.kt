@@ -94,6 +94,8 @@ data class LiveGuardState(
     val autoEnable: Boolean = false,
     /** "Display over other apps": the scam warning can open over the call screen. */
     val overlayAllowed: Boolean = true,
+    /** The long-lived shell helper is running: calls need no reconnecting until a reboot. */
+    val helperRunning: Boolean = false,
 ) {
     val shellReady get() = builtInPaired || shizuku == ShizukuGate.Status.READY
     val ready get() = supported && shellReady && phonePermission && modelInstalled && nativeAvailable
@@ -116,6 +118,7 @@ fun rememberLiveGuardState(settings: AppSettings, refreshKey: Any?): LiveGuardSt
             builtInPaired = com.scamsense.app.livecall.adb.BuiltInShell.isPaired(context),
             autoEnable = com.scamsense.app.livecall.adb.BuiltInShell.canToggleWirelessDebugging(context),
             overlayAllowed = com.scamsense.app.livecall.ScamAlert.canShowOnTop(context),
+            helperRunning = runCatching { com.scamsense.app.livecall.HelperClient.isRunning(context) }.getOrDefault(false),
         )
     }
 }
@@ -337,6 +340,37 @@ private fun ShizukuGuide(onOpenDevOptions: () -> Unit) {
     com.scamsense.app.ui.components.StepWizard("ตั้งค่า Shizuku", steps, onClose = { open = false })
 }
 
+/**
+ * The long-lived shell helper: once it runs, every call is listened to straight away,
+ * with no reconnecting, until the phone restarts (then it restarts by itself on Wi‑Fi).
+ */
+@Composable
+private fun HelperStatus(running: Boolean, onRefresh: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var starting by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    Check(Icons.Rounded.Hearing, "ตัวช่วยฟังสาย", running, when {
+        running -> "ทำงานอยู่ ไม่ต้องเชื่อมใหม่จนกว่าจะปิดเปิดเครื่อง"
+        starting -> "กำลังเริ่ม… (ต้องต่อ Wi‑Fi)"
+        failed -> "เริ่มไม่สำเร็จ: ต่อ Wi‑Fi แล้วลองอีกครั้ง"
+        else -> "ยังไม่ทำงาน จะเริ่มเองเมื่อต่อ Wi‑Fi"
+    })
+    if (!running) {
+        Spacer(Modifier.height(8.dp))
+        BigButton(if (starting) "กำลังเริ่ม…" else "เริ่มตัวช่วยฟังตอนนี้", enabled = !starting, onClick = {
+            starting = true; failed = false
+            scope.launch {
+                val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.scamsense.app.livecall.HelperStarter.ensure(context)
+                }
+                starting = false; failed = !ok
+                onRefresh()
+            }
+        })
+    }
+}
+
 @Composable
 private fun Check(icon: ImageVector, title: String, ok: Boolean, subtitle: String) {
     // Neutral row; only the trailing mark carries state (green check / empty ring).
@@ -481,8 +515,14 @@ private fun BuiltInPairing(state: LiveGuardState, onRefresh: () -> Unit) {
     LaunchedEffect(pairing) { if (pairing is com.scamsense.app.livecall.adb.PairingService.State.Done) onRefresh() }
 
     if (state.builtInPaired) {
-        Check(Icons.Rounded.Link, "จับคู่ในแอปแล้ว", true,
-            if (state.autoEnable) "เชื่อมต่อเองเมื่อมีสาย" else "เปิด \"แก้ไขข้อบกพร่องแบบไร้สาย\" ค้างไว้")
+        Check(Icons.Rounded.Link, "จับคู่ในแอปแล้ว", true, "ทำครั้งเดียว ไม่ต้องจับคู่ใหม่")
+        Spacer(Modifier.height(8.dp))
+        HelperStatus(state.helperRunning, onRefresh)
+        if (state.helperRunning) {
+            TextButton(onClick = { showLog = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text("ดูบันทึกการเชื่อมต่อ", style = MaterialTheme.typography.labelLarge)
+            }
+        } else {
         // Fallback when automatic discovery is slow on a phone: the Wireless debugging page
         // shows "IP address & Port"; the number after ':' is the connect port.
         var portText by remember { mutableStateOf(com.scamsense.app.livecall.adb.BuiltInShell.savedConnectPort(context)?.toString().orEmpty()) }
@@ -514,6 +554,7 @@ private fun BuiltInPairing(state: LiveGuardState, onRefresh: () -> Unit) {
             TextButton(onClick = { com.scamsense.app.livecall.adb.BuiltInShell.forget(context); onRefresh() }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text("ยกเลิกการจับคู่", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
             }
+        }
         }
     } else {
         Check(Icons.Rounded.Link, "จับคู่ในแอป", false, "ทำครั้งเดียว ไม่ต้องลงแอปอื่น")

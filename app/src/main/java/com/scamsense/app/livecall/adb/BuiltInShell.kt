@@ -166,6 +166,8 @@ object BuiltInShell {
         AdbLog.add("grant WRITE_SECURE_SETTINGS: '${grant?.trim().orEmpty()}' -> ${canToggleWirelessDebugging(app)}")
         grantAnswerCalls(app)
         grantOverlay(app)
+        // Start the long-lived helper now, while Wireless debugging is surely on.
+        startHelper(app)
         AdbLog.add("whoami: ${runShell(app, "id")?.trim()}")
         return Result.Ok
     }
@@ -215,8 +217,41 @@ object BuiltInShell {
         }
     }
 
-    /** Runs a short shell command and returns its output (null if it could not run). */
+    /**
+     * Runs a short shell command and returns its output (null if it could not run).
+     * Goes through the long-lived helper when it is up (no ADB connection needed).
+     */
     fun runShell(context: Context, command: String, timeoutMs: Long = 8_000): String? {
+        com.scamsense.app.livecall.HelperClient.run(context, command, timeoutMs.toInt())?.let { return it }
+        return adbShell(context, command, timeoutMs)
+    }
+
+    private val helperLock = Any()
+
+    /**
+     * Starts the long-lived shell helper (see ShellDaemon) over ADB if it is not already
+     * running this app version. After that, calls need neither Wireless debugging nor its
+     * port until the phone restarts. Blocking (seconds).
+     */
+    fun startHelper(context: Context): Boolean = synchronized(helperLock) {
+        val app = context.applicationContext
+        val client = com.scamsense.app.livecall.HelperClient
+        val running = client.version(app)
+        if (running == com.scamsense.app.BuildConfig.VERSION_CODE) return true
+        if (running != null) { AdbLog.add("helper: replacing version $running"); client.quit(app); Thread.sleep(400) }
+        if (!isPaired(app)) return false
+        val cmd = client.startCommand(app.applicationInfo.sourceDir, app.applicationInfo.uid, com.scamsense.app.BuildConfig.VERSION_CODE, client.token(app))
+            ?: return false
+        val out = adbShell(app, cmd, 8_000)
+        repeat(24) {
+            Thread.sleep(250)
+            if (client.isRunning(app)) { AdbLog.add("helper: started"); return true }
+        }
+        AdbLog.add("helper: did not start (${out?.trim()?.take(120) ?: "no adb connection"})")
+        return false
+    }
+
+    private fun adbShell(context: Context, command: String, timeoutMs: Long): String? {
         val stream = exec(context, command) ?: return null
         return withTimeout(timeoutMs) {
             stream.use { s ->

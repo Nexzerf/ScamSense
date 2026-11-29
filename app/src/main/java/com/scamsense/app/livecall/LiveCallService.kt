@@ -118,6 +118,8 @@ class LiveCallService : Service() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_PHONE_STATE) != PackageManager.PERMISSION_GRANTED) {
             finish(); return
         }
+        // While it rings, make sure the shell helper is up so listening starts instantly on answer.
+        HelperStarter.ensureAsync(this)
         listenToCallState()
         initTts()
         // Ringing that is never answered: give up after a while.

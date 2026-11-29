@@ -14,8 +14,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * "Speak into the phone" check of the whole listening chain without a phone call:
- * shell-uid helper process (via Shizuku) → audio pipe → whisper.cpp → scam engine. It uses the microphone through
- * the same shell helper, so it proves Shizuku, the model and the speed on this phone.
+ * shell-uid helper (built-in pairing or Shizuku) → audio pipe → whisper.cpp → scam engine. It uses the microphone through
+ * the same shell helper, so it proves the connection, the model and the speed on this phone.
  */
 @RequiresApi(Build.VERSION_CODES.R)
 object LiveSelfTest {
@@ -35,9 +35,7 @@ object LiveSelfTest {
         onPhase("กำลังเชื่อมต่อ… ครั้งแรกอาจใช้ 10–40 วินาที (ยังไม่ต้องพูด)")
         val opened = withContext(Dispatchers.IO) { ShellAudio.open(context, MediaRecorder.AudioSource.MIC, RATE) }
         val stream = when (opened) {
-            is ShellAudio.Opened.Failed -> return Outcome.Failed(
-                "เชื่อมต่อตัวดึงเสียงผ่าน Shizuku ไม่สำเร็จ (รหัส: ${opened.reason}) ถ้ายังไม่ได้ ให้ส่งรหัสนี้ให้ผู้พัฒนา",
-            )
+            is ShellAudio.Opened.Failed -> return Outcome.Failed(failureMessage(opened.reason))
             is ShellAudio.Opened.Ok -> opened.stream
         }
         try {
@@ -60,6 +58,19 @@ object LiveSelfTest {
         } finally {
             withContext(Dispatchers.IO) { stream.close() }
         }
+    }
+
+    /** Plain-Thai explanation of a failure code (the code stays at the end for support). */
+    fun failureMessage(reason: String): String {
+        val why = when {
+            reason.endsWith(":connect") || reason == "connect" ->
+                "เชื่อมต่อการแก้ไขข้อบกพร่องแบบไร้สายไม่ได้ ต่อ Wi‑Fi แล้วกด \"เริ่มตัวช่วยฟังตอนนี้\" ด้านบน"
+            "no-audio-source" in reason -> "เครื่องนี้ไม่ยอมให้ดึงเสียง ลองปิดแล้วเปิดเครื่องใหม่"
+            reason == "not-set-up" -> "ยังไม่ได้จับคู่ในแอป ทำข้อ \"จับคู่ในแอป\" ด้านบนก่อน"
+            "timeout" in reason -> "ตัวดึงเสียงตอบช้าเกินไป ลองใหม่อีกครั้ง"
+            else -> "เชื่อมต่อตัวดึงเสียงไม่สำเร็จ"
+        }
+        return "$why (รหัส: $reason)"
     }
 
     private fun record(stream: ShellAudio.Stream, seconds: Int): ShortArray {

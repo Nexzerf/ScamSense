@@ -40,6 +40,15 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Keep the call-listening helper running (no-op unless live listening was set up).
+        runCatching {
+            com.scamsense.app.livecall.HelperStarter.watchWifi(this)
+            com.scamsense.app.livecall.HelperStarter.ensureAsync(this)
+        }
+    }
+
     public override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

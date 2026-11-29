@@ -47,14 +47,30 @@ object ShellAudio {
         if (apk.contains('\'')) return Opened.Failed("apk-path")
         val script = "CLASSPATH='$apk' exec /system/bin/app_process /system/bin " +
             "${ShellMain::class.java.name} $source $sampleRate"
+        // 1) The long-lived helper: instant, no Wireless debugging needed.
+        if (HelperClient.isRunning(context)) {
+            val r = HelperClient.openAudio(context, source, sampleRate)
+            if (r is Opened.Ok) return r
+            com.scamsense.app.livecall.adb.AdbLog.add("helper audio: ${(r as Opened.Failed).reason}")
+        }
         var builtInReason: String? = null
         if (com.scamsense.app.livecall.adb.BuiltInShell.isPaired(context)) {
+            // 2) Start the helper over ADB (once per boot), then use it.
+            if (com.scamsense.app.livecall.adb.BuiltInShell.startHelper(context)) {
+                val r = HelperClient.openAudio(context, source, sampleRate)
+                if (r is Opened.Ok) return r
+            }
+            // 3) Old path: a one-off helper over the ADB connection.
             when (val r = openBuiltIn(context, script, source)) {
                 is Opened.Ok -> return r
                 is Opened.Failed -> builtInReason = "built-in:${r.reason}"
             }
         }
         if (ShizukuGate.status(context) != ShizukuGate.Status.READY) return Opened.Failed(builtInReason ?: "not-set-up")
+        if (startHelperViaShizuku(context)) {
+            val r = HelperClient.openAudio(context, source, sampleRate)
+            if (r is Opened.Ok) return r
+        }
         val process = start(arrayOf("sh", "-c", script)) ?: return Opened.Failed("shizuku-process")
 
         // Wait for the helper's status line; it reports which audio source opened.
@@ -112,6 +128,7 @@ object ShellAudio {
         if (!inCall(context)) { log.add("end call: no active call"); return true }
         val builtIn = com.scamsense.app.livecall.adb.BuiltInShell.isPaired(context)
         fun shell(cmd: String) {
+            if (HelperClient.run(context, cmd, 5_000) != null) return
             if (builtIn) com.scamsense.app.livecall.adb.BuiltInShell.runShell(context, cmd, 5_000)
             else runCatching { start(arrayOf("sh", "-c", cmd))?.waitFor() }
         }
@@ -157,6 +174,18 @@ object ShellAudio {
             Thread.sleep(200)
         }
         return !inCall(context)
+    }
+
+    /** Starts the long-lived helper through Shizuku (when the user set Shizuku up instead). */
+    fun startHelperViaShizuku(context: Context): Boolean {
+        if (HelperClient.isRunning(context)) return true
+        if (ShizukuGate.status(context) != ShizukuGate.Status.READY) return false
+        HelperClient.version(context)?.let { HelperClient.quit(context); Thread.sleep(400) }
+        val cmd = HelperClient.startCommand(context.applicationInfo.sourceDir, context.applicationInfo.uid,
+            com.scamsense.app.BuildConfig.VERSION_CODE, HelperClient.token(context)) ?: return false
+        runCatching { start(arrayOf("sh", "-c", cmd))?.waitFor() }
+        repeat(24) { Thread.sleep(250); if (HelperClient.isRunning(context)) return true }
+        return false
     }
 
     /**
