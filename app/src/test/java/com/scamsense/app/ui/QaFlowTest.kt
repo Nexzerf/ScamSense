@@ -256,5 +256,45 @@ class QaFlowTest {
         compose.onNodeWithText("ตั้งค่า").assertIsDisplayed()
     }
 
+    @Test fun settingsRejectsBadEmail() {
+        var settings = AppSettings()
+        show { SettingsScreen(settings, { settings = it(settings) }, {}) }
+        compose.onNodeWithText("เบอร์โทรผู้ดูแล").performTextInput("0812345678")
+        compose.onNodeWithText("อีเมลผู้ดูแล (ไม่ใส่ก็ได้)").performTextInput("somjai@")
+        compose.onNodeWithText("บันทึกผู้ดูแล").performClick()
+        compose.onNodeWithText("รูปแบบอีเมลไม่ถูกต้อง").assertIsDisplayed()
+        assertEquals("", settings.caregiverPhone)
+    }
+
+    @Test fun alertCountdownButtons() {
+        var hang = 0; var keep = 0
+        val st = com.scamsense.app.livecall.ScamAlert.State(
+            caller = "02-123-4567", reason = "ขู่ว่าพัวพันคดี", scamType = null, score = 90,
+            phase = com.scamsense.app.livecall.ScamAlert.Phase.COUNTDOWN, hangUpAt = System.currentTimeMillis() + 60_000,
+            caregiverName = "ลูกสาว", caregiverPhone = "0812345678",
+            sms = com.scamsense.app.livecall.ScamAlert.CaregiverStatus.SENT,
+        )
+        show { com.scamsense.app.ui.alert.ScamAlertContent(st, { hang++ }, { keep++ }, {}, {}, {}, {}, {}) }
+        compose.onNodeWithText("หยุด! สายนี้คือมิจฉาชีพ").assertIsDisplayed()
+        compose.onNodeWithText("ส่งข้อความแจ้ง ลูกสาว แล้ว").assertIsDisplayed()
+        compose.onNodeWithText("วางสายเลย", substring = true).performClick()
+        compose.onNodeWithText("ยกเลิก ฉันรู้จักคนนี้").performClick()
+        assertEquals(1, hang); assertEquals(1, keep)
+    }
+
+    @Test fun alertAfterHangUpOffersFamilyActions() {
+        var call = 0; var mail = 0; var hotline = 0
+        val st = com.scamsense.app.livecall.ScamAlert.State(
+            caller = "", reason = "", scamType = null, score = 90, phase = com.scamsense.app.livecall.ScamAlert.Phase.HUNG_UP,
+            caregiverName = "ลูกสาว", caregiverPhone = "0812345678", caregiverEmail = "a@b.co",
+        )
+        show { com.scamsense.app.ui.alert.ScamAlertContent(st, {}, {}, {}, { call++ }, { mail++ }, { hotline++ }, {}) }
+        compose.onNodeWithText("วางสายให้แล้ว").assertIsDisplayed()
+        compose.onNodeWithText("โทรหา ลูกสาว").performClick()
+        compose.onNodeWithText("ส่งอีเมลแจ้ง ลูกสาว").performClick()
+        compose.onNodeWithText("โทรสายด่วน 1441").performClick()
+        assertEquals(listOf(1, 1, 1), listOf(call, mail, hotline))
+    }
+
     private fun <T : Any> assertNotNullAndGet(v: T?): T { assertNotNull(v); return v!! }
 }

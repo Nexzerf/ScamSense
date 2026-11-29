@@ -27,6 +27,10 @@ enum class ThemeMode(val label: String) { SYSTEM("ตามเครื่อง
 data class AppSettings(
     val caregiverName: String = "",
     val caregiverPhone: String = "",
+    /** Optional: the warning screen offers a pre-filled email to this address. */
+    val caregiverEmail: String = "",
+    /** Text the caregiver automatically when a scam call is caught (needs SEND_SMS). */
+    val alertCaregiverSms: Boolean = true,
     val textScale: TextScale = TextScale.LARGE,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val saveHistory: Boolean = true,
@@ -87,6 +91,8 @@ class SettingsRepository(private val store: BlobStore) {
     private fun encode(s: AppSettings): String = JSONObject()
         .put("caregiverName", s.caregiverName)
         .put("caregiverPhone", s.caregiverPhone)
+        .put("caregiverEmail", s.caregiverEmail)
+        .put("alertCaregiverSms", s.alertCaregiverSms)
         .put("textScale", s.textScale.name)
         .put("themeMode", s.themeMode.name)
         .put("saveHistory", s.saveHistory)
@@ -110,6 +116,8 @@ class SettingsRepository(private val store: BlobStore) {
         AppSettings(
             caregiverName = o.optString("caregiverName").take(60),
             caregiverPhone = o.optString("caregiverPhone").take(20),
+            caregiverEmail = o.optString("caregiverEmail").take(120),
+            alertCaregiverSms = o.optBoolean("alertCaregiverSms", true),
             textScale = enumOr(o.optString("textScale"), TextScale.LARGE),
             themeMode = enumOr(o.optString("themeMode"), ThemeMode.SYSTEM),
             saveHistory = o.optBoolean("saveHistory", true),

@@ -165,6 +165,7 @@ object BuiltInShell {
         val grant = runShell(app, "pm grant ${app.packageName} ${Manifest.permission.WRITE_SECURE_SETTINGS}")
         AdbLog.add("grant WRITE_SECURE_SETTINGS: '${grant?.trim().orEmpty()}' -> ${canToggleWirelessDebugging(app)}")
         grantAnswerCalls(app)
+        grantOverlay(app)
         AdbLog.add("whoami: ${runShell(app, "id")?.trim()}")
         return Result.Ok
     }
@@ -239,6 +240,20 @@ object BuiltInShell {
         val out = runShell(context, "pm grant ${context.packageName} ${Manifest.permission.ANSWER_PHONE_CALLS}")
         AdbLog.add("grant ANSWER_PHONE_CALLS: '${out?.trim().orEmpty()}' -> " +
             "${ContextCompat.checkSelfPermission(context, Manifest.permission.ANSWER_PHONE_CALLS) == PackageManager.PERMISSION_GRANTED}")
+    }
+
+    /**
+     * "Display over other apps" (+ full-screen intents on Android 14+) via app-ops, so the
+     * scam warning can open over the call screen. Returns true when it is now allowed.
+     */
+    fun grantOverlay(context: Context): Boolean {
+        if (com.scamsense.app.livecall.ScamAlert.canShowOnTop(context)) return true
+        val pkg = context.packageName
+        val out = runShell(context, "appops set $pkg SYSTEM_ALERT_WINDOW allow" +
+            if (Build.VERSION.SDK_INT >= 34) "; appops set $pkg USE_FULL_SCREEN_INTENT allow" else "")
+        val ok = com.scamsense.app.livecall.ScamAlert.canShowOnTop(context)
+        AdbLog.add("grant overlay: '${out?.trim().orEmpty()}' -> $ok")
+        return ok
     }
 
     // ------------------------------------------------------------------ wireless debugging

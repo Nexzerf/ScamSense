@@ -261,6 +261,33 @@ class ScreenRenderTest {
         CallGuardScreen(AppSettings(), false, {}, { _, _ -> }, {}, {}, {}, {})
     }
 
+    // ---- full-screen scam warning
+    private fun alert(phase: com.scamsense.app.livecall.ScamAlert.Phase, sms: com.scamsense.app.livecall.ScamAlert.CaregiverStatus) =
+        com.scamsense.app.livecall.ScamAlert.State(
+            caller = "02-123-4567", reason = "ให้โอนเงินไป \"บัญชีปลอดภัย\"", scamType = "แก๊งคอลเซ็นเตอร์อ้างเป็นตำรวจ", score = 96,
+            phase = phase, hangUpAt = System.currentTimeMillis() + 4_000, caregiverName = "ลูกสาว สมใจ", caregiverPhone = "0812345678",
+            caregiverEmail = "somjai@gmail.com", sms = sms,
+        )
+
+    @Test fun alertCountdown() = shoot("40_alert_countdown", dark = true) {
+        com.scamsense.app.ui.alert.ScamAlertContent(alert(com.scamsense.app.livecall.ScamAlert.Phase.COUNTDOWN,
+            com.scamsense.app.livecall.ScamAlert.CaregiverStatus.SENT), {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test fun alertHungUp() = shoot("41_alert_hung_up", dark = true) {
+        com.scamsense.app.ui.alert.ScamAlertContent(alert(com.scamsense.app.livecall.ScamAlert.Phase.HUNG_UP,
+            com.scamsense.app.livecall.ScamAlert.CaregiverStatus.SENT), {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test fun alertHangUpFailedXl() = shoot("42_alert_failed_xl", dark = true, scale = TextScale.EXTRA_LARGE.factor) {
+        com.scamsense.app.ui.alert.ScamAlertContent(alert(com.scamsense.app.livecall.ScamAlert.Phase.HANG_UP_FAILED,
+            com.scamsense.app.livecall.ScamAlert.CaregiverStatus.FAILED), {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test fun settingsCaregiverSaved() = shoot("43_settings_caregiver") {
+        SettingsScreen(caregiver.copy(caregiverEmail = "somjai@gmail.com"), {}, {})
+    }
+
     @Test fun checkScreenExampleChipFillsText() {
         var analyzed: String? = null
         compose.setContent {

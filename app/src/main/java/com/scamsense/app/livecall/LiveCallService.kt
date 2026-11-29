@@ -80,6 +80,9 @@ class LiveCallService : Service() {
     /** Loudest sample seen so far: tells "the phone gives us silence" apart from "nobody spoke". */
     @Volatile private var peak = 0
     private var silenceJob: Job? = null
+    /** The full-screen warning and caregiver SMS happen once per call. */
+    @Volatile private var alertRaised = false
+    @Volatile private var alertPhase = ScamAlert.Phase.WARNING
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -87,7 +90,11 @@ class LiveCallService : Service() {
         when (intent?.action) {
             ACTION_WATCH -> startWatching(intent.getStringExtra(EXTRA_CALLER).orEmpty())
             ACTION_HANG_UP -> hangUpNow()
-            ACTION_CANCEL_HANG_UP -> { hangUpJob?.cancel(); hangUpJob = null; notifyStatus("ยกเลิกการวางสายอัตโนมัติแล้ว", RiskLevel.DANGEROUS, withActions = true) }
+            ACTION_CANCEL_HANG_UP -> {
+                hangUpJob?.cancel(); hangUpJob = null
+                ScamAlert.update { it.copy(phase = ScamAlert.Phase.WARNING) }
+                notifyStatus("ยกเลิกการวางสายอัตโนมัติแล้ว", RiskLevel.DANGEROUS, withActions = true)
+            }
             ACTION_STOP -> finish()
             else -> stopSelf()
         }
@@ -232,12 +239,16 @@ class LiveCallService : Service() {
             LiveCallMonitor.Action.WARN -> {
                 vibrate(longArrayOf(0, 500, 200, 500, 200, 500))
                 speak("คำเตือนจาก สแกมเซนส์ สายนี้อาจเป็นมิจฉาชีพ อย่าโอนเงิน และอย่าบอกรหัสใด ๆ")
-                notifyStatus("อันตราย! อาจเป็นมิจฉาชีพ: $why", RiskLevel.DANGEROUS, withActions = true)
+                notifyStatus("อันตราย! อาจเป็นมิจฉาชีพ: $why", RiskLevel.DANGEROUS, withActions = true, fullScreen = true)
+                raiseAlert(r, why, countdown = false)
             }
             LiveCallMonitor.Action.HANG_UP -> {
+                if (hangUpJob != null) return // already counting down
                 vibrate(longArrayOf(0, 800, 200, 800))
                 speak("สแกมเซนส์ พบมิจฉาชีพ กำลังวางสายให้")
-                notifyStatus("พบมิจฉาชีพ! จะวางสายให้ใน ${HANG_UP_DELAY_MS / 1000} วินาที (แตะยกเลิกได้)", RiskLevel.DANGEROUS, withActions = true, countdown = true)
+                notifyStatus("พบมิจฉาชีพ! จะวางสายให้ใน ${HANG_UP_DELAY_MS / 1000} วินาที (แตะยกเลิกได้)", RiskLevel.DANGEROUS,
+                    withActions = true, countdown = true, fullScreen = true)
+                raiseAlert(r, why, countdown = true)
                 hangUpJob = scope.launch { delay(HANG_UP_DELAY_MS); hangUpNow() }
             }
         }
@@ -247,7 +258,48 @@ class LiveCallService : Service() {
         hangUpJob?.cancel()
         scope.launch(Dispatchers.IO) {
             val ok = ShellAudio.endCall(this@LiveCallService)
+            ScamAlert.update { it.copy(phase = if (ok) ScamAlert.Phase.HUNG_UP else ScamAlert.Phase.HANG_UP_FAILED) }
             if (!ok) notifyStatus("วางสายอัตโนมัติไม่สำเร็จ กรุณากดวางสายเอง", RiskLevel.DANGEROUS, withActions = false)
+        }
+    }
+
+    /**
+     * Full-screen warning over the call screen, plus — once per call — an SMS to the
+     * caregiver so the family can call back before any money moves.
+     */
+    private fun raiseAlert(r: com.scamsense.core.engine.RiskResult, why: String, countdown: Boolean) {
+        val phase = if (countdown) ScamAlert.Phase.COUNTDOWN else ScamAlert.Phase.WARNING
+        alertPhase = phase
+        if (alertRaised) {
+            // Escalation (warning -> countdown) while the warning is already up.
+            ScamAlert.update { it.copy(phase = phase, hangUpAt = System.currentTimeMillis() + HANG_UP_DELAY_MS, reason = why.ifBlank { it.reason }) }
+        } else {
+            alertRaised = true
+            scope.launch {
+                val settings = (application as ScamSenseApplication).container.settingsRepository.ensureLoaded()
+                val message = CaregiverAlert.message(caller, r.matchedScamType, System.currentTimeMillis(), countdown)
+                val sms = when {
+                    !settings.hasCaregiver -> ScamAlert.CaregiverStatus.NO_CAREGIVER
+                    !settings.alertCaregiverSms -> ScamAlert.CaregiverStatus.OFF
+                    !CaregiverAlert.hasSmsPermission(this@LiveCallService) -> ScamAlert.CaregiverStatus.NO_PERMISSION
+                    else -> ScamAlert.CaregiverStatus.SENDING
+                }
+                ScamAlert.post(
+                    ScamAlert.State(
+                        caller = caller, reason = why, scamType = r.matchedScamType, score = r.score, phase = alertPhase,
+                        hangUpAt = System.currentTimeMillis() + HANG_UP_DELAY_MS,
+                        caregiverName = settings.caregiverName, caregiverPhone = settings.caregiverPhone,
+                        caregiverEmail = settings.caregiverEmail, sms = sms, message = message,
+                    ),
+                )
+                ScamAlert.show(this@LiveCallService)
+                if (sms == ScamAlert.CaregiverStatus.SENDING) {
+                    val ok = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                        CaregiverAlert.sendSms(this@LiveCallService, settings.caregiverPhone, message)
+                    }
+                    ScamAlert.update { it.copy(sms = if (ok) ScamAlert.CaregiverStatus.SENT else ScamAlert.CaregiverStatus.FAILED) }
+                }
+            }
         }
     }
 
@@ -258,6 +310,10 @@ class LiveCallService : Service() {
             if (finished) return
             finished = true
             audio
+        }
+        // The warning stays up after the call (with "call your family" buttons) until closed.
+        ScamAlert.update {
+            if (it.phase == ScamAlert.Phase.WARNING || it.phase == ScamAlert.Phase.COUNTDOWN) it.copy(phase = ScamAlert.Phase.CALL_ENDED) else it
         }
         scope.launch {
             silenceJob?.cancel()
@@ -349,16 +405,20 @@ class LiveCallService : Service() {
         runCatching { v.vibrate(VibrationEffect.createWaveform(pattern, -1)) }
     }
 
-    private fun notifyStatus(text: String, level: RiskLevel, withActions: Boolean, countdown: Boolean = false) {
+    private fun notifyStatus(text: String, level: RiskLevel, withActions: Boolean, countdown: Boolean = false, fullScreen: Boolean = false) {
         val nm = getSystemService(NotificationManager::class.java) ?: return
-        runCatching { nm.notify(NOTIFICATION_ID, buildNotification("ScamSense ฟังสายนี้อยู่", text, level, withActions, countdown = countdown)) }
+        runCatching {
+            nm.notify(NOTIFICATION_ID, buildNotification("ScamSense ฟังสายนี้อยู่", text, level, withActions, countdown = countdown, fullScreen = fullScreen))
+        }
     }
 
     private fun buildNotification(
         title: String, text: String, level: RiskLevel, withActions: Boolean,
-        countdown: Boolean = false, autoCancel: Boolean = false,
+        countdown: Boolean = false, autoCancel: Boolean = false, fullScreen: Boolean = false,
     ): Notification {
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java)
+        // While a warning is up, tapping the notification brings the warning back.
+        val open = if (ScamAlert.state.value != null || fullScreen) ScamAlert.fullScreenIntent(this)
+        else PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
         val b = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_shield)
@@ -372,6 +432,8 @@ class LiveCallService : Service() {
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(if (level == RiskLevel.SAFE) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_MAX)
             .setColor(when (level) { RiskLevel.DANGEROUS -> 0xFFC81E1E.toInt(); RiskLevel.SUSPICIOUS -> 0xFFB45309.toInt(); else -> 0xFF1E4FD8.toInt() })
+        // Lock screen / screen off: Android opens the warning full screen by itself.
+        if (fullScreen) b.setFullScreenIntent(ScamAlert.fullScreenIntent(this), true)
         if (withActions) {
             b.addAction(0, "วางสายเลย", service(ACTION_HANG_UP, 1))
             if (countdown) b.addAction(0, "ยกเลิก ยังคุยต่อ", service(ACTION_CANCEL_HANG_UP, 2))

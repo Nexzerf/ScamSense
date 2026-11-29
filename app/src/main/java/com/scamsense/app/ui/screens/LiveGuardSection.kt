@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.BatteryChargingFull
@@ -91,6 +92,8 @@ data class LiveGuardState(
     val builtInPaired: Boolean = false,
     /** Built-in mode can switch Wireless debugging back on by itself (after reboots). */
     val autoEnable: Boolean = false,
+    /** "Display over other apps": the scam warning can open over the call screen. */
+    val overlayAllowed: Boolean = true,
 ) {
     val shellReady get() = builtInPaired || shizuku == ShizukuGate.Status.READY
     val ready get() = supported && shellReady && phonePermission && modelInstalled && nativeAvailable
@@ -112,6 +115,7 @@ fun rememberLiveGuardState(settings: AppSettings, refreshKey: Any?): LiveGuardSt
                 com.scamsense.app.livecall.LiveCallService.isBackgroundStartAllowed(context),
             builtInPaired = com.scamsense.app.livecall.adb.BuiltInShell.isPaired(context),
             autoEnable = com.scamsense.app.livecall.adb.BuiltInShell.canToggleWirelessDebugging(context),
+            overlayAllowed = com.scamsense.app.livecall.ScamAlert.canShowOnTop(context),
         )
     }
 }
@@ -200,6 +204,34 @@ fun LiveGuardSection(
                 )
                 onRefresh()
             }
+            Spacer(Modifier.height(12.dp))
+
+            // ---- full-screen warning over the call screen
+            Check(Icons.Rounded.Fullscreen, "เตือนเต็มจอทับหน้าโทร", state.overlayAllowed,
+                if (state.overlayAllowed) "อนุญาตแล้ว" else "แนะนำ: ให้คำเตือนสีแดงขึ้นทันที ไม่ใช่แค่แจ้งเตือน")
+            if (!state.overlayAllowed) {
+                val scope = rememberCoroutineScope()
+                Action("อนุญาตให้แสดงทับแอปอื่น") {
+                    scope.launch {
+                        // Paired: grant it ourselves over ADB (no hunting through settings).
+                        val done = state.builtInPaired && kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            com.scamsense.app.livecall.adb.BuiltInShell.grantOverlay(context)
+                        }
+                        if (!done) com.scamsense.app.util.Intents.openSettings(
+                            context,
+                            android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                android.net.Uri.fromParts("package", context.packageName, null)),
+                            android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.fromParts("package", context.packageName, null)),
+                        )
+                        onRefresh()
+                    }
+                }
+            }
+            TextButton(
+                onClick = { com.scamsense.app.livecall.ScamAlert.demo(context, settings.caregiverName, settings.caregiverPhone, settings.caregiverEmail) },
+                modifier = Modifier.heightIn(min = 48.dp),
+            ) { Text("ลองดูหน้าจอเตือน", style = MaterialTheme.typography.labelLarge) }
             Spacer(Modifier.height(12.dp))
 
             // ---- speech model

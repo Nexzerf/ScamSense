@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.PhoneLocked
 import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -98,6 +99,8 @@ fun SettingsScreen(
     var name by rememberSaveable { mutableStateOf(settings.caregiverName) }
     var phone by rememberSaveable { mutableStateOf(settings.caregiverPhone) }
     var phoneError by rememberSaveable { mutableStateOf<String?>(null) }
+    var email by rememberSaveable { mutableStateOf(settings.caregiverEmail) }
+    var emailError by rememberSaveable { mutableStateOf<String?>(null) }
     var newWord by rememberSaveable { mutableStateOf("") }
     var editingCaregiver by rememberSaveable { mutableStateOf(!settings.hasCaregiver) }
 
@@ -105,10 +108,18 @@ fun SettingsScreen(
     LaunchedEffect(settings.caregiverName, settings.caregiverPhone) {
         if (name.isBlank()) name = settings.caregiverName
         if (phone.isBlank()) phone = settings.caregiverPhone
+        if (email.isBlank()) email = settings.caregiverEmail
         if (settings.hasCaregiver && phone == settings.caregiverPhone) editingCaregiver = false
     }
 
     val context = LocalContext.current
+    var smsAllowed by remember { mutableStateOf(com.scamsense.app.livecall.CaregiverAlert.hasSmsPermission(context)) }
+    val smsLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        smsAllowed = granted && com.scamsense.app.livecall.CaregiverAlert.hasSmsPermission(context)
+        if (granted) onUpdate { it.copy(alertCaregiverSms = true) }
+    }
     val screening = remember { isCallScreeningEnabled(context) }
     val guardOn = screening || settings.assistantPaired
 
@@ -132,6 +143,9 @@ fun SettingsScreen(
                     Column(Modifier.weight(1f)) {
                         Text(settings.caregiverName.ifBlank { "ผู้ดูแล" }, style = MaterialTheme.typography.titleMedium)
                         Text(settings.caregiverPhone, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (settings.caregiverEmail.isNotBlank()) {
+                            Text(settings.caregiverEmail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     TextButton(onClick = { editingCaregiver = true }, modifier = Modifier.heightIn(min = 48.dp)) {
                         Icon(Icons.Rounded.Edit, null, Modifier.size(20.dp))
@@ -139,11 +153,33 @@ fun SettingsScreen(
                         Text("แก้ไข", style = MaterialTheme.typography.labelLarge)
                     }
                 }
-                Spacer(Modifier.size(10.dp))
-                Text(
-                    "ส่งคำเตือนถึงคนนี้ได้ในปุ่มเดียวเมื่อพบอันตราย",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Spacer(Modifier.size(8.dp))
+                // Auto SMS when a scam call is caught.
+                val autoOn = settings.alertCaregiverSms && smsAllowed
+                Row(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(20.dp))
+                        .toggleable(autoOn, role = Role.Switch, onValueChange = { v ->
+                            if (v && !smsAllowed) smsLauncher.launch(android.Manifest.permission.SEND_SMS)
+                            else onUpdate { it.copy(alertCaregiverSms = v) }
+                        })
+                        .heightIn(min = 64.dp)
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconChip(Icons.Rounded.Sms, MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("ส่ง SMS แจ้งอัตโนมัติ", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            if (autoOn) "เมื่อเจอสายมิจฉาชีพ จะส่งข้อความหาคนนี้ทันที"
+                            else if (settings.alertCaregiverSms) "แตะเพื่ออนุญาตให้ส่ง SMS"
+                            else "ปิดอยู่",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = autoOn, onCheckedChange = null)
+                }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconChip(Icons.Rounded.FamilyRestroom, MaterialTheme.colorScheme.primary)
@@ -176,13 +212,30 @@ fun SettingsScreen(
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                Spacer(Modifier.size(10.dp))
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { v -> email = v.filterNot { it.isWhitespace() }.take(120); emailError = null },
+                    label = { Text("อีเมลผู้ดูแล (ไม่ใส่ก็ได้)") },
+                    singleLine = true,
+                    isError = emailError != null,
+                    supportingText = emailError?.let { { Text(it) } },
+                    textStyle = MaterialTheme.typography.bodyLarge,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Spacer(Modifier.size(12.dp))
                 BigButton("บันทึกผู้ดูแล", icon = Icons.Rounded.Save, onClick = {
                     val digits = phone.count { it.isDigit() }
                     if (phone.isNotBlank() && digits !in 9..15) {
                         phoneError = "เบอร์โทรควรมี 9–15 หลัก"
+                    } else if (email.isNotBlank() && !com.scamsense.app.livecall.CaregiverAlert.isValidEmail(email)) {
+                        emailError = "รูปแบบอีเมลไม่ถูกต้อง"
                     } else {
-                        onUpdate { it.copy(caregiverName = name.trim(), caregiverPhone = phone.trim()) }
+                        onUpdate { it.copy(caregiverName = name.trim(), caregiverPhone = phone.trim(), caregiverEmail = email.trim()) }
+                        // Ask once for SMS, right when the caregiver is set: that is when it makes sense.
+                        if (phone.isNotBlank() && settings.alertCaregiverSms && !smsAllowed) smsLauncher.launch(android.Manifest.permission.SEND_SMS)
                         onSaved(if (phone.isBlank()) "ลบผู้ดูแลแล้ว" else "บันทึกผู้ดูแลแล้ว")
                         if (phone.isNotBlank()) editingCaregiver = false
                     }

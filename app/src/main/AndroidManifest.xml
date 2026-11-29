@@ -10,7 +10,9 @@
         - POST_NOTIFICATIONS: warnings about blocked / suspicious calls.
         - Call screening uses the system "call screening" role (number only, never audio).
         - Speech input uses the system recogniser via an Intent (no RECORD_AUDIO).
-        - SMS / calls / call-forwarding codes open the user's own apps (no SEND_SMS / CALL_PHONE).
+        - SEND_SMS (opt-in, asked when a caregiver is saved): one text to the caregiver when a
+          scam call is caught. Calls and call-forwarding codes open the user's own apps (no CALL_PHONE).
+        - SYSTEM_ALERT_WINDOW / USE_FULL_SCREEN_INTENT: the red scam warning opens over the call screen.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Built-in mode: Wireless debugging only works on Wi‑Fi, so check before trying. -->
@@ -22,6 +24,11 @@
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- SEND_SMS must not hide the app from tablets without a SIM. -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <!-- Live in-call listening (opt-in, Android 11+, requires Shizuku):
          READ_PHONE_STATE only to know when a call is answered / ended (no call log, no numbers). -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
@@ -89,6 +96,19 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+
+        <!-- Red full-screen scam warning over the call / lock screen. Own task so closing it
+             returns to the call, not to ScamSense. -->
+        <activity
+            android:name=".ui.alert.ScamAlertActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.scamsense.app.alert"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:theme="@style/Theme.ScamSense" />
 
         <service
             android:name=".livecall.LiveCallService"
