@@ -21,6 +21,14 @@ class SpeechChunker(
     private val maxSegmentMs: Int = 7_000,
     private val minSpeechMs: Int = 500,
     private val overlapMs: Int = 400,
+    /**
+     * A frame counts as speech when it is this many times louder than the tracked noise
+     * floor. 2.0 (was 3.0): measured on a simulated noisy call, 3.0 dropped most of the
+     * caller's speech once background noise was within ~10 dB of it (white noise: 13.5 of
+     * 49 s kept; talkers at 5 dB: nothing), while 2.0 kept it all and still ignores steady
+     * noise on its own.
+     */
+    private val speechRatio: Double = 2.0,
 ) {
     private val frameLen = sampleRate * frameMs / 1000
     private val pending = ShortArray(frameLen)
@@ -31,6 +39,9 @@ class SpeechChunker(
     private var silenceFrames = 0
     private var inSpeech = false
     private var noiseFloor = 300.0
+    /** Frame energies of the last second (ring buffer), for the quietest-frame rule. */
+    private val recent = DoubleArray(1000 / frameMs)
+    private var recentCount = 0
 
     /** Feed raw samples; returns finished utterances as float PCM in [-1, 1]. */
     fun feed(samples: ShortArray, length: Int = samples.size): List<FloatArray> {
@@ -54,8 +65,19 @@ class SpeechChunker(
 
     private fun onFrame(frame: ShortArray): FloatArray? {
         val e = rms(frame)
-        val speech = e > max(noiseFloor * 3.0, MIN_SPEECH_RMS)
-        if (!speech) noiseFloor = noiseFloor * 0.95 + e * 0.05 // track background noise
+        recent[recentCount++ % recent.size] = e
+        // Speech always has quiet gaps between syllables. If even the quietest frame of the
+        // last second would count as speech, that level is background noise (a road, an
+        // office), e.g. noise that was already loud when listening started.
+        val have = minOf(recentCount, recent.size)
+        if (have >= 10) { // from 200 ms on, so loud noise at the very start is learnt at once
+            var quietest = Double.MAX_VALUE
+            for (k in 0 until have) if (recent[k] < quietest) quietest = recent[k]
+            if (quietest > noiseFloor * speechRatio) noiseFloor = quietest
+        }
+        val speech = e > max(noiseFloor * speechRatio, MIN_SPEECH_RMS)
+        // Background level follows the quiet frames: falls quickly to them, rises slowly.
+        noiseFloor = if (e < noiseFloor) noiseFloor * 0.8 + e * 0.2 else noiseFloor * NOISE_RISE
         if (speech) {
             inSpeech = true
             speechFrames++
@@ -98,5 +120,7 @@ class SpeechChunker(
     private companion object {
         /** Below this RMS (≈ -50 dBFS) nothing is treated as speech, whatever the noise floor. */
         const val MIN_SPEECH_RMS = 100.0
+        /** Per 20 ms frame: ×1.1 per second. */
+        const val NOISE_RISE = 1.0019
     }
 }

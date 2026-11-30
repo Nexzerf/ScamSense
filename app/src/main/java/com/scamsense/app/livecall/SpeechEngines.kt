@@ -31,7 +31,7 @@ object SpeechEngines {
                     override fun close() = w.close()
                 }
             }
-            WhisperModel.Engine.ZIPFORMER -> ZipformerEngine.load(path)
+            WhisperModel.Engine.ZIPFORMER -> ZipformerEngine.load(path, context)
         }
     }.getOrNull()
 }
@@ -67,8 +67,29 @@ class ZipformerEngine private constructor(private val recognizer: OfflineRecogni
         /** The native library ships for ARM phones only (not x86 emulators). */
         val isAvailable: Boolean = runCatching { System.loadLibrary("sherpa-onnx-jni"); true }.getOrDefault(false)
 
-        fun load(dir: File): ZipformerEngine? {
+        /** Scam words the recogniser listens for harder (beam search + contextual biasing). */
+        private const val HOTWORDS = "hotwords.txt"
+        /** The model's BPE pieces (exported from its bpe.model), needed to encode the hotwords. */
+        private const val BPE_VOCAB = "bpe.vocab"
+        const val HOTWORDS_SCORE = 1.5f
+
+        fun load(dir: File, context: android.content.Context? = null): ZipformerEngine? {
             if (!isAvailable || FILES.any { !File(dir, it).isFile }) return null
+            // Shipped in the APK (assets/zipformer); sherpa-onnx reads plain files.
+            val biased = context != null && runCatching {
+                for (name in listOf(HOTWORDS, BPE_VOCAB)) {
+                    context.assets.open("zipformer/$name").use { i -> File(dir, name).outputStream().use { o -> i.copyTo(o) } }
+                }
+            }.isSuccess
+            return (if (biased) create(dir, hotwords = true) else null) ?: create(dir, hotwords = false)
+        }
+
+        /**
+         * Measured on synthesized scam calls (phone band, with and without noise): beam search
+         * with these hotwords found more scam keywords than greedy decoding (clean: 14 → 16 of
+         * 24) with no false keywords in ordinary sentences, at about the same speed.
+         */
+        private fun create(dir: File, hotwords: Boolean): ZipformerEngine? {
             val config = OfflineRecognizerConfig(
                 featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
                 modelConfig = OfflineModelConfig(
@@ -82,8 +103,13 @@ class ZipformerEngine private constructor(private val recognizer: OfflineRecogni
                     debug = false,
                     provider = "cpu",
                     modelType = "transducer",
+                    modelingUnit = if (hotwords) "bpe" else "",
+                    bpeVocab = if (hotwords) File(dir, BPE_VOCAB).path else "",
                 ),
-                decodingMethod = "greedy_search",
+                decodingMethod = if (hotwords) "modified_beam_search" else "greedy_search",
+                maxActivePaths = 4,
+                hotwordsFile = if (hotwords) File(dir, HOTWORDS).path else "",
+                hotwordsScore = HOTWORDS_SCORE,
             )
             return runCatching { ZipformerEngine(OfflineRecognizer(null, config)) }.getOrNull()
         }

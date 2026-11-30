@@ -85,9 +85,36 @@ class LiveCallTest {
         assertTrue(out[0].size in 16 * 1_500..16 * 2_400)
     }
 
+    /** Steady background noise (an office, a road) with the caller ~6 dB above it. */
+    private fun noisy(ms: Int, speechAmp: Double, seed: Int): ShortArray {
+        val rnd = java.util.Random(seed.toLong())
+        return ShortArray(16 * ms) { i ->
+            val n = rnd.nextGaussian() * 900
+            val v = speechAmp * sin(2 * PI * 300 * i / 16_000.0)
+            (n + v).toInt().coerceIn(-32768, 32767).toShort()
+        }
+    }
+
+    @Test fun speechOverSteadyNoiseIsStillPickedUp() {
+        val c = SpeechChunker()
+        val out = c.feed(noisy(3_000, 0.0, 1)) + c.feed(noisy(2_000, 2_550.0, 2)) + c.feed(noisy(1_500, 0.0, 3))
+        assertEquals("speech 6 dB above the noise must reach the recogniser", 1, out.size)
+    }
+
+    @Test fun steadyNoiseAloneIsNotSentToTheRecogniser() {
+        val c = SpeechChunker()
+        assertTrue(c.feed(noisy(10_000, 0.0, 4)).isEmpty())
+    }
+
+    /** Speech-like: loud syllables with quiet gaps (4 per second). */
+    private fun syllables(ms: Int) = ShortArray(16 * ms) { i ->
+        val env = if ((i / 2_000) % 2 == 0) 1.0 else 0.15
+        (8_000 * env * sin(2 * PI * 300 * i / 16_000.0)).toInt().toShort()
+    }
+
     @Test fun longSpeechIsCutForRealTime() {
         val c = SpeechChunker(maxSegmentMs = 7_000)
-        val out = c.feed(tone(16_000))
+        val out = c.feed(syllables(16_000))
         assertTrue("got ${out.size}", out.size >= 2)
     }
 
@@ -99,7 +126,7 @@ class LiveCallTest {
 
     @Test fun flushReturnsTrailingSpeech() {
         val c = SpeechChunker()
-        c.feed(tone(1_200))
+        c.feed(syllables(1_200)) // speech from the first frame (a steady tone would count as noise)
         val last = c.flush()
         assertTrue(last != null && last.size >= 16 * 1_000)
     }

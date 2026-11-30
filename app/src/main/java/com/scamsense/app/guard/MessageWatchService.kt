@@ -40,6 +40,8 @@ import kotlinx.coroutines.launch
 class MessageWatchService : NotificationListenerService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** The latest message check (tests wait for it). */
+    @androidx.annotation.VisibleForTesting internal var lastCheck: kotlinx.coroutines.Job? = null
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val n = sbn.notification ?: return
@@ -56,7 +58,7 @@ class MessageWatchService : NotificationListenerService() {
         val from = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val now = System.currentTimeMillis()
         if (!dedupe.firstTime(sbn.packageName, text, now)) return
-        scope.launch { check(app, from, text, now) }
+        lastCheck = scope.launch { check(app, from, text, now) }
     }
 
     private suspend fun check(app: String, from: String, text: String, now: Long) {

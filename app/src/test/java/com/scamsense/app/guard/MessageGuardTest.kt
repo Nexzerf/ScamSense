@@ -66,9 +66,8 @@ class MessageGuardTest {
         val sbn = StatusBarNotification("com.google.android.apps.messaging", "com.google.android.apps.messaging", 1, null,
             Process.myUid(), 0, 0, n, Process.myUserHandle(), System.currentTimeMillis())
         service.onNotificationPosted(sbn)
+        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(30_000) { service.lastCheck?.join() } }
         val history = app.container.historyRepository.items
-        val end = System.currentTimeMillis() + 15_000
-        while (history.value.none { it.summary.startsWith("ข้อความจาก ข้อความ · KBank") } && System.currentTimeMillis() < end) Thread.sleep(50)
         val saved = history.value.firstOrNull { it.summary.startsWith("ข้อความจาก ข้อความ · KBank") }
         assertTrue("not saved: ${history.value.map { it.summary }}", saved != null)
         assertEquals(com.scamsense.core.engine.RiskLevel.DANGEROUS, saved!!.level)
@@ -84,7 +83,7 @@ class MessageGuardTest {
         val sbn = StatusBarNotification("jp.naver.line.android", "jp.naver.line.android", 2, null,
             Process.myUid(), 0, 0, n, Process.myUserHandle(), System.currentTimeMillis())
         service.onNotificationPosted(sbn)
-        Thread.sleep(1_500)
+        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(30_000) { service.lastCheck?.join() } }
         assertTrue(app.container.historyRepository.items.value.none { it.summary.contains("ลูกสาว") })
     }
 }

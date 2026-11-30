@@ -26,6 +26,7 @@ use the names or logos of those projects for publicity.
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) v1.12.20 (`app/libs/sherpa-onnx-1.12.20-arm.aar`, upstream AAR trimmed to ARM ABIs) | Apache-2.0 | Thai Zipformer speech-to-text ("เร็วมาก") |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) (inside the sherpa-onnx AAR) | MIT | Runs the Zipformer model |
 | Thai Zipformer model (k2-fsa icefall, GigaSpeech2 Thai; downloaded at runtime from the sherpa-onnx GitHub release) | see the model card / GigaSpeech2 terms | Thai speech recognition |
+| `app/src/main/assets/zipformer/bpe.vocab` (pieces exported from the Thai Zipformer's bpe.model) | as the model | Encodes the scam hotwords |
 | [Apache Commons Compress](https://commons.apache.org/proper/commons-compress/) 1.21 | Apache-2.0 | Reads the model archive (.tar.bz2) |
 | [Shizuku API](https://github.com/RikkaApps/Shizuku-API) | Apache-2.0 | Shell-privilege helper process |
 | [IBM Plex Sans Thai](https://github.com/IBM/plex) | SIL OFL 1.1 (`licenses/`) | App font |
