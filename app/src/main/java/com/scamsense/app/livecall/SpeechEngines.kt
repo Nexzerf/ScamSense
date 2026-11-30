@@ -71,7 +71,7 @@ class ZipformerEngine private constructor(private val recognizer: OfflineRecogni
         private const val HOTWORDS = "hotwords.txt"
         /** The model's BPE pieces (exported from its bpe.model), needed to encode the hotwords. */
         private const val BPE_VOCAB = "bpe.vocab"
-        const val HOTWORDS_SCORE = 1.5f
+        const val HOTWORDS_SCORE = 2.5f
 
         fun load(dir: File, context: android.content.Context? = null): ZipformerEngine? {
             if (!isAvailable || FILES.any { !File(dir, it).isFile }) return null
@@ -85,9 +85,11 @@ class ZipformerEngine private constructor(private val recognizer: OfflineRecogni
         }
 
         /**
-         * Measured on synthesized scam calls (phone band, with and without noise): beam search
-         * with these hotwords found more scam keywords than greedy decoding (clean: 14 → 16 of
-         * 24) with no false keywords in ordinary sentences, at about the same speed.
+         * ~100 scam phrases (docs/LIVE_CALL.md lists the sources). Measured on 20 synthesized scam
+         * sentences + 15 ordinary ones (phone band, with and without noise): beam search with
+         * these hotwords at score 2.5 transcribed 3–5 more scam keywords of 52 than greedy
+         * decoding in every condition, never put a hotword into an ordinary sentence, and the
+         * analyzer flagged 16 instead of 14 of the 20 scam sentences (clean), at the same speed.
          */
         private fun create(dir: File, hotwords: Boolean): ZipformerEngine? {
             val config = OfflineRecognizerConfig(
