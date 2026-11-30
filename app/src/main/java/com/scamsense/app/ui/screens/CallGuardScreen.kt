@@ -189,6 +189,33 @@ fun CallGuardScreen(
                 }
             }
 
+            // ---------------------------------------------------------------- no calling scammers back
+            val redirectOn = remember(refresh) { com.scamsense.app.calls.CallBackGuard.roleHeld(context) }
+            Text("ไม่ให้โทรกลับหามิจฉาชีพ", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 6.dp).enterUp(3))
+            GuardCard(Modifier.enterUp(3)) {
+                ToggleRow("บล็อกการโทรออกไปเบอร์มิจฉาชีพ", "มิจฉาชีพมักวางสายแล้วรอให้เราโทรกลับ", settings.blockCallBack) { v ->
+                    onUpdate { it.copy(blockCallBack = v) }
+                }
+                if (settings.blockCallBack) {
+                    Spacer(Modifier.size(10.dp))
+                    StatusRow(Icons.Rounded.PhoneDisabled, "ตรวจสายโทรออก", redirectOn,
+                        if (redirectOn) "เปิดอยู่" else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) "ยังไม่ได้เปิด" else "ต้องใช้ Android 10 ขึ้นไป")
+                    val req = com.scamsense.app.calls.CallBackGuard.roleRequest(context)
+                    if (!redirectOn && req != null) {
+                        Spacer(Modifier.size(10.dp))
+                        BigOutlinedButton("เปิดการตรวจสายโทรออก", icon = Icons.Rounded.PhoneDisabled, onClick = { roleLauncher.launch(req) })
+                    }
+                }
+                Spacer(Modifier.size(10.dp))
+                ToggleRow("เพิ่มเบอร์มิจฉาชีพเข้ารายการบล็อกเอง", "เบอร์ที่จับได้ระหว่างคุย หรือในข้อความอันตราย", settings.autoBlockScamNumbers) { v ->
+                    onUpdate { it.copy(autoBlockScamNumbers = v) }
+                }
+                Spacer(Modifier.size(6.dp))
+                Text("บล็อกไว้แล้ว ${settings.blockedNumbers.size} เบอร์ · ทั้งสายเข้าและการโทรออก",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+
             // ---------------------------------------------------------------- stop before transferring
             TransferGuardSection(settings, onUpdate, refresh, onRefresh = { refresh++ }, modifier = Modifier.enterUp(4))
 

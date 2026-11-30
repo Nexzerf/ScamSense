@@ -49,7 +49,7 @@ object LiveSelfTest {
             val floats = FloatArray(pcm.size) { pcm[it] / 32768f }
             return withContext(Dispatchers.Default) {
                 val started = SystemClock.elapsedRealtime()
-                val text = WhisperNative.load(WhisperModels.file(context, model).path)?.use { it.transcribe(floats, "th") }
+                val text = WhisperNative.load(WhisperModels.file(context, model).path)?.use { it.transcribe(com.scamsense.core.live.AudioLevel.normalize(floats), "th") }
                     ?: return@withContext Outcome.Failed("โหลดโมเดลแปลงเสียงไม่สำเร็จ ลองลบแล้วดาวน์โหลดใหม่")
                 val secs = (SystemClock.elapsedRealtime() - started) / 1000f
                 val result = (ScamAnalyzer().analyze(CheckType.MESSAGE, text, speech = true) as? AnalysisOutcome.Success)?.result

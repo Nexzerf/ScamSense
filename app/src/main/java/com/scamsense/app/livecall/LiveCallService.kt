@@ -27,6 +27,7 @@ import androidx.core.content.ContextCompat
 import com.scamsense.app.MainActivity
 import com.scamsense.app.R
 import com.scamsense.app.ScamSenseApplication
+import com.scamsense.app.data.withBlocked
 import com.scamsense.core.engine.RiskLevel
 import com.scamsense.core.engine.TextNormalizer
 import com.scamsense.core.live.LiveCallMonitor
@@ -36,6 +37,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -83,6 +85,8 @@ class LiveCallService : Service() {
     /** The full-screen warning and caregiver SMS happen once per call. */
     @Volatile private var alertRaised = false
     @Volatile private var alertPhase = ScamAlert.Phase.WARNING
+    /** The speech model, loaded while the phone rings so listening starts the moment it is answered. */
+    private var preload: kotlinx.coroutines.Deferred<WhisperNative?>? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -122,6 +126,13 @@ class LiveCallService : Service() {
         HelperStarter.ensureAsync(this)
         listenToCallState()
         initTts()
+        // Loading the model takes seconds (more for the bigger ones): do it while it rings.
+        preload = scope.async(sttDispatcher) {
+            val settings = (application as ScamSenseApplication).container.settingsRepository.ensureLoaded()
+            val model = WhisperModel.byId(settings.liveModel)
+            if (!WhisperNative.isAvailable || !WhisperModels.isInstalled(this@LiveCallService, model)) null
+            else WhisperNative.load(WhisperModels.file(this@LiveCallService, model).path)
+        }
         // Ringing that is never answered: give up after a while.
         timeoutJob = scope.launch { delay(RING_TIMEOUT_MS); if (!answered) finish() }
     }
@@ -206,14 +217,15 @@ class LiveCallService : Service() {
             utterances.close()
         }
         sttJob = scope.launch(sttDispatcher) {
-            val whisper = WhisperNative.load(WhisperModels.file(this@LiveCallService, model).path)
+            val whisper = runCatching { preload?.await() }.getOrNull().also { preload = null }
+                ?: WhisperNative.load(WhisperModels.file(this@LiveCallService, model).path)
             if (whisper == null) {
                 notifyStatus("โหลดโมเดลแปลงเสียงไม่สำเร็จ", RiskLevel.SUSPICIOUS, false)
                 return@launch
             }
             whisper.use { w ->
                 for (pcm in utterances) {
-                    val text = w.transcribe(pcm, "th")
+                    val text = w.transcribe(com.scamsense.core.live.AudioLevel.normalize(pcm), "th")
                     if (text.isNotBlank()) {
                         val u = monitor.onTranscript(text)
                         // Show what was heard while nothing is wrong: proof that listening works.
@@ -366,6 +378,10 @@ class LiveCallService : Service() {
             analyzedAt = System.currentTimeMillis(),
         )
         if (settings.saveHistory) container.historyRepository.add(saved)
+        // A confirmed scammer: block their next call, and calling them back (CallBackGuard).
+        if (saved.level == RiskLevel.DANGEROUS && settings.autoBlockScamNumbers && caller.any { it.isDigit() }) {
+            container.settingsRepository.update { it.withBlocked(listOf(caller)) }
+        }
         if (saved.level != RiskLevel.SAFE) {
             // The half hour after the call is when the money moves: keep watching from now.
             val dangerous = saved.level == RiskLevel.DANGEROUS
@@ -480,6 +496,8 @@ class LiveCallService : Service() {
     )
 
     override fun onDestroy() {
+        preload?.let { p -> if (p.isCompleted && !p.isCancelled) runCatching { p.getCompleted()?.close() } else p.cancel() }
+        preload = null
         unregisterCallState()
         tts?.shutdown()
         runCatching { audio?.close() }

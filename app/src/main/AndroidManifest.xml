@@ -204,6 +204,25 @@
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
 
+        <!-- Stops calls back to scam numbers (call-redirection role, Android 10+). -->
+        <service
+            android:name=".calls.CallBackGuardService"
+            android:exported="true"
+            android:permission="android.permission.BIND_CALL_REDIRECTION_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallRedirectionService" />
+            </intent-filter>
+        </service>
+
+        <activity
+            android:name=".ui.alert.CallBackBlockedActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.scamsense.app.callback"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:theme="@style/Theme.ScamSense" />
+
         <service
             android:name=".calls.ScamCallScreeningService"
             android:exported="true"

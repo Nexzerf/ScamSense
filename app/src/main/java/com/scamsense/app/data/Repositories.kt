@@ -57,12 +57,29 @@ data class AppSettings(
     val messageGuard: Boolean = true,
     /** One SMS a week to the caregiver: what OnTumMai caught. */
     val weeklySummary: Boolean = true,
+    /** Stop the user calling back a number OnTumMai knows is a scammer (call-redirection role). */
+    val blockCallBack: Boolean = true,
+    /** Add numbers caught on a scam call (or in a scam message) to [blockedNumbers] by themselves. */
+    val autoBlockScamNumbers: Boolean = true,
 ) {
     val hasCaregiver: Boolean get() = caregiverPhone.isNotBlank()
     val assistantPaired: Boolean get() =
         com.scamsense.app.Features.AI_CALL_ASSISTANT && assistantToken.isNotBlank() && assistantServer.isNotBlank()
     /** Only reject unknown calls when they will really land on the assistant (paired + forwarding set). */
     val assistantActive: Boolean get() = assistantPaired && forwardingConfirmed && sendUnknownToAssistant
+}
+
+/**
+ * [numbers] added to the block list: duplicates (in any spelling, 08x / +668x) and official
+ * numbers (banks, 1441, …, which scam messages quote to look real) are left out.
+ */
+fun AppSettings.withBlocked(numbers: Collection<String>): AppSettings {
+    val have = blockedNumbers.map { com.scamsense.core.engine.PhoneAnalyzer.classify(it).digits }.toMutableSet()
+    val add = numbers.filter { n ->
+        val d = com.scamsense.core.engine.PhoneAnalyzer.classify(n).digits
+        d.length >= 5 && d !in com.scamsense.core.engine.KnowledgeBase.officialNumbers && have.add(d)
+    }
+    return if (add.isEmpty()) this else copy(blockedNumbers = (blockedNumbers + add).takeLast(SettingsRepository.MAX_LIST))
 }
 
 /** Settings persisted encrypted (they contain a caregiver's phone number). */
@@ -118,6 +135,8 @@ class SettingsRepository(private val store: BlobStore) {
         .put("transferGuard", s.transferGuard)
         .put("messageGuard", s.messageGuard)
         .put("weeklySummary", s.weeklySummary)
+        .put("blockCallBack", s.blockCallBack)
+        .put("autoBlockScamNumbers", s.autoBlockScamNumbers)
         .toString()
 
     private fun decode(json: String): AppSettings? = runCatching {
@@ -146,6 +165,8 @@ class SettingsRepository(private val store: BlobStore) {
             transferGuard = o.optBoolean("transferGuard", true),
             messageGuard = o.optBoolean("messageGuard", true),
             weeklySummary = o.optBoolean("weeklySummary", true),
+            blockCallBack = o.optBoolean("blockCallBack", true),
+            autoBlockScamNumbers = o.optBoolean("autoBlockScamNumbers", true),
         )
     }.getOrNull()
 

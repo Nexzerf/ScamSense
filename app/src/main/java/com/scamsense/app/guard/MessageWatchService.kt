@@ -19,6 +19,7 @@ import com.scamsense.app.MainActivity
 import com.scamsense.app.R
 import com.scamsense.app.ScamSenseApplication
 import com.scamsense.app.calls.CallNotifications
+import com.scamsense.app.data.withBlocked
 import com.scamsense.core.engine.AnalysisOutcome
 import com.scamsense.core.engine.CheckType
 import com.scamsense.core.engine.RiskLevel
@@ -73,6 +74,10 @@ class MessageWatchService : NotificationListenerService() {
         val dangerous = r.level == RiskLevel.DANGEROUS
         if (dangerous) {
             ProtectionStats.record(this, ProtectionStats.Event.DANGEROUS_MESSAGE, now)
+            // "Call us back on 08x…": block calling those numbers (official numbers are kept out).
+            if (settings.autoBlockScamNumbers && r.extractedPhones.isNotEmpty()) {
+                container.settingsRepository.update { it.withBlocked(r.extractedPhones) }
+            }
             // A scam link often leads to "log in to your bank": watch the bank apps for a while.
             TransferGuard.onRisk(this, RiskWindow(now, now + RiskWindow.DANGEROUS_MS, who, true, RiskWindow.Source.MESSAGE, r.matchedScamType),
                 settings.transferGuard)

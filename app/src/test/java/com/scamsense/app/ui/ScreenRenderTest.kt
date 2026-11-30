@@ -344,6 +344,10 @@ class ScreenRenderTest {
                 com.scamsense.app.guard.ProtectionStats.Event.TRANSFER_WARNING to 1))
     }
 
+    @Test fun callBackBlocked() = shoot("51_call_back_blocked", dark = true) {
+        com.scamsense.app.ui.alert.CallBackBlockedContent("021234567", "ลูกสาว สมใจ", "0812345678", {}, {}, {}, {})
+    }
+
     @Test fun liveGuardPairedHelperStopped() = shoot("14c_live_guard_paired") {
         androidx.compose.foundation.layout.Column(
             androidx.compose.ui.Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(20.dp),

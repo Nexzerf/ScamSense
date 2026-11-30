@@ -23,6 +23,7 @@ object WeeklySummary {
         ProtectionStats.Event.SCAM_CALL to "สายมิจฉาชีพ",
         ProtectionStats.Event.HUNG_UP to "วางสายให้",
         ProtectionStats.Event.CALL_BLOCKED to "บล็อกเบอร์อันตราย",
+        ProtectionStats.Event.CALL_BACK_BLOCKED to "หยุดการโทรกลับหามิจฉาชีพ",
         ProtectionStats.Event.DANGEROUS_MESSAGE to "ข้อความอันตราย",
         ProtectionStats.Event.TRANSFER_WARNING to "เตือนก่อนโอนเงิน",
         ProtectionStats.Event.RISKY_APP to "แอปเสี่ยง",

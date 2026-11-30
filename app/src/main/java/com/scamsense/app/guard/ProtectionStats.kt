@@ -12,6 +12,7 @@ object ProtectionStats {
 
     enum class Event(val label: String) {
         CALL_BLOCKED("บล็อกสายเบอร์อันตราย"),
+        CALL_BACK_BLOCKED("ห้ามโทรกลับหามิจฉาชีพ"),
         SCAM_CALL("สายที่เข้าข่ายมิจฉาชีพ"),
         HUNG_UP("วางสายมิจฉาชีพให้"),
         DANGEROUS_MESSAGE("ข้อความอันตรายที่ตรวจพบเอง"),
