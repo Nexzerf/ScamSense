@@ -24,8 +24,8 @@ android {
         applicationId = "com.scamsense.app"
         minSdk = 23          // Android 6.0+ (~99% of active devices); needed for Keystore AES-GCM
         targetSdk = 35
-        versionCode = 47
-        versionName = "1.21.0"
+        versionCode = 48
+        versionName = "1.22.0"
         vectorDrawables.useSupportLibrary = true
         @Suppress("UnstableApiUsage")
         resourceConfigurations += listOf("th", "en")
@@ -90,6 +90,11 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+        // Compress native libraries in the APK (onnxruntime is large): a much smaller
+        // download, extracted once at install.
+        jniLibs {
+            useLegacyPackaging = true
+        }
     }
 
     // Do not embed the dependency list blob in the APK (privacy / smaller APK).
@@ -119,6 +124,11 @@ kotlin {
 }
 
 dependencies {
+    // Thai Zipformer speech recognition (sherpa-onnx, Apache-2.0; onnxruntime, MIT). The AAR is
+    // the upstream v1.12.20 release trimmed to the ARM ABIs and the JNI + runtime libraries.
+    implementation(files("libs/sherpa-onnx-1.12.20-arm.aar"))
+    // Streams the model archive (.tar.bz2) and keeps only the files the phone needs.
+    implementation(libs.commons.compress) // 1.21: no transitive deps; reads only our fixed HTTPS model URL
     implementation(project(":core"))
     implementation(project(":libadb"))
     implementation(libs.bouncycastle.pkix)

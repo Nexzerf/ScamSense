@@ -119,7 +119,7 @@ fun rememberLiveGuardState(settings: AppSettings, refreshKey: Any?): LiveGuardSt
             shizuku = ShizukuGate.status(context),
             phonePermission = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED,
             modelInstalled = WhisperModels.isInstalled(context, WhisperModel.byId(settings.liveModel)),
-            nativeAvailable = WhisperNative.isAvailable,
+            nativeAvailable = com.scamsense.app.livecall.SpeechEngines.isAvailable(WhisperModel.byId(settings.liveModel)),
             backgroundAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
                 com.scamsense.app.livecall.LiveCallService.isBackgroundStartAllowed(context),
             builtInPaired = com.scamsense.app.livecall.adb.BuiltInShell.isPaired(context),
@@ -244,12 +244,12 @@ fun LiveGuardSection(
             val model = WhisperModel.byId(settings.liveModel)
             Check(Icons.Rounded.Hearing, "โมเดลแปลงเสียงภาษาไทย", state.modelInstalled && state.nativeAvailable, when {
                 !state.nativeAvailable -> "เครื่องนี้ไม่รองรับ"
-                state.modelInstalled -> "ติดตั้งแล้ว (${WhisperModels.file(context, model).length() / 1_000_000} MB)"
+                state.modelInstalled -> "ติดตั้งแล้ว (${WhisperModels.sizeBytes(context, model) / 1_000_000} MB)"
                 else -> "ยังไม่ได้ดาวน์โหลด"
             })
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WhisperModel.entries.forEach { m ->
+                WhisperModel.entries.filter { com.scamsense.app.livecall.SpeechEngines.isAvailable(it) || it == model }.forEach { m ->
                     com.scamsense.app.ui.components.ChoicePill(
                         m.short,
                         selected = m == model,
@@ -277,6 +277,7 @@ fun LiveGuardSection(
                     LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)))
                     Text(
                         when {
+                            model.engine == WhisperModel.Engine.ZIPFORMER -> "กำลังดาวน์โหลด ${(downloadProgress * 100).toInt()}%"
                             downloadProgress < 0.75f -> "กำลังดาวน์โหลด ${(downloadProgress * 100).toInt()}%"
                             downloadProgress < 0.94f -> "กำลังแปลงโมเดล ${(downloadProgress * 100).toInt()}%"
                             else -> "กำลังย่อโมเดลให้เร็วขึ้น อาจใช้เวลาหลายนาที อย่าปิดแอป…"
@@ -285,19 +286,20 @@ fun LiveGuardSection(
                     )
                 } else {
                     BigOutlinedButton(
-                        "ดาวน์โหลดและแปลงรุ่น \"${model.short}\" (ใช้ Wi-Fi)",
+                        if (model.engine == WhisperModel.Engine.ZIPFORMER) "ดาวน์โหลดรุ่น \"${model.short}\" (~135 MB, ใช้ Wi-Fi)"
+                        else "ดาวน์โหลดและแปลงรุ่น \"${model.short}\" (ใช้ Wi-Fi)",
                         icon = Icons.Rounded.Download, onClick = { onDownloadModel(model) },
                     )
                 }
             }
             // Optional, for people who converted the model on a PC: kept small and last so the
             // one-tap download above is the obvious path.
-            if (state.nativeAvailable && downloadProgress == null) {
+            if (state.nativeAvailable && downloadProgress == null && model.engine == WhisperModel.Engine.WHISPER) {
                 ImportModel(model, installed = state.modelInstalled, onDone = onRefresh)
             }
             if (state.shellReady && state.modelInstalled && state.nativeAvailable) {
                 Spacer(Modifier.height(12.dp))
-                SelfTest(model, onUseFast = { onUpdate { it.copy(liveModel = WhisperModel.FAST.id) } })
+                SelfTest(model, onUseFast = { onUpdate { it.copy(liveModel = WhisperModels.fastest().id) } })
             }
             Spacer(Modifier.height(14.dp))
 
@@ -429,7 +431,7 @@ private fun InstalledModels(selected: WhisperModel, busy: Boolean, onChanged: ()
     Spacer(Modifier.height(8.dp))
     Text("รุ่นที่ติดตั้งในเครื่อง", style = MaterialTheme.typography.labelLarge)
     for (m in installed) {
-        val mb = WhisperModels.file(context, m).length() / 1_000_000
+        val mb = WhisperModels.sizeBytes(context, m) / 1_000_000
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "\"${m.short}\" · $mb MB" + if (m == selected) " · ใช้อยู่" else "",
@@ -447,7 +449,7 @@ private fun InstalledModels(selected: WhisperModel, busy: Boolean, onChanged: ()
             title = { Text("ลบรุ่น \"${m.short}\"?") },
             text = {
                 Text(
-                    "คืนพื้นที่ประมาณ ${WhisperModels.file(context, m).length() / 1_000_000} MB" +
+                    "คืนพื้นที่ประมาณ ${WhisperModels.sizeBytes(context, m) / 1_000_000} MB" +
                         if (inUse) " · รุ่นนี้ใช้อยู่ ฟังระหว่างคุยจะหยุดทำงานจนกว่าจะเลือกรุ่นอื่นที่ติดตั้งไว้หรือโหลดใหม่" else "",
                 )
             },
@@ -560,7 +562,7 @@ private fun SelfTest(model: WhisperModel, onUseFast: () -> Unit) {
                 Text("ผลตรวจ: ${r.score}/100 ${when (r.level) { RiskLevel.DANGEROUS -> "อันตราย"; RiskLevel.SUSPICIOUS -> "น่าสงสัย"; else -> "ปลอดภัย" }}",
                     style = MaterialTheme.typography.titleSmall)
             }
-            if (slow && model != WhisperModel.FAST) Action("เปลี่ยนเป็นโมเดล \"เร็ว\"", onUseFast)
+            if (slow && model != WhisperModels.fastest()) Action("เปลี่ยนเป็นรุ่น \"${WhisperModels.fastest().short}\"", onUseFast)
         }
     }
 }

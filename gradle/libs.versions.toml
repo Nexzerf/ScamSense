@@ -1,4 +1,5 @@
 [versions]
+commonsCompress = "1.21"
 agp = "8.10.1"
 kotlin = "2.1.21"
 coreKtx = "1.16.0"
@@ -18,6 +19,7 @@ sqlite = "3.49.1.0"
 logback = "1.5.18"
 
 [libraries]
+commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
 bouncycastle-prov = { group = "org.bouncycastle", name = "bcprov-jdk15to18", version = "1.81" }
 bouncycastle-pkix = { group = "org.bouncycastle", name = "bcpkix-jdk15to18", version = "1.81" }
 conscrypt-android = { group = "org.conscrypt", name = "conscrypt-android", version = "2.5.3" }

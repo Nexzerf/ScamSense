@@ -29,7 +29,13 @@ enum class WhisperModel(
     /** RAM this model is meant for, GB. */
     val minRamGb: Int,
     val hfRepo: String,
+    val engine: Engine = Engine.WHISPER,
 ) {
+    /** Fastest: a model built for speech recognition, not Whisper. ARM phones only. */
+    TURBO(
+        "zipformer", "เร็วมาก", "Thai Zipformer (k2-fsa, เทรนด้วยเสียงไทยหลายพันชั่วโมง) แปลงไวกว่า Whisper หลายเท่า เหมาะกับทุกเครื่อง · ในเครื่อง ~160 MB · ดาวน์โหลดครั้งเดียว ~135 MB",
+        "zipformer-th", 150_000_000, 160, 3, "", Engine.ZIPFORMER,
+    ),
     FAST(
         "thai", "เร็ว", "Thonburian ขนาดเล็กแบบกลั่น (distill-small) ตอบไวที่สุด เหมาะกับเครื่อง RAM 3–4 GB · ในเครื่อง ~130 MB · ดาวน์โหลดครั้งเดียว ~0.5–1 GB",
         "ggml-thai-q5_1.bin", 20_000_000, 130, 3, "biodatlab/distill-whisper-th-small",
@@ -44,12 +50,15 @@ enum class WhisperModel(
     ),
     ;
 
+    enum class Engine { WHISPER, ZIPFORMER }
+
     companion object {
         /** Older ids ("base", "small": generic Whisper) fall back to the fast Thai model. */
         fun byId(id: String) = entries.firstOrNull { it.id == id } ?: FAST
 
-        /** The largest model this phone's RAM is meant for. */
+        /** Thai Zipformer where it runs (fast and accurate on every phone), else by RAM. */
         fun recommended(context: Context): WhisperModel {
+            if (ZipformerEngine.isAvailable) return TURBO
             val mi = android.app.ActivityManager.MemoryInfo()
             context.getSystemService(android.app.ActivityManager::class.java)?.getMemoryInfo(mi)
             val gb = mi.totalMem / 1_000_000_000.0
@@ -75,11 +84,21 @@ object WhisperModels {
 
     fun isInstalled(context: Context, model: WhisperModel): Boolean {
         val f = file(context, model)
+        if (model.engine == WhisperModel.Engine.ZIPFORMER) {
+            return ZipformerEngine.FILES.all { File(f, it).isFile } && File(f, ZipformerEngine.ENCODER).length() >= model.minBytes
+        }
         return f.length() >= model.minBytes && hasGgmlMagic(f)
     }
 
+    /** Bytes on disk (a file, or the Zipformer's folder). */
+    fun sizeBytes(context: Context, model: WhisperModel): Long =
+        file(context, model).let { f -> if (f.isDirectory) f.listFiles().orEmpty().sumOf { it.length() } else f.length() }
+
+    /** The quickest model that runs on this phone. */
+    fun fastest(): WhisperModel = if (ZipformerEngine.isAvailable) WhisperModel.TURBO else WhisperModel.FAST
+
     fun delete(context: Context, model: WhisperModel) {
-        file(context, model).delete()
+        file(context, model).deleteRecursively()
     }
 
     /**
@@ -87,7 +106,81 @@ object WhisperModels {
      * checks size and the ggml magic header, then atomically renames.
      */
     suspend fun download(context: Context, model: WhisperModel, onProgress: (Float) -> Unit): Result<File> =
-        downloadAndConvert(context, model, model.hfRepo, onProgress)
+        if (model.engine == WhisperModel.Engine.ZIPFORMER) downloadZipformer(context, model, onProgress)
+        else downloadAndConvert(context, model, model.hfRepo, onProgress)
+
+    /**
+     * Reads the model archive (.tar.bz2) and writes the int8 encoder/decoder/joiner and
+     * tokens.txt into [dir] under the names [ZipformerEngine] expects; returns as soon as it has
+     * all four. Throws if the archive ends first.
+     */
+    internal fun extractZipformer(input: java.io.InputStream, dir: File, onProgress: (Float) -> Unit = {}) {
+        val wanted = mapOf(
+            "encoder-epoch-12-avg-5.int8.onnx" to ZipformerEngine.ENCODER,
+            "decoder-epoch-12-avg-5.int8.onnx" to ZipformerEngine.DECODER,
+            "joiner-epoch-12-avg-5.int8.onnx" to ZipformerEngine.JOINER,
+            "tokens.txt" to ZipformerEngine.TOKENS,
+        )
+        val bz = org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream(java.io.BufferedInputStream(input, 1 shl 16))
+        val tar = org.apache.commons.compress.archivers.tar.TarArchiveInputStream(bz)
+        var got = 0
+        var done = 0L
+        val buf = ByteArray(256 * 1024)
+        while (got < wanted.size) {
+            val e = tar.nextTarEntry ?: break
+            val out = wanted[e.name.substringAfterLast('/')]
+            if (out == null || e.isDirectory) { done += e.size; continue }
+            File(dir, out).outputStream().use { o ->
+                while (true) {
+                    val n = tar.read(buf)
+                    if (n < 0) break
+                    o.write(buf, 0, n)
+                    done += n
+                    onProgress((done.toFloat() / ZIPFORMER_NEEDED).coerceIn(0f, 0.99f))
+                }
+            }
+            got++
+        }
+        if (got < wanted.size) throw ModelDownloadException("ไฟล์โมเดลไม่ครบ ลองดาวน์โหลดใหม่")
+    }
+
+    /** sherpa-onnx's packaging of the k2-fsa Thai Zipformer (GitHub release, tar.bz2). */
+    private const val ZIPFORMER_URL =
+        "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-zipformer-thai-2024-06-20.tar.bz2"
+    /** Archive bytes up to and including tokens.txt (the big fp32 encoder comes after it). */
+    private const val ZIPFORMER_NEEDED = 158_000_000L
+
+    /**
+     * Streams the archive, keeps only the int8 encoder/decoder/joiner and tokens.txt, and stops
+     * as soon as it has them, so the 590 MB full-precision encoder at the end is never fetched.
+     */
+    private suspend fun downloadZipformer(context: Context, model: WhisperModel, onProgress: (Float) -> Unit): Result<File> =
+        withContext(Dispatchers.IO) {
+            val target = file(context, model)
+            val part = File(dir(context), "zipformer.part").apply { deleteRecursively(); mkdirs() }
+            runCatching {
+                @Suppress("UsableSpace") // a plain check before a big download; same as the Whisper path
+                val free = dir(context).usableSpace
+                if (free < 400_000_000L) throw ModelDownloadException(
+                    "พื้นที่ในเครื่องไม่พอ ต้องว่างอย่างน้อย 400 MB (ตอนนี้ว่าง ${free / 1_000_000} MB)")
+                val ctx = coroutineContext
+                val c = open(ZIPFORMER_URL).apply { readTimeout = 60_000 }
+                try {
+                    if (c.responseCode !in 200..299) throw IOException("HTTP ${c.responseCode}")
+                    extractZipformer(c.inputStream, part) { ctx.ensureActive(); onProgress(it) }
+                } finally {
+                    c.disconnect() // stop the transfer: the rest of the archive is not needed
+                }
+                if (File(part, ZipformerEngine.ENCODER).length() < model.minBytes) throw ModelDownloadException("ไฟล์โมเดลเสียหาย ลองดาวน์โหลดใหม่")
+                target.deleteRecursively()
+                if (!part.renameTo(target)) throw IOException("could not save model")
+                onProgress(1f)
+                target
+            }.onFailure { part.deleteRecursively() }.recoverCatching { e ->
+                throw if (e is ModelDownloadException) e else ModelDownloadException("ดาวน์โหลดไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่")
+            }
+        }
+
 
     /** Generic Whisper models offered by older versions; no longer used, removed to free space. */
     fun removeLegacy(context: Context) {
@@ -210,6 +303,9 @@ object WhisperModels {
      */
     suspend fun importModel(context: Context, model: WhisperModel, uri: android.net.Uri, onPhase: (String) -> Unit): Result<File> =
         withContext(Dispatchers.IO) {
+            if (model.engine != WhisperModel.Engine.WHISPER) {
+                return@withContext Result.failure(ModelDownloadException("รุ่นนี้นำเข้าจากไฟล์ไม่ได้ ใช้ปุ่มดาวน์โหลดแทน"))
+            }
             val target = file(context, model)
             val raw = File(dir(context), "import.part")
             val quant = File(dir(context), "import-q.part")

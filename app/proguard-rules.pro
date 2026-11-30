@@ -20,3 +20,11 @@
 -keep class rikka.shizuku.ShizukuRemoteProcess { *; }
 # JNI entry points.
 -keep class com.scamsense.app.livecall.WhisperNative { native <methods>; *; }
+# sherpa-onnx: native code reads the Kotlin config classes' fields by name.
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+# commons-compress: only bzip2 + tar are used; optional codecs (xz, zstd, brotli, …) are absent.
+-dontwarn org.tukaani.xz.**
+-dontwarn com.github.luben.zstd.**
+-dontwarn org.brotli.dec.**
+-dontwarn org.objectweb.asm.**
+-dontwarn org.apache.commons.compress.harmony.**

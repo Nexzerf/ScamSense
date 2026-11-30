@@ -86,7 +86,7 @@ class LiveCallService : Service() {
     @Volatile private var alertRaised = false
     @Volatile private var alertPhase = ScamAlert.Phase.WARNING
     /** The speech model, loaded while the phone rings so listening starts the moment it is answered. */
-    private var preload: kotlinx.coroutines.Deferred<WhisperNative?>? = null
+    private var preload: kotlinx.coroutines.Deferred<SpeechToText?>? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -130,8 +130,8 @@ class LiveCallService : Service() {
         preload = scope.async(sttDispatcher) {
             val settings = (application as ScamSenseApplication).container.settingsRepository.ensureLoaded()
             val model = WhisperModel.byId(settings.liveModel)
-            if (!WhisperNative.isAvailable || !WhisperModels.isInstalled(this@LiveCallService, model)) null
-            else WhisperNative.load(WhisperModels.file(this@LiveCallService, model).path)
+            if (!SpeechEngines.isAvailable(model) || !WhisperModels.isInstalled(this@LiveCallService, model)) null
+            else SpeechEngines.load(this@LiveCallService, model)
         }
         // Ringing that is never answered: give up after a while.
         timeoutJob = scope.launch { delay(RING_TIMEOUT_MS); if (!answered) finish() }
@@ -150,7 +150,7 @@ class LiveCallService : Service() {
             val settings = (application as ScamSenseApplication).container.settingsRepository.ensureLoaded()
             monitor = LiveCallMonitor(autoHangUp = settings.liveAutoHangUp)
             val model = WhisperModel.byId(settings.liveModel)
-            if (!WhisperModels.isInstalled(this@LiveCallService, model) || !WhisperNative.isAvailable) {
+            if (!WhisperModels.isInstalled(this@LiveCallService, model) || !SpeechEngines.isAvailable(model)) {
                 notifyStatus("ยังฟังไม่ได้: ไม่มีโมเดลแปลงเสียง", RiskLevel.SUSPICIOUS, false); return@launch
             }
             if (!ShellAudio.isAvailable(this@LiveCallService)) {
@@ -218,14 +218,14 @@ class LiveCallService : Service() {
         }
         sttJob = scope.launch(sttDispatcher) {
             val whisper = runCatching { preload?.await() }.getOrNull().also { preload = null }
-                ?: WhisperNative.load(WhisperModels.file(this@LiveCallService, model).path)
+                ?: SpeechEngines.load(this@LiveCallService, model)
             if (whisper == null) {
                 notifyStatus("โหลดโมเดลแปลงเสียงไม่สำเร็จ", RiskLevel.SUSPICIOUS, false)
                 return@launch
             }
             whisper.use { w ->
                 for (pcm in utterances) {
-                    val text = w.transcribe(com.scamsense.core.live.AudioLevel.normalize(pcm), "th")
+                    val text = w.transcribe(com.scamsense.core.live.AudioLevel.normalize(pcm))
                     if (text.isNotBlank()) {
                         val u = monitor.onTranscript(text)
                         // Show what was heard while nothing is wrong: proof that listening works.
