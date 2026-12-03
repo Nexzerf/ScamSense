@@ -45,4 +45,15 @@ class TextNormalizerTest {
         assertTrue(KeywordEngine.approxContains("โอนค่าธรรมเนีมก่อน", "ค่าธรรมเนียม", 1))
         assertFalse(KeywordEngine.approxContains("สวัสดีตอนเช้า", "ค่าธรรมเนียม", 1))
     }
+
+    @Test fun spokenAcronymsRewrittenInSpeechModeOnly() {
+        assertEquals("เจ้าหน้าที่ปปงแจ้งว่า", TextNormalizer.speechFixes("เจ้าหน้าที่ปอปองอแจ้งว่า"))
+        assertEquals("ผมโทรจากดีเอสไอ", TextNormalizer.speechFixes("ผมโทรจากดีเอสลาย"))
+        assertEquals("แอดไลน์เจ้าหน้าที่", TextNormalizer.speechFixes("แอดลายเจ้าหน้าที่"))
+        assertEquals("แอดไลน์มา", TextNormalizer.speechFixes("แอดไลน์มา")) // already written form: unchanged
+        assertEquals("ลายไทยสวย", TextNormalizer.speechFixes("ลายไทยสวย"))
+        assertTrue(TextContext("ปอปองอ", speech = true).compact.contains("ปปง"))
+        assertFalse(TextContext("ปอปองอ", speech = false).compact.contains("ปปง"))
+        assertTrue("apk" in TextContext("ติดตั้งไฟล์เอพีเคนี้", speech = true).latinTokens)
+    }
 }

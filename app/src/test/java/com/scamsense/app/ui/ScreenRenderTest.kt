@@ -94,6 +94,14 @@ class ScreenRenderTest {
         compose.onNodeWithText("แตะแล้วพูด").assertIsDisplayed()
     }
 
+    @Test fun homeListeningStopped() {
+        shoot("02c_home_listening_stopped") {
+            HomeScreen(caregiver, emptyList(), { _, _ -> }, {}, {}, {}, {},
+                listenProblem = com.scamsense.app.livecall.ListenHealth.Problem.HELPER_DOWN)
+        }
+        compose.onNodeWithText("ต่อ Wi‑Fi แล้วแตะเพื่อเปิดใหม่").assertIsDisplayed()
+    }
+
     @Test fun homeNoCaregiverDark() = shoot("02b_home_dark", dark = true) {
         HomeScreen(AppSettings(), emptyList(), { _, _ -> }, {}, {}, {}, {})
     }

@@ -82,6 +82,9 @@ class LiveCallService : Service() {
     /** Loudest sample seen so far: tells "the phone gives us silence" apart from "nobody spoke". */
     @Volatile private var peak = 0
     private var silenceJob: Job? = null
+    private var switchJob: Job? = null
+    /** Set while a switch to VOICE_CALL may happen; completes with the new stream, or null. */
+    @Volatile private var replacement: kotlinx.coroutines.CompletableDeferred<ShellAudio.Stream?>? = null
     /** The full-screen warning and caregiver SMS happen once per call. */
     @Volatile private var alertRaised = false
     @Volatile private var alertPhase = ScamAlert.Phase.WARNING
@@ -189,29 +192,25 @@ class LiveCallService : Service() {
             )
         }
 
+        // Some phones hand the shell an all-zero downlink stream. VOICE_CALL (both sides of the
+        // call) often still works there: switch to it quickly instead of listening to nothing.
+        if (audioStream.source == MediaRecorder.AudioSource.VOICE_DOWNLINK) {
+            replacement = kotlinx.coroutines.CompletableDeferred()
+            switchJob = scope.launch(Dispatchers.IO) { switchSourceIfSilent(audioStream) }
+        }
+
         // Keep at most two utterances queued: if transcription falls behind, prefer fresh speech.
         val utterances = Channel<FloatArray>(2, BufferOverflow.DROP_OLDEST)
         captureJob = scope.launch(Dispatchers.IO) {
             val chunker = SpeechChunker(sampleRate = SAMPLE_RATE)
-            val bytes = ByteArray(3_200)
-            val shorts = ShortArray(bytes.size / 2 + 1)
-            var carry = -1
-            try {
-                audioStream.input.let { input ->
-                    while (isActive) {
-                        val n = input.read(bytes)
-                        if (n < 0) break
-                        var count = 0
-                        var i = 0
-                        if (carry >= 0 && n > 0) { shorts[count++] = ((bytes[0].toInt() shl 8) or carry).toShort(); i = 1; carry = -1 }
-                        while (i + 1 < n) { shorts[count++] = ((bytes[i + 1].toInt() shl 8) or (bytes[i].toInt() and 0xff)).toShort(); i += 2 }
-                        if (i < n) carry = bytes[i].toInt() and 0xff
-                        if (peak < SILENCE_PEAK) for (k in 0 until count) { val a = kotlin.math.abs(shorts[k].toInt()); if (a > peak) peak = a }
-                        chunker.feed(shorts, count).forEach { utterances.trySend(it) }
-                    }
-                }
-            } catch (_: java.io.IOException) {
-                // helper closed the pipe (call ended)
+            var current: ShellAudio.Stream = audioStream
+            while (isActive) {
+                readPcm(current, chunker, utterances)
+                // The stream ended: either the call is over, or the source was switched.
+                val next = replacement?.takeIf { !finished }?.let { r -> withTimeoutOrNull(SWITCH_WAIT_MS) { r.await() } }
+                replacement = null
+                if (next == null || finished) break
+                current = next
             }
             chunker.flush()?.let { utterances.trySend(it) }
             utterances.close()
@@ -237,6 +236,51 @@ class LiveCallService : Service() {
                 }
             }
         }
+    }
+
+    /** Reads 16-bit little-endian PCM until the stream ends, feeding finished utterances on. */
+    private fun kotlinx.coroutines.CoroutineScope.readPcm(
+        stream: ShellAudio.Stream, chunker: SpeechChunker, utterances: Channel<FloatArray>,
+    ) {
+        val bytes = ByteArray(3_200)
+        val shorts = ShortArray(bytes.size / 2 + 1)
+        var carry = -1
+        try {
+            val input = stream.input
+            while (isActive) {
+                val n = input.read(bytes)
+                if (n < 0) break
+                var count = 0
+                var i = 0
+                if (carry >= 0 && n > 0) { shorts[count++] = ((bytes[0].toInt() shl 8) or carry).toShort(); i = 1; carry = -1 }
+                while (i + 1 < n) { shorts[count++] = ((bytes[i + 1].toInt() shl 8) or (bytes[i].toInt() and 0xff)).toShort(); i += 2 }
+                if (i < n) carry = bytes[i].toInt() and 0xff
+                if (peak < SILENCE_PEAK) for (k in 0 until count) { val a = kotlin.math.abs(shorts[k].toInt()); if (a > peak) peak = a }
+                chunker.feed(shorts, count).forEach { utterances.trySend(it) }
+            }
+        } catch (_: java.io.IOException) {
+            // helper closed the pipe (call ended, or the source was switched)
+        }
+    }
+
+    /**
+     * After [SOURCE_SWITCH_MS], if the downlink has carried nothing but digital silence, opens
+     * VOICE_CALL and hands it to the capture loop through [replacement]. The old stream is
+     * closed first (one helper stream at a time), which ends the loop's current read.
+     */
+    private suspend fun switchSourceIfSilent(downlink: ShellAudio.Stream) {
+        val r = replacement ?: return
+        delay(SOURCE_SWITCH_MS)
+        if (finished || !shouldSwitchSource(downlink.source, peak)) { r.complete(null); return }
+        com.scamsense.app.livecall.adb.AdbLog.add("downlink silent for ${SOURCE_SWITCH_MS / 1000} s: switching to VOICE_CALL")
+        runCatching { downlink.close() }
+        val opened = ShellAudio.open(this, MediaRecorder.AudioSource.VOICE_CALL, SAMPLE_RATE)
+        val next = (opened as? ShellAudio.Opened.Ok)?.stream
+        if (next == null) com.scamsense.app.livecall.adb.AdbLog.add("VOICE_CALL: ${(opened as ShellAudio.Opened.Failed).reason}")
+        val kept = next?.let { n -> synchronized(audioLock) { if (finished) null else { audio = n; n } } }
+        if (next != null && kept == null) runCatching { next.close() }
+        if (kept != null) peak = 0
+        r.complete(kept)
     }
 
     // ------------------------------------------------------------------ decisions
@@ -354,6 +398,8 @@ class LiveCallService : Service() {
         }
         scope.launch {
             silenceJob?.cancel()
+            switchJob?.cancel()
+            replacement?.complete(null)
             runCatching { stream?.close() }
             // Let the last utterances finish transcribing so the verdict is complete.
             withTimeoutOrNull(FINAL_STT_TIMEOUT_MS) { captureJob?.join(); sttJob?.join() }
@@ -521,6 +567,16 @@ class LiveCallService : Service() {
         private const val HANG_UP_DELAY_MS = 4_000L
         private const val FINAL_STT_TIMEOUT_MS = 15_000L
         private const val SILENCE_CHECK_MS = 12_000L
+        private const val SOURCE_SWITCH_MS = 3_000L
+        private const val SWITCH_WAIT_MS = 35_000L
+        /**
+         * A blocked downlink is digital silence (all zeros). A working one carries line noise even
+         * while the caller says nothing, so a silent caller does not trigger a switch.
+         */
+        internal const val DIGITAL_SILENCE_PEAK = 2
+
+        internal fun shouldSwitchSource(source: Int, peak: Int): Boolean =
+            source == MediaRecorder.AudioSource.VOICE_DOWNLINK && peak <= DIGITAL_SILENCE_PEAK
         /** 16-bit peak below this for the whole window = effectively silent capture. */
         private const val SILENCE_PEAK = 200
 

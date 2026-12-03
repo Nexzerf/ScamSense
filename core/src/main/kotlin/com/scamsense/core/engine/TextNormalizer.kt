@@ -191,6 +191,40 @@ object TextNormalizer {
         return sb.toString()
     }
 
+    /**
+     * Speech transcripts only: the recogniser writes spoken acronyms and English loanwords as
+     * Thai syllables ("ปอปองอ" for ปปง., "ดีเอสลาย" for DSI, "แอดลาย" for add LINE). Rewrites them
+     * to the written form the keyword rules use. Applied to [compact] text (no spaces).
+     */
+    fun speechFixes(compact: String): String {
+        if (SPOKEN_FORMS.none { compact.contains(it.first) }) return compact
+        // One left-to-right pass, so a rewritten word is never rewritten again ("แอดไล" inside "แอดไลน์").
+        val sb = StringBuilder(compact.length + 8)
+        var i = 0
+        outer@ while (i < compact.length) {
+            for ((spoken, written) in SPOKEN_FORMS) {
+                if (compact.startsWith(written, i)) { sb.append(written); i += written.length; continue@outer }
+                if (compact.startsWith(spoken, i)) { sb.append(written); i += spoken.length; continue@outer }
+            }
+            sb.append(compact[i++])
+        }
+        return sb.toString()
+    }
+
+    /** Longest first, so a longer spelling is rewritten before a shorter one inside it. */
+    private val SPOKEN_FORMS: List<Pair<String, String>> = listOf(
+        "ปอปองอ" to "ปปง", "ปอปอโง" to "ปปง", "ปอปอสอ" to "ปปส",
+        "ดีเอสลาย" to "ดีเอสไอ", "ดีเอสอาย" to "ดีเอสไอ", "ดีเอสไอย" to "ดีเอสไอ",
+        "ทอปอทอ" to "ธปท", "ธอปอทอ" to "ธปท", "กอสอทอชอ" to "กสทช",
+        "กอฟอพอ" to "กฟภ", "กอฟอนอ" to "กฟน", "ทอกอสอ" to "ธกส", "ธอกอสอ" to "ธกส",
+        "แอดลายน์" to "แอดไลน์", "แอดลาย" to "แอดไลน์", "แอดไล" to "แอดไลน์",
+        "ไอดีลาย" to "ไอดีไลน์", "ทักลาย" to "ทักไลน์",
+        "แอนนี่เดส" to "anydesk", "เอนี่เดส" to "anydesk", "เอนีเดส" to "anydesk", "แอนนีเดส" to "anydesk",
+        "ทีมวิวเวอร์" to "teamviewer", "ทีมวิวเว่อร์" to "teamviewer",
+        "เอพีเค" to "apk", "ยูเอสดีที" to "usdt", "เอไอเทรด" to "aiเทรด",
+        "คิวอาโค้ด" to "คิวอาร์โค้ด",
+    ).sortedByDescending { it.first.length }
+
     fun preview(text: String, maxChars: Int = 280): String {
         val masked = maskSensitiveDigits(text.trim())
         return if (masked.length <= maxChars) masked else masked.take(maxChars).trimEnd() + "…"
@@ -200,8 +234,11 @@ object TextNormalizer {
 /** Pre-computed views of one input text, shared by all analyzers. */
 class TextContext(val original: String, val speech: Boolean = false) {
     val normalized: String = TextNormalizer.normalize(original)
-    val compact: String = TextNormalizer.compact(normalized)
-    val latinTokens: Set<String> = TextNormalizer.latinTokens(normalized)
+    val compact: String = TextNormalizer.compact(normalized).let { if (speech) TextNormalizer.speechFixes(it) else it }
+    val latinTokens: Set<String> = TextNormalizer.latinTokens(normalized).let {
+        // Spoken forms rewritten to Latin ("เอพีเค" -> apk) must match short Latin terms too.
+        if (speech) it + TextNormalizer.latinTokens(compact) else it
+    }
     /** Only for speech transcripts (see [TextNormalizer.thaiSoundKey]). */
     val soundKey: String by lazy { TextNormalizer.thaiSoundKey(compact) }
 }

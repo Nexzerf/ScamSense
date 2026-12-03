@@ -91,6 +91,13 @@ class ZipformerEngine private constructor(private val recognizer: OfflineRecogni
          * decoding in every condition, never put a hotword into an ordinary sentence, and the
          * analyzer flagged 16 instead of 14 of the 20 scam sentences (clean), at the same speed.
          */
+        /**
+         * Measured (26 min of Thai speech, hotword beam search): 1 thread RTF 0.032, 2 threads 0.025,
+         * 3 threads 0.025, 4 threads 0.026. More than two threads only adds heat and takes CPU from
+         * the call itself, and on big.LITTLE phones the extra threads land on slow cores.
+         */
+        private const val THREADS = 2
+
         private fun create(dir: File, hotwords: Boolean): ZipformerEngine? {
             val config = OfflineRecognizerConfig(
                 featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
@@ -101,7 +108,7 @@ class ZipformerEngine private constructor(private val recognizer: OfflineRecogni
                         joiner = File(dir, JOINER).path,
                     ),
                     tokens = File(dir, TOKENS).path,
-                    numThreads = WhisperNative.defaultThreads(),
+                    numThreads = THREADS,
                     debug = false,
                     provider = "cpu",
                     modelType = "transducer",

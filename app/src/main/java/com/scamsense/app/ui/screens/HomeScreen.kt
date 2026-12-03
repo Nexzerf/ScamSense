@@ -86,6 +86,8 @@ fun HomeScreen(
     onOpenResult: (RiskResult) -> Unit = {},
     onOpenAppScan: () -> Unit = {},
     onScammed: () -> Unit = {},
+    /** In-call listening is on but cannot work right now (see ListenHealth). */
+    listenProblem: com.scamsense.app.livecall.ListenHealth.Problem? = null,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val screening = remember { isCallScreeningEnabled(context) }
@@ -102,6 +104,13 @@ fun HomeScreen(
             Text("OnTumMai", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f).semantics { heading() })
             com.scamsense.app.ui.components.GlassIconButton(Icons.Rounded.Settings, "ตั้งค่า", onOpenSettings)
+        }
+
+        if (listenProblem != null) {
+            Box(Modifier.enterUp(1)) {
+                HomeRow(Icons.Rounded.PhoneLocked, listenProblem.title, listenProblem.detail,
+                    alert = true, onClick = onOpenCallGuard)
+            }
         }
 
         Box(Modifier.enterUp(1)) {
@@ -129,8 +138,10 @@ fun HomeScreen(
 
         Text("การป้องกัน", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp).enterUp(4))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.enterUp(4)) {
-            HomeRow(Icons.Rounded.PhoneLocked, "ป้องกันสายโทร", if (screening) "เปิดอยู่" else "ยังไม่เปิด",
-                badge = if (screening) RiskLevel.SAFE else RiskLevel.SUSPICIOUS, onClick = onOpenCallGuard)
+            HomeRow(Icons.Rounded.PhoneLocked, "ป้องกันสายโทร",
+                when { listenProblem != null -> "การฟังสายหยุดทำงาน"; screening -> "เปิดอยู่"; else -> "ยังไม่เปิด" },
+                badge = when { listenProblem != null -> RiskLevel.DANGEROUS; screening -> RiskLevel.SAFE; else -> RiskLevel.SUSPICIOUS },
+                onClick = onOpenCallGuard)
             HomeRow(Icons.Rounded.AppShortcut, "ตรวจแอปในเครื่อง", "หาแอปควบคุมเครื่องและแอปปลอม", onClick = onOpenAppScan)
             HomeRow(Icons.Rounded.FamilyRestroom, if (settings.hasCaregiver) settings.caregiverName.ifBlank { "ผู้ดูแล" } else "เพิ่มผู้ดูแล",
                 if (settings.hasCaregiver) "แตะเพื่อโทร" else "รับคำเตือนเมื่อพบอันตราย",
@@ -215,27 +226,36 @@ private fun HomeRow(
     title: String,
     subtitle: String,
     badge: RiskLevel? = null,
+    /** Whole row in the danger colours: something the user must fix. */
+    alert: Boolean = false,
     onClick: () -> Unit,
 ) {
     val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val danger = riskColors(RiskLevel.DANGEROUS)
     Card(
         onClick = onClick,
         interactionSource = interaction,
         modifier = Modifier.fillMaxWidth().pressScale(interaction),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(
+            containerColor = if (alert) danger.container else MaterialTheme.colorScheme.surface,
+            contentColor = if (alert) danger.onContainer else MaterialTheme.colorScheme.onSurface,
+        ),
+        border = androidx.compose.foundation.BorderStroke(if (alert) 2.dp else 1.dp,
+            if (alert) danger.onContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+            Box(Modifier.size(44.dp).clip(CircleShape)
+                .background(if (alert) danger.onContainer else MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = if (alert) danger.container else MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = if (alert) 2 else 1)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall,
+                    color = if (alert) danger.onContainer else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (alert) 2 else 1)
             }
-            if (badge != null) {
+            if (badge != null && !alert) {
                 val c = riskColors(badge)
                 androidx.compose.material3.Surface(shape = CircleShape, color = c.container, contentColor = c.onContainer) {
                     Text(if (badge == RiskLevel.SAFE) "เปิด" else "ปิด", Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
@@ -243,7 +263,8 @@ private fun HomeRow(
                 }
                 Spacer(Modifier.width(6.dp))
             }
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null,
+                tint = if (alert) danger.onContainer else MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

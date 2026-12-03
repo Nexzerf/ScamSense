@@ -146,7 +146,25 @@ class ScamAnalyzer(
             signals += RiskSignal(SignalCategory.SENSITIVE_INFO, "ขอข้อมูลส่วนตัวพร้อมเร่งรัดหรือส่งลิงก์",
                 "อย่าส่งข้อมูลบัตรประชาชนหรือเลขบัญชีให้ใครทางข้อความ", 10)
         }
-        val moneyRules = setOf("money_transfer", "prize_refund", "loan", "investment", "job_scam")
+        if ("screen_share" in hitIds &&
+            (hitIds.any { it in SCREEN_SHARE_PARTNERS } || SCREEN_SHARE_CONTEXT.any { ctx.compact.contains(it) })
+        ) {
+            signals += RiskSignal(SignalCategory.REMOTE_ACCESS, "ให้แชร์หน้าจอร่วมกับเรื่องเงินหรือธนาคาร",
+                "มิจฉาชีพใช้การแชร์หน้าจอดูรหัสและยอดเงินขณะคุณเปิดแอปธนาคาร ให้หยุดแชร์ทันที", 20)
+            block = true
+        }
+        if ("approve_in_bank_app" in hitIds &&
+            (hitIds.any { it in APPROVE_PARTNERS } || APPROVE_CONTEXT.any { ctx.compact.contains(it) })
+        ) {
+            signals += RiskSignal(SignalCategory.ACTION, "ให้กดยืนยันในแอปธนาคารเพื่อ \"คืนเงิน\" หรือ \"ยกเลิก\"",
+                "การกดยืนยันคือการอนุมัติให้เงินออกจากบัญชีของคุณเอง", 20)
+            block = true
+        }
+        if ("welfare_bait" in hitIds && (urls.isNotEmpty() || ONLINE_CONTACT.any { ctx.compact.contains(it) })) {
+            signals += RiskSignal(SignalCategory.IMPERSONATION, "อ้างสวัสดิการผู้สูงอายุแล้วให้ติดต่อทางไลน์หรือลิงก์",
+                "เบี้ยยังชีพจริงลงทะเบียนที่ อบต. หรือเทศบาลเท่านั้น", 20)
+        }
+        val moneyRules = setOf("money_transfer", "prize_refund", "loan", "investment", "job_scam", "pay_to_withdraw", "guaranteed_profit")
         if (hitIds.any { it in moneyRules } && ("urgency" in hitIds || "action_link" in hitIds || "secrecy" in hitIds)) {
             signals += RiskSignal(SignalCategory.MONEY, "เรื่องเงินร่วมกับการเร่งหรือให้ติดต่อช่องทางอื่น",
                 "การเร่งให้จ่ายเงินหรือย้ายไปคุยในไลน์ เป็นขั้นตอนหลักของกลโกงออนไลน์", 10)
@@ -302,6 +320,17 @@ class ScamAnalyzer(
     }
 
     companion object {
+        private val SCREEN_SHARE_PARTNERS = setOf(
+            "bank_brand", "money_transfer", "prize_refund", "authority", "safe_account", "credentials", "identity", "secrecy",
+        )
+        /** Screen sharing is normal in a work meeting; with a "staff member" or a bank account it is not. */
+        private val SCREEN_SHARE_CONTEXT = listOf("เจ้าหน้าที่", "บัญชี", "ทำรายการ", "โอน", "แอปธนาคาร")
+        private val APPROVE_PARTNERS = setOf(
+            "prize_refund", "authority", "money_transfer", "safe_account", "urgency", "secrecy", "threat_legal",
+        )
+        private val APPROVE_CONTEXT = listOf("ยกเลิกรายการ", "เจ้าหน้าที่", "คืนเงิน", "เงินคืน")
+        private val ONLINE_CONTACT = listOf("ไลน์", "ลิงก์", "เพิ่มเพื่อน", "line")
+
         const val SUSPICIOUS_THRESHOLD = 30
         const val DANGEROUS_THRESHOLD = 60
         const val BLOCK_FLOOR = 85

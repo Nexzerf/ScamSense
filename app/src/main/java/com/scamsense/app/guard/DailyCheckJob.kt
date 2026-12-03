@@ -8,8 +8,8 @@ import android.content.ComponentName
 import android.content.Context
 
 /**
- * Twice a day, in the background: look for newly installed risky apps, and send the weekly
- * caregiver summary when it is due. Persisted, so it survives reboots.
+ * Twice a day, in the background: look for newly installed risky apps, send the weekly
+ * caregiver summary when it is due, and check that in-call listening still works. Persisted, so it survives reboots.
  */
 class DailyCheckJob : JobService() {
 
@@ -49,6 +49,7 @@ class DailyCheckJob : JobService() {
                 AppScanNotifier.notifyRisky(context, AppScanner.newlyFound(context, scan.risky))
             }
             WeeklySummary.sendIfDue(context)
+            runCatching { com.scamsense.app.livecall.ListenHealth.runCheck(context) }
         }
     }
 }

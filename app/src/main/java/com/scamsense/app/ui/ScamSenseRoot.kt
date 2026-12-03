@@ -48,6 +48,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -210,7 +211,18 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
             popExitTransition = { fadeOut(tween(160)) + slideOutHorizontally(tween(380, easing = com.scamsense.app.ui.components.EmphasizedEasing)) { it / 10 } },
         ) {
             composable(Routes.HOME) {
+                // Re-checked every time Home is shown again (the user may have just fixed it).
+                var resumes by remember { mutableIntStateOf(0) }
+                androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { resumes++; onPauseOrDispose { } }
+                val listenProblem by androidx.compose.runtime.produceState<com.scamsense.app.livecall.ListenHealth.Problem?>(
+                    null, settings.liveGuardEnabled, settings.liveModel, resumes,
+                ) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { com.scamsense.app.livecall.ListenHealth.check(context, settings) }.getOrNull()
+                    }
+                }
                 HomeScreen(
+                    listenProblem = listenProblem,
                     settings = settings,
                     history = history,
                     onCheck = { type, voice ->
