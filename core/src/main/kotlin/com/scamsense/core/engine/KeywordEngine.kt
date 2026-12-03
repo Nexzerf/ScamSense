@@ -8,7 +8,7 @@ package com.scamsense.core.engine
  *    token, so "shopping" does not trigger "pin".
  *  - Everything else is matched as a substring of the *compacted* text, which ignores
  *    spaces/punctuation used for obfuscation ("บ.ช. ธนาคาร").
- *  - Thai terms of 7+ characters additionally allow one typo/edit (approximate substring
+ *  - Thai terms of 9+ characters additionally allow one typo/edit (approximate substring
  *    matching, Sellers' algorithm, O(n·m)), catching deliberate misspellings.
  *  - Speech transcripts only: a last pass compares Thai sound-alike keys, allowing one edit
  *    for terms of 8+ letters and two for 14+, because speech recognition misspells Thai.
@@ -46,7 +46,9 @@ class KeywordEngine(rules: List<KeywordRule>) {
             original = term.trim(),
             compact = compact,
             tokenOnly = pureLatin && compact.length <= 5,
-            fuzzy = thaiCount >= 7,
+            // 9 (was 7): Thai has many real words one letter apart ("ถูกต้อง" / "ถูกฟ้อง",
+            // "กับธนาคาร" / "บชธนาคาร"); at 7 they raised false alarms on real bank SMS.
+            fuzzy = thaiCount >= FUZZY_MIN_THAI,
         )
     }
 
@@ -85,6 +87,7 @@ class KeywordEngine(rules: List<KeywordRule>) {
     companion object {
         /** Bound fuzzy work so worst-case cost stays ~O(2000 × term length). */
         private const val FUZZY_WINDOW = 2_000
+        private const val FUZZY_MIN_THAI = 9
 
         /** True if [pattern] occurs in [text] with at most [maxEdits] insertions/deletions/substitutions. */
         fun approxContains(text: String, pattern: String, maxEdits: Int): Boolean {

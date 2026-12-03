@@ -117,7 +117,7 @@ class ScamAnalyzer(
         // 4) Links found in the text
         val urls = UrlAnalyzer.extract(input)
         for (u in urls) {
-            val a = UrlAnalyzer.analyze(u)
+            val a = UrlAnalyzer.analyze(u, standalone = type == CheckType.LINK)
             signals += a.signals
             block = block || a.block
         }
@@ -182,6 +182,13 @@ class ScamAnalyzer(
                 "เบี้ยยังชีพจริงลงทะเบียนที่ อบต. หรือเทศบาลเท่านั้น", 20)
         }
         val moneyRules = setOf("money_transfer", "prize_refund", "loan", "investment", "job_scam", "pay_to_withdraw", "guaranteed_profit")
+        // Measured on real Thai SMS: loan, prize and job bait mostly come as one line plus a link
+        // or a LINE invite, with no "click here" wording for action_link to catch.
+        val bait = hits.any { it.rule.id in BAIT_RULES && it.matchedTerm !in WEAK_BAIT }
+        if (bait && (urls.isNotEmpty() || ONLINE_CONTACT.any { ctx.compact.contains(it) })) {
+            signals += RiskSignal(SignalCategory.MONEY, "เสนอเงินกู้ รางวัล หรืองาน แล้วให้กดลิงก์หรือแอดไลน์",
+                "ข้อเสนอจริงจากธนาคารหรือบริษัทไม่ส่งลิงก์แปลก ๆ มาให้กด ให้เข้าแอปหรือโทรเบอร์ทางการเอง", 12)
+        }
         if (hitIds.any { it in moneyRules } && ("urgency" in hitIds || "action_link" in hitIds || "secrecy" in hitIds)) {
             signals += RiskSignal(SignalCategory.MONEY, "เรื่องเงินร่วมกับการเร่งหรือให้ติดต่อช่องทางอื่น",
                 "การเร่งให้จ่ายเงินหรือย้ายไปคุยในไลน์ เป็นขั้นตอนหลักของกลโกงออนไลน์", 10)
@@ -191,13 +198,38 @@ class ScamAnalyzer(
         return buildResult(type, input, signals, block, scamType, urls.map { it.raw }, phones.map { it.display }, started)
     }
 
+    /**
+     * A code being sent to you (bank / app OTP SMS), not someone asking for one. Real OTP SMS
+     * say "your code is 123456 (Ref: AB12)" and/or "do not tell anyone", carry no link, and
+     * never ask you to pass the code on ("ห้ามแจ้งรหัส" is a warning, "แจ้งรหัสให้" a request).
+     * Measured on real SMS: the narrower version let 62% of genuine OTP messages through as
+     * "suspicious".
+     */
     private fun isGenuineOtpNotice(ctx: TextContext): Boolean {
         val mentionsCode = "otp" in ctx.latinTokens || ctx.compact.contains("รหัส")
+        if (!mentionsCode || UrlAnalyzer.extract(ctx.original).isNotEmpty()) return false
+        val lower = ctx.compact.lowercase()
+        if (KnowledgeBase.otpRequestPhrases.any { unNegated(lower, it) }) return false
         val tellsNotToShare = KnowledgeBase.otpNoticePhrases.any {
-            ctx.compact.contains(it) || (ctx.speech && ctx.soundKey.contains(TextNormalizer.thaiSoundKey(it)))
+            lower.contains(it) || (ctx.speech && ctx.soundKey.contains(TextNormalizer.thaiSoundKey(it)))
         }
+        val delivers = KnowledgeBase.otpDeliveryPhrases.any { lower.contains(it) }
         val hasCode = ctx.latinTokens.any { t -> t.length in 4..8 && t.all { it.isDigit() } }
-        return mentionsCode && tellsNotToShare && hasCode && UrlAnalyzer.extract(ctx.original).isEmpty()
+        if (ctx.speech) return hasCode && (tellsNotToShare || delivers)
+        // A text with a code, no link, no number to call and no "pass it on": a code sent to you.
+        val callsSomeone = PhoneAnalyzer.extract(ctx.original).isNotEmpty()
+        return (hasCode && !callsSomeone) || tellsNotToShare
+    }
+
+    /** [term] occurs in [text] at least once without "ห้าม / อย่า / ไม่" right before it. */
+    private fun unNegated(text: String, term: String): Boolean {
+        var i = text.indexOf(term)
+        while (i >= 0) {
+            val before = text.substring(maxOf(0, i - 6), i)
+            if (NEGATIONS.none { before.endsWith(it) }) return true
+            i = text.indexOf(term, i + 1)
+        }
+        return false
     }
 
     // ------------------------------------------------------------------ phones
@@ -337,6 +369,7 @@ class ScamAnalyzer(
     }
 
     companion object {
+        private val NEGATIONS = listOf("ห้าม", "อย่า", "ไม่", "ไม่ต้อง", "ไม่ควร")
         /** The caller presents as an official body or as a step in a legal process. */
         private val OFFICIAL_CLAIM = setOf("authority", "call_transfer", "identity_misuse")
         private val SCREEN_SHARE_PARTNERS = setOf(
@@ -349,6 +382,9 @@ class ScamAnalyzer(
         )
         private val APPROVE_CONTEXT = listOf("ยกเลิกรายการ", "เจ้าหน้าที่", "คืนเงิน", "เงินคืน")
         private val ONLINE_CONTACT = listOf("ไลน์", "ลิงก์", "เพิ่มเพื่อน", "line")
+        private val BAIT_RULES = setOf("loan", "prize_refund", "job_scam", "investment", "gambling")
+        /** Words that telco cashback and loan bills use every day. */
+        private val WEAK_BAIT = setOf("เงินคืน", "คืนเงิน", "สินเชื่อ", "เงินกู้")
 
         const val SUSPICIOUS_THRESHOLD = 30
         const val DANGEROUS_THRESHOLD = 60

@@ -20,3 +20,10 @@ dependencies {
     api(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)
 }
+
+// Optional: `-PrealSms=<dir>` runs RealSmsEvaluation on a local copy of a real-SMS corpus
+// (not stored in this repository; see docs/evaluation).
+tasks.test {
+    systemProperty("realSms", (findProperty("realSms") ?: "").toString())
+    systemProperty("realSmsOut", (findProperty("realSmsOut") ?: "").toString())
+}

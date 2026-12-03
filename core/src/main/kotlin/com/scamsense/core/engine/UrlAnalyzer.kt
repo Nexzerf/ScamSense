@@ -88,7 +88,8 @@ object UrlAnalyzer {
         return ParsedUrl(token, scheme, host, path, hasUserInfo)
     }
 
-    fun analyze(url: ParsedUrl): Analysis {
+    /** [standalone]: the user is checking just this link (a short link there is a warning by itself). */
+    fun analyze(url: ParsedUrl, standalone: Boolean = false): Analysis {
         val signals = mutableListOf<RiskSignal>()
         var block = false
         val host = url.host
@@ -111,7 +112,9 @@ object UrlAnalyzer {
         val registrable = registrableDomain(host)
         if (registrable in KnowledgeBase.urlShorteners || host in KnowledgeBase.urlShorteners) {
             signals += RiskSignal(SignalCategory.LINK, "ลิงก์ย่อ ซ่อนปลายทางจริง",
-                "ลิงก์ย่อทำให้มองไม่เห็นว่าจะพาไปเว็บไหน มิจฉาชีพนิยมใช้มาก", 30, display)
+                // 20: not "suspicious" on its own (shops use short links too, measured on real SMS),
+                // but with any other sign (a prize, gambling, urgency) it is.
+                "ลิงก์ย่อทำให้มองไม่เห็นว่าจะพาไปเว็บไหน มิจฉาชีพนิยมใช้มาก", if (standalone) 30 else 20, display)
         }
         val tld = host.substringAfterLast('.')
         if (tld in KnowledgeBase.suspiciousTlds) {
