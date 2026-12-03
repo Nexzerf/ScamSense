@@ -50,7 +50,8 @@ data class AppSettings(
     // ---- Live in-call listening (Shizuku + on-device speech recognition) ----
     val liveGuardEnabled: Boolean = false,
     val liveAutoHangUp: Boolean = true,
-    val liveModel: String = "thai",
+    /** New installs: Thai Zipformer ("เร็วมาก"); [WhisperModel.byId] falls back where it cannot run. */
+    val liveModel: String = "zipformer",
     // ---- After a scam-like call: warn when a banking app is opened (needs Usage access)
     val transferGuard: Boolean = true,
     /** Check incoming SMS / chat messages from their notifications (needs notification access). */

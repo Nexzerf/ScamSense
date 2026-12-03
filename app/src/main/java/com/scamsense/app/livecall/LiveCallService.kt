@@ -31,6 +31,7 @@ import com.scamsense.app.data.withBlocked
 import com.scamsense.core.engine.RiskLevel
 import com.scamsense.core.engine.TextNormalizer
 import com.scamsense.core.live.LiveCallMonitor
+import com.scamsense.core.live.LiveCallStats
 import com.scamsense.core.live.SpeechChunker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -44,6 +45,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
@@ -52,7 +54,7 @@ import java.util.Locale
  * up — as soon as the conversation matches a scam script.
  *
  * Pipeline: shell-uid helper process via Shizuku (VOICE_DOWNLINK PCM) → pipe → [SpeechChunker] →
- * whisper.cpp (Thai, on device) → [LiveCallMonitor] (same engine as the app) → action.
+ * speech-to-text (Thai Zipformer or Whisper, on device) → [LiveCallMonitor] (same engine as the app) → action.
  * Audio is never written to storage; only the final verdict and a masked transcript
  * preview are kept in the encrypted history.
  */
@@ -74,7 +76,7 @@ class LiveCallService : Service() {
     private val phase = CallPhaseTracker()
     private var watching = false
     @Volatile private var finished = false
-    /** Whisper is CPU-heavy: give it its own thread so it never starves other coroutines. */
+    /** Speech-to-text is CPU-heavy: give it its own thread so it never starves other coroutines. */
     private val sttDispatcher = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
         Thread(r, "OnTumMai-STT").apply { priority = Thread.NORM_PRIORITY - 1 }
     }.asCoroutineDispatcher()
@@ -90,6 +92,12 @@ class LiveCallService : Service() {
     @Volatile private var alertPhase = ScamAlert.Phase.WARNING
     /** The speech model, loaded while the phone rings so listening starts the moment it is answered. */
     private var preload: kotlinx.coroutines.Deferred<SpeechToText?>? = null
+    /** Timing of this call, written to the diagnostics log when it ends. */
+    private var stats: LiveCallStats? = null
+    private var statsModel = ""
+
+    /** A finished utterance and when the speaker stopped (for the "behind the caller" timing). */
+    private class Utterance(val pcm: FloatArray, val endedAt: Long)
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -199,20 +207,26 @@ class LiveCallService : Service() {
             switchJob = scope.launch(Dispatchers.IO) { switchSourceIfSilent(audioStream) }
         }
 
-        // Keep at most two utterances queued: if transcription falls behind, prefer fresh speech.
-        val utterances = Channel<FloatArray>(2, BufferOverflow.DROP_OLDEST)
+        val callStats = LiveCallStats().also { stats = it; statsModel = model.id }
+        // If transcription falls behind, utterances wait here and are decoded together (see
+        // LiveCallStats.join); only a very long backlog drops the oldest.
+        val utterances = Channel<Utterance>(UTTERANCE_QUEUE, BufferOverflow.DROP_OLDEST)
+        // Fast engine only: a look at a long sentence while it is still being spoken, so a
+        // warning does not wait for the caller to pause. Newest look wins; finished speech first.
+        val looks = model.engine == WhisperModel.Engine.ZIPFORMER
+        val partials = Channel<FloatArray>(Channel.CONFLATED)
         captureJob = scope.launch(Dispatchers.IO) {
             val chunker = SpeechChunker(sampleRate = SAMPLE_RATE)
             var current: ShellAudio.Stream = audioStream
             while (isActive) {
-                readPcm(current, chunker, utterances)
+                readPcm(current, chunker, utterances, if (looks) partials else null, callStats)
                 // The stream ended: either the call is over, or the source was switched.
                 val next = replacement?.takeIf { !finished }?.let { r -> withTimeoutOrNull(SWITCH_WAIT_MS) { r.await() } }
                 replacement = null
                 if (next == null || finished) break
                 current = next
             }
-            chunker.flush()?.let { utterances.trySend(it) }
+            chunker.flush()?.let { callStats.heard(); utterances.trySend(Utterance(it, System.currentTimeMillis())) }
             utterances.close()
         }
         sttJob = scope.launch(sttDispatcher) {
@@ -223,24 +237,58 @@ class LiveCallService : Service() {
                 return@launch
             }
             whisper.use { w ->
-                for (pcm in utterances) {
-                    val text = w.transcribe(com.scamsense.core.live.AudioLevel.normalize(pcm))
-                    if (text.isNotBlank()) {
-                        val u = monitor.onTranscript(text)
-                        // Show what was heard while nothing is wrong: proof that listening works.
-                        if (u.action == LiveCallMonitor.Action.NONE && monitor.latest?.level != RiskLevel.DANGEROUS &&
-                            hangUpJob == null
-                        ) notifyStatus("ได้ยินล่าสุด: \u201c${TextNormalizer.preview(text, 80)}\u201d", RiskLevel.SAFE, false)
-                        onUpdate(u)
+                var held: Utterance? = null
+                while (true) {
+                    // Finished utterances always go first (select prefers the first clause).
+                    val first: Utterance? = held
+                    held = null
+                    val got: Any = first ?: select<Any> {
+                        utterances.onReceiveCatching { r -> r.getOrNull() ?: Unit }
+                        partials.onReceive { it }
+                    }
+                    when (got) {
+                        is Utterance -> {
+                            partials.tryReceive() // a look at the sentence that just finished is stale
+                            // Whatever queued meanwhile is decoded with it, up to MAX_BATCH_SAMPLES.
+                            val batch = arrayListOf(got)
+                            var size = got.pcm.size
+                            while (true) {
+                                val more = utterances.tryReceive().getOrNull() ?: break
+                                if (size + more.pcm.size > MAX_BATCH_SAMPLES) { held = more; break }
+                                batch += more; size += more.pcm.size
+                            }
+                            val t0 = System.currentTimeMillis()
+                            val pcm = LiveCallStats.join(batch.map { it.pcm }, BATCH_GAP_SAMPLES)
+                            val text = w.transcribe(com.scamsense.core.live.AudioLevel.normalize(pcm))
+                            val now = System.currentTimeMillis()
+                            callStats.decoded(batch.size, now - t0, now - got.endedAt)
+                            if (text.isNotBlank()) handle(monitor.onTranscript(text), text, callStats)
+                        }
+                        is FloatArray -> {
+                            val text = w.transcribe(com.scamsense.core.live.AudioLevel.normalize(got))
+                            callStats.partial()
+                            if (text.isNotBlank()) handle(monitor.onPartial(text), text, callStats)
+                        }
+                        else -> break // no more speech: the call ended
                     }
                 }
             }
         }
     }
 
+    private fun handle(u: LiveCallMonitor.Update, text: String, callStats: LiveCallStats) {
+        callStats.action(u.action)
+        // Show what was heard while nothing is wrong: proof that listening works.
+        if (u.action == LiveCallMonitor.Action.NONE && monitor.latest?.level != RiskLevel.DANGEROUS &&
+            hangUpJob == null
+        ) notifyStatus("ได้ยินล่าสุด: \u201c${TextNormalizer.preview(text, 80)}\u201d", RiskLevel.SAFE, false)
+        onUpdate(u)
+    }
+
     /** Reads 16-bit little-endian PCM until the stream ends, feeding finished utterances on. */
     private fun kotlinx.coroutines.CoroutineScope.readPcm(
-        stream: ShellAudio.Stream, chunker: SpeechChunker, utterances: Channel<FloatArray>,
+        stream: ShellAudio.Stream, chunker: SpeechChunker, utterances: Channel<Utterance>,
+        partials: Channel<FloatArray>?, callStats: LiveCallStats,
     ) {
         val bytes = ByteArray(3_200)
         val shorts = ShortArray(bytes.size / 2 + 1)
@@ -256,7 +304,9 @@ class LiveCallService : Service() {
                 while (i + 1 < n) { shorts[count++] = ((bytes[i + 1].toInt() shl 8) or (bytes[i].toInt() and 0xff)).toShort(); i += 2 }
                 if (i < n) carry = bytes[i].toInt() and 0xff
                 if (peak < SILENCE_PEAK) for (k in 0 until count) { val a = kotlin.math.abs(shorts[k].toInt()); if (a > peak) peak = a }
-                chunker.feed(shorts, count).forEach { utterances.trySend(it) }
+                val done = chunker.feed(shorts, count)
+                for (u in done) { callStats.heard(); utterances.trySend(Utterance(u, System.currentTimeMillis())) }
+                if (partials != null && done.isEmpty()) chunker.duePartial(PARTIAL_EVERY_MS)?.let { partials.trySend(it) }
             }
         } catch (_: java.io.IOException) {
             // helper closed the pipe (call ended, or the source was switched)
@@ -403,6 +453,7 @@ class LiveCallService : Service() {
             runCatching { stream?.close() }
             // Let the last utterances finish transcribing so the verdict is complete.
             withTimeoutOrNull(FINAL_STT_TIMEOUT_MS) { captureJob?.join(); sttJob?.join() }
+            stats?.let { com.scamsense.app.livecall.adb.AdbLog.add(it.summary(statsModel)) }
             saveResult()
             unregisterCallState()
             tts?.shutdown()
@@ -569,6 +620,13 @@ class LiveCallService : Service() {
         private const val SILENCE_CHECK_MS = 12_000L
         private const val SOURCE_SWITCH_MS = 3_000L
         private const val SWITCH_WAIT_MS = 35_000L
+        /** About a minute of speech can wait for a slow recogniser before the oldest is dropped. */
+        private const val UTTERANCE_QUEUE = 16
+        /** One decode joins queued utterances up to 28 s (Whisper's window is 30 s). */
+        private const val MAX_BATCH_SAMPLES = SAMPLE_RATE * 28
+        private const val BATCH_GAP_SAMPLES = SAMPLE_RATE / 5
+        /** A long sentence is looked at every 1.5 s while it is still being spoken (fast engine). */
+        private const val PARTIAL_EVERY_MS = 1_500
         /**
          * A blocked downlink is digital silence (all zeros). A working one carries line noise even
          * while the caller says nothing, so a silent caller does not trigger a switch.

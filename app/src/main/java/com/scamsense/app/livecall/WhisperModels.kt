@@ -53,8 +53,12 @@ enum class WhisperModel(
     enum class Engine { WHISPER, ZIPFORMER }
 
     companion object {
-        /** Older ids ("base", "small": generic Whisper) fall back to the fast Thai model. */
-        fun byId(id: String) = entries.firstOrNull { it.id == id } ?: FAST
+        /**
+         * Older ids ("base", "small": generic Whisper) fall back to the fast Thai model, and so
+         * does Zipformer on a phone that cannot run it (not ARM).
+         */
+        fun byId(id: String) = entries.firstOrNull { it.id == id }
+            ?.takeIf { it.engine != Engine.ZIPFORMER || ZipformerEngine.isAvailable } ?: FAST
 
         /** Thai Zipformer where it runs (fast and accurate on every phone), else by RAM. */
         fun recommended(context: Context): WhisperModel {

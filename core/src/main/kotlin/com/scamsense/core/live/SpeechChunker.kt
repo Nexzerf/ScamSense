@@ -60,6 +60,23 @@ class SpeechChunker(
         return out
     }
 
+    /** Length of the utterance still being spoken at the last [duePartial] (ms). */
+    private var lastPartialMs = 0
+
+    /**
+     * A copy of the utterance still being spoken, once it holds at least [minSpeechMs] of speech
+     * and has grown by [everyMs] since the last copy; otherwise null. Lets a fast recogniser
+     * look at a long sentence before the speaker pauses (the finished utterance still comes
+     * from [feed]). Call after each [feed].
+     */
+    fun duePartial(everyMs: Int = 1_500, minSpeechMs: Int = 1_000): FloatArray? {
+        if (!inSpeech) return null
+        val length = segment.size * frameMs
+        if (speechFrames * frameMs < minSpeechMs || length - lastPartialMs < everyMs) return null
+        lastPartialMs = length
+        return toFloats()
+    }
+
     /** Call when the stream ends (call hung up) to flush a final utterance. */
     fun flush(): FloatArray? = emit(force = true)
 
@@ -95,20 +112,22 @@ class SpeechChunker(
     @Suppress("UNUSED_PARAMETER")
     private fun emit(force: Boolean, keepOverlap: Boolean = false): FloatArray? {
         val enoughSpeech = speechFrames * frameMs >= minSpeechMs
-        val result = if (segment.isNotEmpty() && enoughSpeech) {
-            val total = segment.sumOf { it.size }
-            FloatArray(total).also { f ->
-                var p = 0
-                for (fr in segment) for (s in fr) f[p++] = s / 32768f
-            }
-        } else null
+        val result = if (segment.isNotEmpty() && enoughSpeech) toFloats() else null
         val keep = if (keepOverlap) segment.takeLast(overlapMs / frameMs) else emptyList()
         segment.clear()
         segment.addAll(keep)
         speechFrames = 0
         silenceFrames = 0
+        lastPartialMs = 0
         inSpeech = keepOverlap && keep.isNotEmpty()
         return result
+    }
+
+    private fun toFloats(): FloatArray {
+        val f = FloatArray(segment.sumOf { it.size })
+        var p = 0
+        for (fr in segment) for (s in fr) f[p++] = s / 32768f
+        return f
     }
 
     private fun rms(frame: ShortArray): Double {

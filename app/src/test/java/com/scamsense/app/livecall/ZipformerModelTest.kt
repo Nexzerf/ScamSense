@@ -74,7 +74,9 @@ class ZipformerModelTest {
 
     @Test fun zipformerIsListedFirstAndOnlyRunsWithItsEngine() {
         assertEquals(WhisperModel.TURBO, WhisperModel.entries.first())
-        assertEquals(WhisperModel.Engine.ZIPFORMER, WhisperModel.byId("zipformer").engine)
+        // The default for new installs; a phone that cannot run it (here: the JVM) gets Whisper.
+        assertEquals("zipformer", com.scamsense.app.data.AppSettings().liveModel)
+        assertEquals(if (ZipformerEngine.isAvailable) WhisperModel.TURBO else WhisperModel.FAST, WhisperModel.byId("zipformer"))
         assertEquals(WhisperModel.FAST, WhisperModel.byId("thai"))
     }
 }

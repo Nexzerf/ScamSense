@@ -264,7 +264,22 @@ fun LiveGuardSection(
             // Which size suits this phone (by RAM); a heavier pick gets a plain warning.
             val ram = remember { WhisperModel.ramGb(context) }
             val best = remember { WhisperModel.recommended(context) }
-            if (ram > 0) Text(
+            if (model.engine == WhisperModel.Engine.WHISPER && best.engine == WhisperModel.Engine.ZIPFORMER) {
+                // Whisper decodes in 30-second windows: on a phone it can run far behind the
+                // caller, so a warning may come a minute late. Say so plainly and offer the switch.
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "รุ่น \"${model.short}\" แปลงเสียงช้า อาจเตือนช้าไปเป็นนาที แนะนำ \"${best.short}\" ซึ่งเตือนได้ตั้งแต่ปลายสายยังพูดไม่จบประโยค",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+                Spacer(Modifier.height(6.dp))
+                BigOutlinedButton(
+                    "เปลี่ยนเป็นรุ่น \"${best.short}\"",
+                    icon = Icons.Rounded.Hearing,
+                    onClick = { onUpdate { it.copy(liveModel = best.id) } },
+                )
+            } else if (ram > 0) Text(
                 if (model.minRamGb > ram) "เครื่องนี้ RAM ~$ram GB รุ่นนี้อาจช้าเกินไประหว่างคุย แนะนำ \"${best.short}\""
                 else "แนะนำสำหรับเครื่องนี้ (RAM ~$ram GB): \"${best.short}\"",
                 style = MaterialTheme.typography.bodySmall,

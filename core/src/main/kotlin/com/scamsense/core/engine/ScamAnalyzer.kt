@@ -160,6 +160,23 @@ class ScamAnalyzer(
                 "การกดยืนยันคือการอนุมัติให้เงินออกจากบัญชีของคุณเอง", 20)
             block = true
         }
+        val claimsOfficial = hitIds.any { it in OFFICIAL_CLAIM }
+        if (claimsOfficial && hitIds.any { it in setOf("money_transfer", "pay_to_withdraw") }) {
+            signals += RiskSignal(SignalCategory.MONEY, "อ้างเป็นเจ้าหน้าที่แล้วให้โอนเงิน",
+                "หน่วยงานจริงไม่โทรมาให้โอนเงิน ไม่ว่าจะเรียกว่าค่าปรับ ภาษี หรือค่าตรวจสอบ", 20)
+        }
+        if ("asset_probe" in hitIds && (claimsOfficial || "threat_legal" in hitIds)) {
+            signals += RiskSignal(SignalCategory.SENSITIVE_INFO, "อ้างเป็นเจ้าหน้าที่แล้วถามยอดเงิน",
+                "นี่คือขั้นตอนก่อนหลอกให้โอนเงินของแก๊งคอลเซ็นเตอร์ ให้วางสายแล้วโทร 1441", 20)
+        }
+        if ("identity_misuse" in hitIds && hitIds.any { it in setOf("authority", "call_transfer", "threat_legal") }) {
+            signals += RiskSignal(SignalCategory.THREAT, "ขู่ว่าพัวพันคดี แล้วอ้างตำรวจหรือการให้ปากคำ",
+                "บทพูดเดียวกับแก๊งคอลเซ็นเตอร์ ตำรวจจริงส่งหมายเรียกเป็นหนังสือ", 15)
+        }
+        if ("loan" in hitIds && "money_transfer" in hitIds) {
+            signals += RiskSignal(SignalCategory.MONEY, "เงินกู้ที่ต้องจ่ายเงินก่อน",
+                "สินเชื่อจริงหักค่าธรรมเนียมจากยอดที่อนุมัติ ไม่ให้โอนไปก่อน", 20)
+        }
         if ("welfare_bait" in hitIds && (urls.isNotEmpty() || ONLINE_CONTACT.any { ctx.compact.contains(it) })) {
             signals += RiskSignal(SignalCategory.IMPERSONATION, "อ้างสวัสดิการผู้สูงอายุแล้วให้ติดต่อทางไลน์หรือลิงก์",
                 "เบี้ยยังชีพจริงลงทะเบียนที่ อบต. หรือเทศบาลเท่านั้น", 20)
@@ -320,6 +337,8 @@ class ScamAnalyzer(
     }
 
     companion object {
+        /** The caller presents as an official body or as a step in a legal process. */
+        private val OFFICIAL_CLAIM = setOf("authority", "call_transfer", "identity_misuse")
         private val SCREEN_SHARE_PARTNERS = setOf(
             "bank_brand", "money_transfer", "prize_refund", "authority", "safe_account", "credentials", "identity", "secrecy",
         )

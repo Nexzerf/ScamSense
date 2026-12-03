@@ -27,6 +27,8 @@ class LiveCallMonitor(
     private val autoHangUp: Boolean = true,
     private val windowLines: Int = 12,
     private val confirmations: Int = 2,
+    /** Caution as soon as the caller claims to be an official body (calls from unknown numbers). */
+    private val earlyCaution: Boolean = true,
 ) {
     enum class Action { NONE, CAUTION, WARN, HANG_UP }
 
@@ -49,21 +51,46 @@ class LiveCallMonitor(
         lastResult = result
         val dangerous = result.level == RiskLevel.DANGEROUS
         dangerStreak = if (dangerous) dangerStreak + 1 else 0
-        val wanted = when {
-            autoHangUp && (result.shouldBlock || dangerStreak >= confirmations) -> Action.HANG_UP
-            result.shouldBlock || dangerous -> Action.WARN
-            result.level == RiskLevel.SUSPICIOUS -> Action.CAUTION
-            else -> Action.NONE
-        }
-        return if (wanted.ordinal > escalation.ordinal) {
+        return escalate(decide(result, dangerStreak >= confirmations), result)
+    }
+
+    /**
+     * An early look at the utterance still being spoken (see SpeechChunker.partial): checked
+     * together with the recent lines, so a warning does not wait for the speaker to pause.
+     * It is not kept in the transcript and does not count towards the confirmations for
+     * hanging up; a block-level pattern still acts at once.
+     */
+    fun onPartial(raw: String): Update {
+        val text = clean(raw) ?: return Update(Action.NONE, lastResult)
+        val window = (lines.takeLast(windowLines - 1) + text).joinToString(" ")
+        val result = (analyzer.analyze(CheckType.MESSAGE, window, speech = true) as? AnalysisOutcome.Success)?.result
+            ?: return Update(Action.NONE, lastResult)
+        return escalate(decide(result, confirmed = false), result)
+    }
+
+    private fun decide(result: RiskResult, confirmed: Boolean): Action = when {
+        autoHangUp && (result.shouldBlock || confirmed) -> Action.HANG_UP
+        result.shouldBlock || result.level == RiskLevel.DANGEROUS -> Action.WARN
+        result.level == RiskLevel.SUSPICIOUS -> Action.CAUTION
+        // An unknown caller who says they are the police, a government office, or that you are
+        // part of a case: say so at once, before the script reaches money (a gentle caution).
+        earlyCaution && result.signals.any { it.weight > 0 && it.title in EARLY_CAUTION_TITLES } -> Action.CAUTION
+        else -> Action.NONE
+    }
+
+    private fun escalate(wanted: Action, result: RiskResult): Update =
+        if (wanted.ordinal > escalation.ordinal) {
             escalation = wanted
             Update(wanted, result)
         } else {
             Update(Action.NONE, result)
         }
-    }
 
     companion object {
+        private val EARLY_CAUTION_TITLES: Set<String> = com.scamsense.core.engine.KnowledgeBase.rules
+            .filter { it.id in setOf("authority", "identity_misuse", "call_transfer", "threat_legal") }
+            .map { it.title }.toSet()
+
         /**
          * Whisper sometimes "hears" captions or music tags in silence or noise. Those lines
          * are dropped so they can neither trigger nor dilute a decision.
@@ -73,13 +100,22 @@ class LiveCallMonitor(
             "กดติดตาม", "subscribe", "โปรดติดตามตอนต่อไป",
         )
 
+        /** Letters allowed around a caption tag (e.g. "กดติดตามด้วยนะคะ") for the line still to count as one. */
+        private const val HALLUCINATION_SLACK = 10
+
         fun clean(raw: String): String? {
             var t = TextNormalizer.sanitizeInput(raw)
             // Remove bracketed annotations: [เพลง], (เสียงดนตรี), *music*
             t = t.replace(Regex("""\[[^\]]{0,40}]|\([^)]{0,40}\)|\*[^*]{0,40}\*"""), " ").trim()
             if (TextNormalizer.compact(TextNormalizer.normalize(t)).length < 2) return null
-            val lower = t.lowercase()
-            if (HALLUCINATIONS.any { lower.contains(it) }) return null
+            // Only when the line is (almost) nothing but the tag: "กดติดตาม" is also part of task-job
+            // scams ("กดติดตามช่องได้ครั้งละ 50 บาท"), which must not be thrown away.
+            val compact = TextNormalizer.compact(TextNormalizer.normalize(t))
+            if (HALLUCINATIONS.any { h ->
+                    val hc = TextNormalizer.compact(TextNormalizer.normalize(h))
+                    compact.contains(hc) && compact.length <= hc.length + HALLUCINATION_SLACK
+                }
+            ) return null
             return t.take(500)
         }
     }

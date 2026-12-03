@@ -67,9 +67,47 @@ class LiveCallTest {
         assertNull(LiveCallMonitor.clean("[เพลง]"))
         assertNull(LiveCallMonitor.clean("ซับไตเติ้ลโดย ..."))
         assertEquals("ขอรหัสหน่อย", LiveCallMonitor.clean("(เสียงดนตรี) ขอรหัสหน่อย"))
+        assertNull(LiveCallMonitor.clean("กดติดตามด้วยนะคะ"))
+        // A task-job scam line that happens to contain the caption phrase is kept.
+        assertEquals("งานเสริม แค่กดติดตามช่องยูทูบ ได้ครั้งละห้าสิบบาท",
+            LiveCallMonitor.clean("งานเสริม แค่กดติดตามช่องยูทูบ ได้ครั้งละห้าสิบบาท"))
+    }
+
+    @Test fun partialSentenceWarnsBeforeTheSpeakerPauses() {
+        val m = LiveCallMonitor(autoHangUp = true)
+        assertEquals(Action.NONE, m.onTranscript("สวัสดีครับ").action)
+        // Mid-sentence: the warning comes now, not when the sentence ends.
+        val early = m.onPartial("ขอรหัส OTP ที่ส่งไปทาง SMS ด่วนครับ")
+        assertTrue(early.action == Action.WARN || early.action == Action.HANG_UP)
+        // The finished sentence does not fire the same level again.
+        assertTrue(m.onTranscript("ขอรหัส OTP ที่ส่งไปทาง SMS ด่วนครับ บัญชีคุณจะถูกระงับ").action.ordinal != early.action.ordinal)
+    }
+
+    @Test fun partialsAreNotKeptAndDoNotConfirmAHangUp() {
+        val m = LiveCallMonitor(autoHangUp = true)
+        val line = "ผมโทรจากสถานีตำรวจครับ บัญชีของคุณพัวพันคดีฟอกเงิน"
+        assertEquals(Action.WARN, m.onPartial(line).action)
+        // Several looks at one unfinished sentence are not "dangerous twice in a row".
+        assertEquals(Action.NONE, m.onPartial(line).action)
+        assertEquals(Action.NONE, m.onPartial(line).action)
+        assertTrue(m.transcript.isEmpty())
     }
 
     // ------------------------------------------------------------------ chunker
+
+    @Test fun longSentenceGivesPartialsWhileStillSpoken() {
+        val c = SpeechChunker(maxSegmentMs = 7_000)
+        var partials = 0
+        // 5 s of continuous speech, fed in 100 ms reads like the phone does.
+        val speech = syllables(5_000)
+        for (k in 0 until 50) {
+            assertTrue(c.feed(speech.copyOfRange(k * 1_600, (k + 1) * 1_600)).isEmpty())
+            if (c.duePartial() != null) partials++
+        }
+        assertTrue("got $partials", partials in 2..3)
+        assertEquals(1, c.feed(silence(800)).size)
+        assertNull(c.duePartial())
+    }
 
     private fun tone(ms: Int, amp: Double = 8000.0) =
         ShortArray(16 * ms) { (amp * sin(2 * PI * 300 * it / 16_000.0)).toInt().toShort() }
