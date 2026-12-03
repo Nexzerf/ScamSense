@@ -17,6 +17,7 @@ import com.scamsense.core.calls.CallGuard
 
 object CallNotifications {
     private const val CHANNEL_ID = "call_guard"
+    const val ACTION_OPEN_BLOCKED = "com.scamsense.app.action.OPEN_BLOCKED"
     const val ACTION_CHECK_CALL = "com.scamsense.app.action.CHECK_CALL"
 
     fun ensureChannel(context: Context) {
@@ -39,14 +40,18 @@ object CallNotifications {
     fun show(context: Context, decision: CallGuard.Decision) {
         if (!canPost(context)) return
         ensureChannel(context)
+        // A blocked call opens the block list (to see it, or unblock someone known);
+        // anything else opens the voice check.
+        val blocked = decision.action == CallGuard.Action.BLOCK
         val open = Intent(context, MainActivity::class.java)
-            .setAction(ACTION_CHECK_CALL)
+            .setAction(if (blocked) ACTION_OPEN_BLOCKED else ACTION_CHECK_CALL)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pi = PendingIntent.getActivity(
-            context, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            context, if (blocked) 1 else 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val body = when (decision.action) {
             CallGuard.Action.ALLOW_WITH_WARNING -> "${decision.detail}\nแตะเพื่อเล่าให้ OnTumMai ช่วยตรวจ"
+            CallGuard.Action.BLOCK -> "${decision.detail}\nแตะเพื่อดูเบอร์ที่บล็อก"
             else -> decision.detail
         }
         val n = NotificationCompat.Builder(context, CHANNEL_ID)

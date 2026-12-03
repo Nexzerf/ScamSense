@@ -45,7 +45,7 @@ class CallBackGuardTest {
 
     @Test fun autoBlockAddsNewNumbersOnce_andSkipsOfficialOnes() {
         val s = AppSettings(blockedNumbers = listOf("02-123-4567"))
-            .withBlocked(listOf("021234567", "0899999999", "1441", "02-888-8888", "+66899999999"))
+            .withBlocked(listOf("021234567", "0899999999", "1441", "02-888-8888", "+66899999999"), com.scamsense.app.data.BlockSource.MESSAGE)
         assertEquals(listOf("02-123-4567", "0899999999"), s.blockedNumbers)
         assertTrue(CallBackGuard.isScamNumber("0899999999", s.blockedNumbers))
     }

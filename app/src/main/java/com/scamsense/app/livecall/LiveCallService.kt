@@ -477,7 +477,7 @@ class LiveCallService : Service() {
         if (settings.saveHistory) container.historyRepository.add(saved)
         // A confirmed scammer: block their next call, and calling them back (CallBackGuard).
         if (saved.level == RiskLevel.DANGEROUS && settings.autoBlockScamNumbers && caller.any { it.isDigit() }) {
-            container.settingsRepository.update { it.withBlocked(listOf(caller)) }
+            container.settingsRepository.update { it.withBlocked(listOf(caller), com.scamsense.app.data.BlockSource.LIVE_CALL) }
         }
         if (saved.level != RiskLevel.SAFE) {
             // The half hour after the call is when the money moves: keep watching from now.

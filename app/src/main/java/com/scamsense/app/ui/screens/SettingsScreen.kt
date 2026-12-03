@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.PhoneDisabled
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Block
@@ -96,6 +97,7 @@ fun SettingsScreen(
     onSaved: (String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenCallGuard: () -> Unit = {},
+    onOpenBlocked: () -> Unit = {},
     messageAccessOverride: Boolean? = null,
 ) {
     var name by rememberSaveable { mutableStateOf(settings.caregiverName) }
@@ -367,21 +369,15 @@ fun SettingsScreen(
             }
         }
 
-        if (settings.blockedNumbers.isNotEmpty()) {
-            Group("เบอร์ที่รายงานไว้ (${settings.blockedNumbers.size})", index = 6) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    settings.blockedNumbers.forEach { n ->
-                        InputChip(
-                            selected = false,
-                            onClick = { onUpdate { s -> s.copy(blockedNumbers = s.blockedNumbers - n) } },
-                            label = { Text(n, style = MaterialTheme.typography.labelLarge) },
-                            trailingIcon = { Icon(Icons.Rounded.Close, contentDescription = "ลบเบอร์ $n", Modifier.size(18.dp)) },
-                            shape = RoundedCornerShape(22.dp),
-                            modifier = Modifier.heightIn(min = 44.dp),
-                        )
-                    }
-                }
-            }
+        Group("เบอร์ที่บล็อก (${settings.blockedNumbers.size})", index = 6) {
+            Text(
+                if (settings.blockedNumbers.isEmpty()) "ยังไม่มีเบอร์ที่บล็อก เพิ่มเบอร์เองได้ หรือแอปจะเพิ่มให้เมื่อจับมิจฉาชีพได้"
+                else "ดูว่าบล็อกเบอร์ไหนไว้ เมื่อไหร่ เพราะอะไร และสายที่ถูกบล็อก",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            com.scamsense.app.ui.components.BigOutlinedButton(
+                "ดูเบอร์ที่บล็อก / ปลดบล็อก", icon = Icons.Rounded.PhoneDisabled, onClick = onOpenBlocked,
+            )
         }
 
         // ---------------------------------------------------------------- privacy

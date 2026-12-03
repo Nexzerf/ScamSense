@@ -7,6 +7,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.scamsense.app.data.AppSettings
+import com.scamsense.app.data.BlockSource
+import com.scamsense.app.data.BlockedEntry
+import com.scamsense.app.data.restoreBlocked
+import com.scamsense.app.data.withBlocked
+import com.scamsense.app.data.withoutBlocked
 import com.scamsense.app.data.AssistantClient
 import com.scamsense.core.api.CallRecordDto
 import com.scamsense.core.engine.AnalysisOutcome
@@ -34,6 +39,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
 
     val settings: StateFlow<AppSettings> = container.settingsRepository.settings
     val history: StateFlow<List<RiskResult>> = container.historyRepository.items
+    val blockedCalls: StateFlow<List<com.scamsense.app.data.BlockedCall>> = container.blockedCallLog.items
 
     private val _startup = MutableStateFlow(StartupState())
     val startup: StateFlow<StartupState> = _startup.asStateFlow()
@@ -58,6 +64,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private val _appScan = Channel<Unit>(Channel.CONFLATED)
     val appScanRequests = _appScan.receiveAsFlow()
     fun requestAppScan() { _appScan.trySend(Unit) }
+    private val _blockedList = Channel<Unit>(Channel.CONFLATED)
+    val blockedListRequests = _blockedList.receiveAsFlow()
+    fun requestBlockedList() { _blockedList.trySend(Unit) }
 
     // ---- AI call assistant ----
     private val _assistantCalls = MutableStateFlow<List<CallRecordDto>>(emptyList())
@@ -97,6 +106,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         runCatching { container.settingsRepository.load() }
         step(0.4f, "กำลังโหลดประวัติการตรวจ…")
         runCatching { container.historyRepository.load() }
+        runCatching { container.blockedCallLog.load() }
         step(0.7f, "กำลังเตรียมฐานข้อมูลกลโกง…")
         withContext(Dispatchers.Default) { runCatching { container.analyzer.warmUp() } }
         step(1f, "พร้อมปกป้องคุณแล้ว")
@@ -189,10 +199,18 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch { container.settingsRepository.update(transform) }
     }
 
-    fun blockNumber(display: String) = updateSettings { s ->
-        val digits = display.filter { it.isDigit() || it == '+' }
-        if (digits.isEmpty() || s.blockedNumbers.any { it.filter { c -> c.isDigit() || c == '+' } == digits }) s
-        else s.copy(blockedNumbers = (s.blockedNumbers + display).takeLast(200))
+    /** "Block this number" on a check result. */
+    fun blockNumber(display: String) = updateSettings { it.withBlocked(listOf(display), BlockSource.CHECK) }
+
+    /** Typed in on the block list screen; the screen checks [BlockList.addError] first. */
+    fun addBlockedNumber(number: String) = updateSettings { it.withBlocked(listOf(number), BlockSource.MANUAL) }
+
+    fun unblockNumber(number: String) = updateSettings { it.withoutBlocked(number) }
+
+    fun restoreBlockedNumber(entry: BlockedEntry) = updateSettings { it.restoreBlocked(entry) }
+
+    fun clearBlockedCalls() {
+        viewModelScope.launch { container.blockedCallLog.clear() }
     }
 
     fun deleteHistoryItem(analyzedAt: Long) {

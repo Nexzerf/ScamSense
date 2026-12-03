@@ -94,6 +94,7 @@ object Routes {
     const val CALL_GUARD = "callguard"
     const val CALL_LOG = "calllog"
     const val APP_SCAN = "appscan"
+    const val BLOCKED = "blocked"
     fun check(type: CheckType, voice: Boolean = false) = "check/${type.name}?voice=$voice"
 }
 
@@ -155,6 +156,9 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
     }
     LaunchedEffect(Unit) {
         vm.appScanRequests.collect { nav.navigate(Routes.APP_SCAN) { popUpTo(Routes.HOME); launchSingleTop = true } }
+    }
+    LaunchedEffect(Unit) {
+        vm.blockedListRequests.collect { nav.navigate(Routes.BLOCKED) { popUpTo(Routes.HOME); launchSingleTop = true } }
     }
     LaunchedEffect(assistantMessage) {
         assistantMessage?.let { toast(it); vm.clearAssistantMessage() }
@@ -261,6 +265,7 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
                 SettingsScreen(
                     settings = settings, onUpdate = vm::updateSettings, onSaved = ::toast,
                     onOpenCallGuard = { nav.navigate(Routes.CALL_GUARD) },
+                    onOpenBlocked = { nav.navigate(Routes.BLOCKED) },
                 )
             }
             composable(Routes.CALL_GUARD) {
@@ -272,9 +277,22 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
                     onUnpair = { vm.unpairAssistant(); toast("ยกเลิกการจับคู่แล้ว อย่าลืมยกเลิกการโอนสายในซิมด้วย") },
                     onDialCode = { if (!Intents.dialCode(context, it)) toast("เปิดหน้าโทรศัพท์ไม่ได้") },
                     onOpenCallLog = { nav.navigate(Routes.CALL_LOG) },
+                    onOpenBlocked = { nav.navigate(Routes.BLOCKED) },
                     onBack = { nav.popBackStack() },
                     modelDownload = modelDownload,
                     onDownloadModel = vm::downloadModel,
+                )
+            }
+            composable(Routes.BLOCKED) {
+                val blockedCalls by vm.blockedCalls.collectAsStateWithLifecycle()
+                com.scamsense.app.ui.screens.BlockedNumbersScreen(
+                    settings = settings,
+                    calls = blockedCalls,
+                    onUnblock = vm::unblockNumber,
+                    onRestore = vm::restoreBlockedNumber,
+                    onAdd = vm::addBlockedNumber,
+                    onClearCalls = vm::clearBlockedCalls,
+                    onBack = { nav.popBackStack() },
                 )
             }
             composable(Routes.CALL_LOG) {

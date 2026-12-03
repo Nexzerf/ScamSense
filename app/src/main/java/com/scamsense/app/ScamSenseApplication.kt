@@ -23,6 +23,7 @@ class AppContainer(context: Context) {
     val analyzer: ScamAnalyzer by lazy { ScamAnalyzer() }
     val settingsRepository = SettingsRepository(secureStore(context, "settings.bin"))
     val historyRepository = HistoryRepository(secureStore(context, "history.bin"))
+    val blockedCallLog = com.scamsense.app.data.BlockedCallLog(secureStore(context, "blocked_calls.bin"))
     val assistantClient = AssistantClient()
 
     private fun secureStore(context: Context, name: String): BlobStore =

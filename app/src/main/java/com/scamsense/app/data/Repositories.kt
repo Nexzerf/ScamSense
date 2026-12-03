@@ -36,6 +36,8 @@ data class AppSettings(
     val saveHistory: Boolean = true,
     val customBlockWords: List<String> = emptyList(),
     val blockedNumbers: List<String> = emptyList(),
+    /** When and why each blocked number was added, by [BlockList.key]. */
+    val blockMeta: Map<String, BlockMeta> = emptyMap(),
     // ---- Call protection (phase 1: on-device screening) ----
     val callWarnings: Boolean = true,
     val blockInternational: Boolean = false,
@@ -68,19 +70,6 @@ data class AppSettings(
         com.scamsense.app.Features.AI_CALL_ASSISTANT && assistantToken.isNotBlank() && assistantServer.isNotBlank()
     /** Only reject unknown calls when they will really land on the assistant (paired + forwarding set). */
     val assistantActive: Boolean get() = assistantPaired && forwardingConfirmed && sendUnknownToAssistant
-}
-
-/**
- * [numbers] added to the block list: duplicates (in any spelling, 08x / +668x) and official
- * numbers (banks, 1441, …, which scam messages quote to look real) are left out.
- */
-fun AppSettings.withBlocked(numbers: Collection<String>): AppSettings {
-    val have = blockedNumbers.map { com.scamsense.core.engine.PhoneAnalyzer.classify(it).digits }.toMutableSet()
-    val add = numbers.filter { n ->
-        val d = com.scamsense.core.engine.PhoneAnalyzer.classify(n).digits
-        d.length >= 5 && d !in com.scamsense.core.engine.KnowledgeBase.officialNumbers && have.add(d)
-    }
-    return if (add.isEmpty()) this else copy(blockedNumbers = (blockedNumbers + add).takeLast(SettingsRepository.MAX_LIST))
 }
 
 /** Settings persisted encrypted (they contain a caregiver's phone number). */
@@ -122,6 +111,7 @@ class SettingsRepository(private val store: BlobStore) {
         .put("saveHistory", s.saveHistory)
         .put("customBlockWords", JSONArray(s.customBlockWords))
         .put("blockedNumbers", JSONArray(s.blockedNumbers))
+        .put("blockMeta", BlockList.encodeMeta(s.blockMeta))
         .put("callWarnings", s.callWarnings)
         .put("blockInternational", s.blockInternational)
         .put("assistantServer", s.assistantServer)
@@ -152,6 +142,7 @@ class SettingsRepository(private val store: BlobStore) {
             saveHistory = o.optBoolean("saveHistory", true),
             customBlockWords = o.optJSONArray("customBlockWords").toStringList(MAX_LIST),
             blockedNumbers = o.optJSONArray("blockedNumbers").toStringList(MAX_LIST),
+            blockMeta = BlockList.decodeMeta(o.optJSONObject("blockMeta")),
             callWarnings = o.optBoolean("callWarnings", true),
             blockInternational = o.optBoolean("blockInternational", false),
             assistantServer = o.optString("assistantServer").take(200),

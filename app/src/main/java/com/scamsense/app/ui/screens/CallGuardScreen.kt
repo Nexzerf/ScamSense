@@ -94,6 +94,7 @@ fun CallGuardScreen(
     onDialCode: (String) -> Unit,
     onOpenCallLog: () -> Unit,
     onBack: () -> Unit,
+    onOpenBlocked: () -> Unit = {},
     modelDownload: Float? = null,
     onDownloadModel: (com.scamsense.app.livecall.WhisperModel) -> Unit = {},
     liveStateOverride: LiveGuardState? = null,
@@ -214,6 +215,10 @@ fun CallGuardScreen(
                 Spacer(Modifier.size(6.dp))
                 Text("บล็อกไว้แล้ว ${settings.blockedNumbers.size} เบอร์ · ทั้งสายเข้าและการโทรออก",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.size(8.dp))
+                com.scamsense.app.ui.components.BigOutlinedButton(
+                    "ดูเบอร์ที่บล็อก / ปลดบล็อก", icon = Icons.Rounded.PhoneDisabled, onClick = onOpenBlocked,
+                )
             }
 
             // ---------------------------------------------------------------- stop before transferring

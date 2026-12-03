@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.scamsense.app.StartupState
 import com.scamsense.app.data.AppSettings
+import com.scamsense.app.data.withBlocked
 import com.scamsense.app.data.TextScale
 import com.scamsense.core.engine.AnalysisOutcome
 import com.scamsense.core.engine.CheckType
@@ -219,6 +220,38 @@ class ScreenRenderTest {
         compose.onNodeWithText("ขั้นที่ 1 จาก 7").assertExists()
         compose.onNodeWithText("ถัดไป").performClick()
         compose.onNodeWithText("ขั้นที่ 2 จาก 7").assertExists()
+    }
+
+    @Test fun blockedNumbers() = shoot("13b_blocked_numbers") {
+        val now = System.currentTimeMillis()
+        val settings = AppSettings(blockedNumbers = listOf("0811111111"))
+            .withBlocked(listOf("+66899990000"), com.scamsense.app.data.BlockSource.LIVE_CALL, now - 86_400_000)
+            .withBlocked(listOf("0655550000"), com.scamsense.app.data.BlockSource.MESSAGE, now - 3_600_000)
+        com.scamsense.app.ui.screens.BlockedNumbersScreen(
+            settings = settings,
+            calls = listOf(
+                com.scamsense.app.data.BlockedCall("+66899990000", now - 600_000, false, "เบอร์นี้คุณเคยรายงานว่าเป็นมิจฉาชีพ"),
+                com.scamsense.app.data.BlockedCall("0655550000", now - 1_800_000, true, "หยุดการโทรกลับหาเบอร์มิจฉาชีพ"),
+            ),
+            onUnblock = {}, onRestore = {}, onAdd = {}, onClearCalls = {}, onBack = {},
+        )
+    }
+
+    @Test fun unblockAsksFirst() {
+        var unblocked: String? = null
+        compose.setContent {
+            ScamSenseTheme {
+                com.scamsense.app.ui.screens.BlockedNumbersScreen(
+                    settings = AppSettings().withBlocked(listOf("0899990000"), com.scamsense.app.data.BlockSource.CHECK),
+                    calls = emptyList(), onUnblock = { unblocked = it }, onRestore = {}, onAdd = {}, onClearCalls = {}, onBack = {},
+                )
+            }
+        }
+        compose.onNodeWithText("ปลดบล็อก").performClick()
+        assertTrue("nothing is unblocked before confirming", unblocked == null)
+        compose.onNodeWithText("ปลดบล็อก 089-999-0000?").assertIsDisplayed()
+        compose.onNodeWithText("ไม่ปลด เก็บไว้").performClick()
+        assertTrue(unblocked == null)
     }
 
     @Test fun callLog() = shoot("13_call_log") {

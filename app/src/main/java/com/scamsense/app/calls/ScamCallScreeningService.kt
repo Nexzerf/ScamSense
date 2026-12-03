@@ -67,6 +67,11 @@ class ScamCallScreeningService : CallScreeningService() {
             if (notify) CallNotifications.show(applicationContext, decision)
             if (decision.action == CallGuard.Action.BLOCK) {
                 com.scamsense.app.guard.ProtectionStats.record(applicationContext, com.scamsense.app.guard.ProtectionStats.Event.CALL_BLOCKED)
+                if (settings?.saveHistory != false) {
+                    val why = if (decision.title.contains("ต่างประเทศ")) "สายจากต่างประเทศ (ตั้งค่าให้บล็อกไว้)" else decision.detail
+                    (application as ScamSenseApplication).container.blockedCallLog.add(
+                        com.scamsense.app.data.BlockedCall(number.orEmpty(), System.currentTimeMillis(), outgoing = false, why = why))
+                }
             }
             // Unknown or hidden number: a softer "check before you transfer" if a bank app is
             // opened soon after (a confirmed scam call upgrades this to the red warning).

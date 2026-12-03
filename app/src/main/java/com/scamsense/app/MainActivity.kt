@@ -69,6 +69,10 @@ class MainActivity : ComponentActivity() {
             viewModel.openHistoryAt(intent.getLongExtra(com.scamsense.app.guard.MessageWatchService.EXTRA_AT, 0L))
             return
         }
+        if (intent?.action == CallNotifications.ACTION_OPEN_BLOCKED) {
+            viewModel.requestBlockedList()
+            return
+        }
         if (intent?.action == com.scamsense.app.guard.AppScanNotifier.ACTION_OPEN_APP_SCAN) {
             viewModel.requestAppScan()
             return

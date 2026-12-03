@@ -37,6 +37,8 @@ class CallBackGuardService : CallRedirectionService() {
             cancelCall()
             ProtectionStats.record(this@CallBackGuardService, ProtectionStats.Event.CALL_BACK_BLOCKED)
             CallBackGuard.showWarning(this@CallBackGuardService, number)
+            if (settings.saveHistory) (application as ScamSenseApplication).container.blockedCallLog.add(
+                com.scamsense.app.data.BlockedCall(number, System.currentTimeMillis(), outgoing = true, why = "หยุดการโทรกลับหาเบอร์มิจฉาชีพ"))
         }
     }
 
