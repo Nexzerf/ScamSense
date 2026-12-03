@@ -372,6 +372,48 @@ class ScreenRenderTest {
         com.scamsense.app.ui.screens.AppScanScreen(onBack = {}, resultOverride = scanResult())
     }
 
+    // ---- AI message checker (downloaded model)
+    @Composable
+    private fun aiRows(installed: Boolean, supported: Boolean = true, progress: Float? = null, onDelete: () -> Unit = {}) =
+        androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(20.dp)) {
+            com.scamsense.app.ui.screens.MessageAiRows(AppSettings(), {}, progress, {}, onDelete,
+                installed = installed, supportedOverride = supported)
+        }
+
+    @Test fun messageAiOffersDownload() {
+        shoot("52_message_ai_download") { aiRows(installed = false) }
+        compose.onNodeWithText("ดาวน์โหลด AI ตรวจข้อความ", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("CC BY-SA 4.0", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun messageAiDownloading() {
+        shoot("52b_message_ai_progress") { aiRows(installed = false, progress = 0.42f) }
+        compose.onNodeWithText("กำลังดาวน์โหลด 42%").assertIsDisplayed()
+    }
+
+    @Test fun messageAiInstalledDeleteAsksFirst() {
+        var deleted = false
+        shoot("52c_message_ai_installed") { aiRows(installed = true, onDelete = { deleted = true }) }
+        compose.onNodeWithText("ใช้ AI ช่วยตรวจข้อความ").assertIsDisplayed()
+        compose.onNodeWithText("ลบโมเดล AI เพื่อคืนพื้นที่").performClick()
+        compose.onNodeWithText("ลบโมเดล AI?").assertIsDisplayed()
+        assertTrue(!deleted)
+        compose.onNodeWithText("ลบ").performClick()
+        assertTrue(deleted)
+    }
+
+    @Test fun messageAiUnsupported() {
+        shoot("52d_message_ai_unsupported") { aiRows(installed = false, supported = false) }
+        compose.onNodeWithText("เครื่องนี้ไม่รองรับ", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun resultFlaggedByAi() {
+        val ai = ScamAnalyzer(messageModel = { com.scamsense.core.ai.MessageModel { 0.95f } })
+        val r = (ai.analyze(CheckType.MESSAGE, "โปรห้ามพลาด กดเลย p48q.com/fop") as AnalysisOutcome.Success).result
+        shoot("52e_result_ai") { ResultScreen(r, caregiver, {}, {}, {}, {}, {}, {}, {}) }
+        compose.onNodeWithText(ScamAnalyzer.AI_TITLE, substring = true).assertExists()
+    }
+
     @Test fun settingsMessageGuardNeedsAccess() = shoot("49_settings_message_guard") {
         androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(20.dp)) {
             com.scamsense.app.ui.screens.MessageGuardRows(AppSettings(), {}, accessOverride = false)

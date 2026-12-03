@@ -64,6 +64,8 @@ data class AppSettings(
     val blockCallBack: Boolean = true,
     /** Add numbers caught on a scam call (or in a scam message) to [blockedNumbers] by themselves. */
     val autoBlockScamNumbers: Boolean = true,
+    /** Use the downloaded AI message model next to the rules (only when it is installed). */
+    val messageAi: Boolean = true,
 ) {
     val hasCaregiver: Boolean get() = caregiverPhone.isNotBlank()
     val assistantPaired: Boolean get() =
@@ -128,6 +130,7 @@ class SettingsRepository(private val store: BlobStore) {
         .put("weeklySummary", s.weeklySummary)
         .put("blockCallBack", s.blockCallBack)
         .put("autoBlockScamNumbers", s.autoBlockScamNumbers)
+        .put("messageAi", s.messageAi)
         .toString()
 
     private fun decode(json: String): AppSettings? = runCatching {
@@ -159,6 +162,7 @@ class SettingsRepository(private val store: BlobStore) {
             weeklySummary = o.optBoolean("weeklySummary", true),
             blockCallBack = o.optBoolean("blockCallBack", true),
             autoBlockScamNumbers = o.optBoolean("autoBlockScamNumbers", true),
+            messageAi = o.optBoolean("messageAi", true),
         )
     }.getOrNull()
 

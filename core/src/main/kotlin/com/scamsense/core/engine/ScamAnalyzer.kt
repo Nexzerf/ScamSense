@@ -1,5 +1,7 @@
 package com.scamsense.core.engine
 
+import com.scamsense.core.ai.MessageModel
+
 /**
  * Entry point of the detection engine. Pure Kotlin (no Android APIs) so it is fast to
  * unit-test and safe to run on a background dispatcher. Thread-safe: all state is
@@ -15,11 +17,16 @@ class ScamAnalyzer(
     private val keywordEngine: KeywordEngine = KeywordEngine(KnowledgeBase.rules),
     private val similarityEngine: SimilarityEngine = SimilarityEngine(KnowledgeBase.templates),
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Optional learned model for messages (downloaded later, so looked up on every check). */
+    private val messageModel: () -> MessageModel? = { null },
 ) {
 
-    /** Runs a throw-away analysis so class loading / JIT happens during the loading screen. */
+    /**
+     * Runs a throw-away analysis so class loading / JIT happens during the loading screen.
+     * Checked as a link, which runs the same rules but not the (slow to load) message model.
+     */
     fun warmUp() {
-        analyze(CheckType.MESSAGE, "บัญชีของคุณถูกระงับ กรุณากรอกรหัส OTP ที่ https://example.xyz ด่วน 0812345678")
+        analyze(CheckType.LINK, "บัญชีของคุณถูกระงับ กรุณากรอกรหัส OTP ที่ https://example.xyz ด่วน 0812345678")
     }
 
     /** @param speech true for speech-recognition transcripts: enables sound-alike matching. */
@@ -195,7 +202,22 @@ class ScamAnalyzer(
         }
         if (scamType == null) scamType = hits.maxByOrNull { it.rule.weight }?.takeIf { it.rule.weight >= 20 }?.rule?.title
 
-        return buildResult(type, input, signals, block, scamType, urls.map { it.raw }, phones.map { it.display }, started)
+        // 3) Learned model, messages only (it was trained on SMS, not on call transcripts).
+        //    Rules OR model: measured on real Thai SMS, the two miss different scams.
+        var floor = 0
+        if (type == CheckType.MESSAGE && !speech) {
+            val p = runCatching { messageModel()?.scamProbability(input) }.getOrNull()
+            if (p != null && p >= AI_THRESHOLD) {
+                val sure = if (p >= AI_SURE) "สูง" else "ปานกลาง"
+                val rulesQuiet = signals.sumOf { it.weight } < SUSPICIOUS_THRESHOLD
+                signals += RiskSignal(SignalCategory.SIMILAR_SCAM, AI_TITLE,
+                    "ระบบ AI ที่เรียนรู้จาก SMS หลอกลวงภาษาไทยจริง ประเมินว่าข้อความนี้คล้ายกลโกง (ความมั่นใจ$sure) " +
+                        (if (rulesQuiet) "แม้ไม่พบคำอันตรายชัดเจน " else "") + "อย่าเพิ่งกดลิงก์หรือโอนเงิน", AI_WEIGHT)
+                floor = SUSPICIOUS_THRESHOLD
+            }
+        }
+
+        return buildResult(type, input, signals, block, scamType, urls.map { it.raw }, phones.map { it.display }, started, floor)
     }
 
     /**
@@ -304,6 +326,7 @@ class ScamAnalyzer(
         urls: List<String>,
         phones: List<String>,
         started: Long,
+        floor: Int = 0,
     ): RiskResult {
         // Same title twice (e.g. two links both "http") -> keep the strongest one.
         val signals = rawSignals
@@ -314,6 +337,7 @@ class ScamAnalyzer(
 
         var score = signals.sumOf { it.weight }.coerceIn(0, 100)
         if (block) score = maxOf(score, BLOCK_FLOOR)
+        score = maxOf(score, floor)
         val level = levelFor(score)
 
         if (signals.none { it.weight > 0 || it.category == SignalCategory.INFO }) {
@@ -389,6 +413,15 @@ class ScamAnalyzer(
         const val SUSPICIOUS_THRESHOLD = 30
         const val DANGEROUS_THRESHOLD = 60
         const val BLOCK_FLOOR = 85
+        /**
+         * Model probability that counts as "looks like a scam". The int8 model scores a little
+         * lower than the original; 0.30 was chosen on the dev half of the real-SMS set to give
+         * the original's catch rate and false-alarm rate at 0.5 (docs/evaluation/REAL_SMS.md).
+         */
+        const val AI_THRESHOLD = 0.30f
+        const val AI_SURE = 0.90f
+        const val AI_WEIGHT = 10
+        const val AI_TITLE = "AI ประเมินว่าคล้าย SMS หลอกลวง"
         const val SIM_HIGH = 0.45
         const val SIM_MEDIUM = 0.32
         const val SIM_LOW = 0.22

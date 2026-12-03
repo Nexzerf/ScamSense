@@ -20,8 +20,13 @@ class ScamSenseApplication : Application() {
  */
 class AppContainer(context: Context) {
     val appContext: Context = context.applicationContext
-    val analyzer: ScamAnalyzer by lazy { ScamAnalyzer() }
     val settingsRepository = SettingsRepository(secureStore(context, "settings.bin"))
+    /** Rules, plus the AI message model once it is downloaded (and not switched off). */
+    val analyzer: ScamAnalyzer by lazy {
+        ScamAnalyzer(messageModel = {
+            com.scamsense.app.ai.MessageAi.current(appContext, settingsRepository.settings.value.messageAi)
+        })
+    }
     val historyRepository = HistoryRepository(secureStore(context, "history.bin"))
     val blockedCallLog = com.scamsense.app.data.BlockedCallLog(secureStore(context, "blocked_calls.bin"))
     val assistantClient = AssistantClient()

@@ -1,0 +1,57 @@
+package com.scamsense.core.ai
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.io.File
+import kotlin.math.abs
+
+/**
+ * The Kotlin tokenizer + ONNX Runtime pipeline against the Python reference (Hugging Face
+ * tokenizer, onnxruntime 1.17.1): same token ids and the same scam probability.
+ *
+ * `ai_model_reference.tsv` holds the repository's own test sets plus awkward inputs (spacing,
+ * emoji, other scripts, very long text). Runs with `-PaiModel=<dir>` (model.int8.onnx +
+ * vocab.tsv, as the app downloads them); a `ref_*.tsv` there is checked too.
+ */
+class AiModelParityTest {
+
+    private val dir = File(System.getProperty("aiModel").orEmpty())
+
+    private data class Ref(val text: String, val ids: LongArray, val prob: Float)
+
+    private fun refs(lines: List<String>) = lines.filter { it.isNotBlank() }.map { l ->
+        val (t, ids, p) = l.split('\t')
+        Ref((Json.parseToJsonElement(t) as JsonPrimitive).jsonPrimitive.content, ids.split(' ').map(String::toLong).toLongArray(), p.toFloat())
+    }
+
+    private fun allRefs(): List<Ref> {
+        val own = refs(javaClass.getResourceAsStream("/eval/ai_model_reference.tsv")!!.bufferedReader(Charsets.UTF_8).readLines())
+        val local = dir.listFiles { f -> f.name.startsWith("ref_") && f.name.endsWith(".tsv") }.orEmpty()
+            .flatMap { refs(it.readLines(Charsets.UTF_8)) }
+        return own + local
+    }
+
+    @Test fun tokenizerGivesTheSameIds() {
+        assumeTrue("set -PaiModel=<dir>", File(dir, "vocab.tsv").isFile)
+        val tok = File(dir, "vocab.tsv").bufferedReader(Charsets.UTF_8).let(UnigramTokenizer::load)
+        val bad = allRefs().filter { !tok.encode("Sender: SMS | " + it.text).contentEquals(it.ids) }
+        bad.take(5).forEach { println("MISMATCH ${it.text.take(60)}\n  want ${it.ids.toList()}\n  got  ${tok.encode("Sender: SMS | " + it.text).toList()}") }
+        assertEquals("token id mismatches", 0, bad.size)
+    }
+
+    @Test fun modelGivesTheSameProbability() {
+        assumeTrue("set -PaiModel=<dir>", File(dir, "model.int8.onnx").isFile)
+        OnnxMessageModel(File(dir, "model.int8.onnx"), File(dir, "vocab.tsv"), threads = 4).use { m ->
+            val refs = allRefs()
+            val t0 = System.nanoTime()
+            val worst = refs.maxOf { abs(m.scamProbability(it.text)!! - it.prob) }
+            println("AIMODEL n=${refs.size} max|diff|=$worst ${(System.nanoTime() - t0) / 1_000_000 / refs.size} ms/msg")
+            assertTrue("max diff $worst", worst < 0.002f)
+        }
+    }
+}

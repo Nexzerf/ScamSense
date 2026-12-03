@@ -136,6 +136,8 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
     val assistantBusy by vm.assistantBusy.collectAsStateWithLifecycle()
     val assistantMessage by vm.assistantMessage.collectAsStateWithLifecycle()
     val modelDownload by vm.modelDownload.collectAsStateWithLifecycle()
+    val aiDownload by vm.aiDownload.collectAsStateWithLifecycle()
+    val aiInstalled by vm.aiInstalled.collectAsStateWithLifecycle()
 
     fun toast(msg: String) { scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) } }
 
@@ -266,6 +268,10 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
                     settings = settings, onUpdate = vm::updateSettings, onSaved = ::toast,
                     onOpenCallGuard = { nav.navigate(Routes.CALL_GUARD) },
                     onOpenBlocked = { nav.navigate(Routes.BLOCKED) },
+                    aiDownload = aiDownload,
+                    aiInstalled = aiInstalled,
+                    onDownloadAi = vm::downloadMessageAi,
+                    onDeleteAi = vm::deleteMessageAi,
                 )
             }
             composable(Routes.CALL_GUARD) {

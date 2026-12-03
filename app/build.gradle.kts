@@ -127,6 +127,10 @@ dependencies {
     // Thai Zipformer speech recognition (sherpa-onnx, Apache-2.0; onnxruntime, MIT). The AAR is
     // the upstream v1.12.20 release trimmed to the ARM ABIs and the JNI + runtime libraries.
     implementation(files("libs/sherpa-onnx-1.12.20-arm.aar"))
+    // ONNX Runtime's Java API for the AI message model (MIT): upstream onnxruntime-android 1.17.1
+    // with only classes.jar and libonnxruntime4j_jni.so (ARM). It runs on the libonnxruntime.so
+    // that sherpa-onnx already ships (the same 1.17.1 C API), so ONNX Runtime is not packed twice.
+    implementation(files("libs/onnxruntime-android-1.17.1-java-arm.aar"))
     // Streams the model archive (.tar.bz2) and keeps only the files the phone needs.
     implementation(libs.commons.compress) // 1.21: no transitive deps; reads only our fixed HTTPS model URL
     implementation(project(":core"))

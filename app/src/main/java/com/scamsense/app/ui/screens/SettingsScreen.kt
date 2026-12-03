@@ -99,6 +99,11 @@ fun SettingsScreen(
     onOpenCallGuard: () -> Unit = {},
     onOpenBlocked: () -> Unit = {},
     messageAccessOverride: Boolean? = null,
+    aiDownload: Float? = null,
+    onDownloadAi: () -> Unit = {},
+    onDeleteAi: () -> Unit = {},
+    aiInstalled: Boolean = false,
+    aiSupportedOverride: Boolean? = null,
 ) {
     var name by rememberSaveable { mutableStateOf(settings.caregiverName) }
     var phone by rememberSaveable { mutableStateOf(settings.caregiverPhone) }
@@ -284,6 +289,11 @@ fun SettingsScreen(
         // ---------------------------------------------------------------- display
         Group("ตรวจข้อความอัตโนมัติ", index = 2) {
             MessageGuardRows(settings, onUpdate, accessOverride = messageAccessOverride)
+        }
+
+        Group("ตรวจข้อความด้วย AI (แม่นขึ้น)", index = 2) {
+            MessageAiRows(settings, onUpdate, aiDownload, onDownloadAi, onDeleteAi,
+                installed = aiInstalled, supportedOverride = aiSupportedOverride)
         }
 
         Group("ขนาดตัวอักษร", index = 3) {

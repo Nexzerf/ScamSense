@@ -18,7 +18,11 @@ kotlin {
 
 dependencies {
     api(libs.kotlinx.serialization.json)
+    // ONNX Runtime API for the optional message model. compileOnly: the Android app supplies
+    // the Android build of the same classes; tests use the desktop build.
+    compileOnly(libs.onnxruntime.jvm)
     testImplementation(libs.junit)
+    testImplementation(libs.onnxruntime.jvm)
 }
 
 // Optional: `-PrealSms=<dir>` runs RealSmsEvaluation on a local copy of a real-SMS corpus
@@ -26,4 +30,6 @@ dependencies {
 tasks.test {
     systemProperty("realSms", (findProperty("realSms") ?: "").toString())
     systemProperty("realSmsOut", (findProperty("realSmsOut") ?: "").toString())
+    // `-PaiModel=<dir>` with model.int8.onnx + vocab.tsv: tokenizer parity and model evaluation.
+    systemProperty("aiModel", (findProperty("aiModel") ?: "").toString())
 }

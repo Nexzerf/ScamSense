@@ -1,0 +1,151 @@
+package com.scamsense.app.ai
+
+import android.content.Context
+import com.scamsense.app.livecall.ModelDownloadException
+import com.scamsense.core.ai.MessageModel
+import com.scamsense.core.ai.OnnxMessageModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.net.URL
+import java.security.MessageDigest
+import javax.net.ssl.HttpsURLConnection
+import kotlin.coroutines.coroutineContext
+
+/**
+ * The optional AI message checker: a Thai SMS scam classifier (CyberSense, fine-tuned from
+ * WangchanBERTa; CC BY-SA 4.0) converted to ONNX with int8 weights, downloaded once (~106 MB)
+ * and run on the phone. Messages never leave the phone.
+ *
+ * Measured on real Thai SMS (docs/evaluation/REAL_SMS.md), keyword rules alone catch about 44%
+ * of scam SMS and rules + this model about 69%, with a few more false alarms.
+ */
+object MessageAi {
+
+    /** One file on the OnTumMai GitHub release, checked by SHA-256 before it is used. */
+    class Part(val name: String, val url: String, val bytes: Long, val sha256: String)
+
+    private const val BASE = "https://github.com/nexzerf/scamsense/releases/download/message-ai-v1/"
+    val PARTS = listOf(
+        Part(MODEL, BASE + MODEL, 106_392_316L, "3cdad7c3f5f58e3c4f9c4cb39caca459cd4ec2c34a15df6ec858af66afe09073"),
+        Part(VOCAB, BASE + VOCAB, 958_940L, "7f7b7e0709e5c928d22ddbde9d6e838220dff7f7f18d7582de572fe0fcda3384"),
+    )
+    const val MODEL = "model.int8.onnx"
+    const val VOCAB = "vocab.tsv"
+    val TOTAL_MB: Int get() = (PARTS.sumOf { it.bytes } / 1_000_000).toInt()
+
+    const val CREDIT = "โมเดล CyberSense (FRAMERIA/cybersense-wangchanberta) ต่อยอดจาก WangchanBERTa " +
+        "ของ VISTEC-depa AI Research Institute of Thailand · สัญญาอนุญาต CC BY-SA 4.0 · " +
+        "OnTumMai แปลงเป็น ONNX แบบ int8 (เผยแพร่ภายใต้สัญญาอนุญาตเดียวกัน)"
+
+    /** Needs ONNX Runtime, which comes with the ARM speech engine (not on x86 emulators). */
+    val isSupported: Boolean get() = com.scamsense.app.livecall.ZipformerEngine.isAvailable
+
+    private const val DIR = "message-ai-v1"
+    private const val READY = "ready"
+
+    private fun dir(context: Context) = File(File(context.noBackupFilesDir, "models"), DIR)
+
+    /** Downloaded and verified. */
+    fun isInstalled(context: Context): Boolean =
+        File(dir(context), READY).isFile && PARTS.all { File(dir(context), it.name).length() == it.bytes }
+
+    fun sizeBytes(context: Context): Long = dir(context).listFiles().orEmpty().sumOf { it.length() }
+
+    @Volatile private var loaded: OnnxMessageModel? = null
+    @Volatile private var failed = false
+    private val lock = Any()
+
+    /**
+     * The model when it is installed and [enabled], loading it on first use (about a second;
+     * call off the main thread). Null when it is not installed or cannot run on this phone.
+     */
+    fun current(context: Context, enabled: Boolean): MessageModel? {
+        if (!enabled || failed || !isSupported) return null
+        loaded?.let { return it }
+        if (!isInstalled(context)) return null
+        synchronized(lock) {
+            loaded?.let { return it }
+            return runCatching {
+                OnnxMessageModel(File(dir(context), MODEL), File(dir(context), VOCAB), threads = 2)
+            }.onFailure {
+                failed = true // e.g. ONNX Runtime missing on this CPU type; rules still work
+                android.util.Log.w("MessageAi", "model could not be loaded", it)
+            }.getOrNull()?.also { loaded = it }
+        }
+    }
+
+    fun delete(context: Context) {
+        synchronized(lock) {
+            loaded?.close()
+            loaded = null
+            failed = false
+        }
+        dir(context).deleteRecursively()
+    }
+
+    /** Downloads both files to .part, checks size and SHA-256, then marks the folder ready. */
+    suspend fun download(context: Context, onProgress: (Float) -> Unit): Result<Unit> = withContext(Dispatchers.IO) {
+        val d = dir(context)
+        runCatching {
+            d.mkdirs()
+            File(d, READY).delete()
+            @Suppress("UsableSpace")
+            val free = d.usableSpace
+            if (free < 250_000_000L) throw ModelDownloadException(
+                "พื้นที่ในเครื่องไม่พอ ต้องว่างอย่างน้อย 250 MB (ตอนนี้ว่าง ${free / 1_000_000} MB)")
+            val total = PARTS.sumOf { it.bytes }.toFloat()
+            var done = 0L
+            for (p in PARTS) {
+                val target = File(d, p.name)
+                if (target.length() == p.bytes && sha256(target) == p.sha256) { done += p.bytes; continue }
+                val part = File(d, p.name + ".part")
+                fetch(p.url, part) { n -> done += n; onProgress((done / total).coerceAtMost(0.99f)) }
+                if (part.length() != p.bytes || sha256(part) != p.sha256) {
+                    part.delete()
+                    throw ModelDownloadException("ไฟล์โมเดลไม่ถูกต้อง ลองดาวน์โหลดใหม่")
+                }
+                target.delete()
+                if (!part.renameTo(target)) throw IOException("could not save model")
+            }
+            File(d, READY).writeText("1")
+            synchronized(lock) { failed = false }
+            onProgress(1f)
+        }.onFailure {
+            d.listFiles { f -> f.name.endsWith(".part") }?.forEach(File::delete)
+        }.recoverCatching { e ->
+            throw if (e is ModelDownloadException) e else ModelDownloadException("ดาวน์โหลดไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่")
+        }
+    }
+
+    private suspend fun fetch(url: String, dest: File, onBytes: (Long) -> Unit) {
+        // GitHub answers with a redirect to its download host; HttpsURLConnection follows it.
+        val c = (URL(url).openConnection() as HttpsURLConnection).apply { connectTimeout = 15_000; readTimeout = 60_000 }
+        try {
+            if (c.responseCode !in 200..299) throw IOException("HTTP ${c.responseCode}")
+            c.inputStream.use { input ->
+                dest.outputStream().use { out ->
+                    val buf = ByteArray(256 * 1024)
+                    while (true) {
+                        coroutineContext.ensureActive()
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        onBytes(n.toLong())
+                    }
+                }
+            }
+        } finally { c.disconnect() }
+    }
+
+    internal fun sha256(f: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { s ->
+            val buf = ByteArray(1 shl 16)
+            while (true) { val n = s.read(buf); if (n < 0) break; md.update(buf, 0, n) }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+}

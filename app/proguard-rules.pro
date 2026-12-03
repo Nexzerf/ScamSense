@@ -22,6 +22,8 @@
 -keep class com.scamsense.app.livecall.WhisperNative { native <methods>; *; }
 # sherpa-onnx: native code reads the Kotlin config classes' fields by name.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
+# ONNX Runtime (AI message model): its JNI code creates and reads these classes by name.
+-keep class ai.onnxruntime.** { *; }
 # commons-compress: only bzip2 + tar are used; optional codecs (xz, zstd, brotli, …) are absent.
 -dontwarn org.tukaani.xz.**
 -dontwarn com.github.luben.zstd.**

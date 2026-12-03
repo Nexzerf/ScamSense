@@ -92,6 +92,39 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    // ---- AI message model download
+    private val _aiDownload = MutableStateFlow<Float?>(null)
+    val aiDownload: StateFlow<Float?> = _aiDownload.asStateFlow()
+    private val _aiInstalled = MutableStateFlow(com.scamsense.app.ai.MessageAi.isInstalled(container.appContext))
+    val aiInstalled: StateFlow<Boolean> = _aiInstalled.asStateFlow()
+
+    fun downloadMessageAi() {
+        if (_aiDownload.value != null) return
+        viewModelScope.launch {
+            _aiDownload.value = 0f
+            val r = com.scamsense.app.ai.MessageAi.download(container.appContext) { p -> _aiDownload.value = p }
+            if (r.isSuccess) {
+                // Load it now (in the background) so the next check is quick.
+                withContext(Dispatchers.Default) {
+                    runCatching { com.scamsense.app.ai.MessageAi.current(container.appContext, settings.value.messageAi) }
+                }
+            }
+            _aiInstalled.value = com.scamsense.app.ai.MessageAi.isInstalled(container.appContext)
+            _aiDownload.value = null
+            _assistantMessage.value = if (r.isSuccess) "ดาวน์โหลด AI ตรวจข้อความเสร็จแล้ว"
+            else (r.exceptionOrNull() as? com.scamsense.app.livecall.ModelDownloadException)?.message
+                ?: "ดาวน์โหลดไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่"
+        }
+    }
+
+    fun deleteMessageAi() {
+        viewModelScope.launch(Dispatchers.IO) {
+            com.scamsense.app.ai.MessageAi.delete(container.appContext)
+            _aiInstalled.value = false
+            _assistantMessage.value = "ลบโมเดล AI แล้ว"
+        }
+    }
+
     /** One-shot "go to the result screen" events. */
     private val _showResult = Channel<Unit>(Channel.CONFLATED)
     val showResult = _showResult.receiveAsFlow()
@@ -109,6 +142,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         runCatching { container.blockedCallLog.load() }
         step(0.7f, "กำลังเตรียมฐานข้อมูลกลโกง…")
         withContext(Dispatchers.Default) { runCatching { container.analyzer.warmUp() } }
+        // The AI message model (if downloaded) loads in the background, after the splash.
+        viewModelScope.launch(Dispatchers.Default) {
+            runCatching { com.scamsense.app.ai.MessageAi.current(container.appContext, settings.value.messageAi) }
+        }
         step(1f, "พร้อมปกป้องคุณแล้ว")
         // Keep the brand screen visible briefly so the transition feels deliberate, not janky.
         val remaining = MIN_SPLASH_MS - (System.currentTimeMillis() - began)
