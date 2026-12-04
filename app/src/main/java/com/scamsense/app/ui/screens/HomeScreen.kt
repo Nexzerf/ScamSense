@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -36,7 +37,6 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PhoneInTalk
 import androidx.compose.material.icons.rounded.PhoneLocked
-import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -60,7 +60,6 @@ import androidx.compose.ui.unit.dp
 import com.scamsense.app.data.AppSettings
 import com.scamsense.core.engine.CheckType
 import com.scamsense.core.engine.RiskLevel
-import com.scamsense.core.engine.RiskResult
 import com.scamsense.app.ui.components.ActionTile
 import com.scamsense.app.ui.components.SectionTitle
 import com.scamsense.app.ui.components.enterUp
@@ -68,13 +67,11 @@ import com.scamsense.app.ui.components.glowBackdrop
 import com.scamsense.app.ui.theme.Lime
 import com.scamsense.app.ui.theme.Navy900
 import com.scamsense.app.ui.theme.riskColors
-import java.util.Calendar
 
 
 @Composable
 fun HomeScreen(
     settings: AppSettings,
-    history: List<RiskResult>,
     onCheck: (CheckType, Boolean) -> Unit,
     onTransaction: () -> Unit,
     onCallHotline: () -> Unit,
@@ -82,8 +79,6 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenCallGuard: () -> Unit = {},
-    onOpenHistory: () -> Unit = {},
-    onOpenResult: (RiskResult) -> Unit = {},
     onOpenAppScan: () -> Unit = {},
     onScammed: () -> Unit = {},
     /** In-call listening is on but cannot work right now (see ListenHealth). */
@@ -118,22 +113,15 @@ fun HomeScreen(
         }
 
         Text("ตรวจอย่างอื่น", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp).enterUp(2))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.enterUp(2)) {
-            HomeRow(Icons.Rounded.Link, "ลิงก์", "เว็บที่ถูกส่งมา") { onCheck(CheckType.LINK, false) }
-            HomeRow(Icons.Rounded.PhoneInTalk, "เบอร์โทร", "เบอร์ที่โทรเข้ามา") { onCheck(CheckType.PHONE, false) }
-            HomeRow(Icons.Rounded.Payments, "ก่อนโอนเงิน", "ตอบ 3 ข้อ รู้ทันที", onClick = onTransaction)
-        }
-
-        if (history.isNotEmpty()) {
-            Row(Modifier.padding(top = 4.dp).enterUp(3), verticalAlignment = Alignment.CenterVertically) {
-                Text("ล่าสุด", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                androidx.compose.material3.TextButton(onClick = onOpenHistory) {
-                    Text("ดูทั้งหมด", style = MaterialTheme.typography.labelLarge)
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.enterUp(3)) {
-                history.take(3).forEach { r -> RecentRow(r) { onOpenResult(r) } }
-            }
+        // Three small tiles in one row: the Home page should fit without much scrolling.
+        // Past checks are under the "ประวัติ" tab.
+        Row(
+            Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).enterUp(2),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            CheckTile(Icons.Rounded.Link, "ลิงก์") { onCheck(CheckType.LINK, false) }
+            CheckTile(Icons.Rounded.PhoneInTalk, "เบอร์โทร") { onCheck(CheckType.PHONE, false) }
+            CheckTile(Icons.Rounded.Payments, "ก่อนโอนเงิน", onClick = onTransaction)
         }
 
         Text("การป้องกัน", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp).enterUp(4))
@@ -269,36 +257,32 @@ private fun HomeRow(
     }
 }
 
-/** Recent check: what it was, when, and a soft risk badge. */
+/** One check on Home: icon and a short name, no subtitle (a third of the row). */
 @Composable
-private fun RecentRow(r: RiskResult, onClick: () -> Unit) {
-    val (icon, type) = when (r.type) {
-        CheckType.MESSAGE -> Icons.Rounded.Sms to "ข้อความ"
-        CheckType.LINK -> Icons.Rounded.Link to "ลิงก์"
-        CheckType.PHONE -> Icons.Rounded.PhoneInTalk to "เบอร์โทร"
-        CheckType.TRANSACTION -> Icons.Rounded.Payments to "การโอนเงิน"
-    }
-    val c = riskColors(r.level)
+private fun androidx.compose.foundation.layout.RowScope.CheckTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        interactionSource = interaction,
+        modifier = Modifier.weight(1f).fillMaxHeight().pressScale(interaction),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
             }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(r.inputPreview.ifBlank { r.matchedScamType ?: type }, style = MaterialTheme.typography.titleSmall, maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Text("$type • ${relativeTime(r.analyzedAt)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            androidx.compose.material3.Surface(shape = CircleShape, color = c.container, contentColor = c.onContainer) {
-                Text(r.level.label(), Modifier.padding(horizontal = 10.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium)
-            }
+            Spacer(Modifier.height(8.dp))
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }

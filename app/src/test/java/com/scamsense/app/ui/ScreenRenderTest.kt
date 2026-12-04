@@ -90,23 +90,25 @@ class ScreenRenderTest {
     }
 
     @Test fun home() {
-        val history = listOf(result(CheckType.MESSAGE, dangerMsg), result(CheckType.MESSAGE, "พรุ่งนี้แม่จะไปหาที่บ้านนะ"))
         shoot("02_home") {
-            HomeScreen(caregiver, history, { _, _ -> }, {}, {}, {}, {})
+            HomeScreen(caregiver, { _, _ -> }, {}, {}, {}, {})
         }
         compose.onNodeWithText("แตะแล้วพูด").assertIsDisplayed()
+        compose.onNodeWithText("ก่อนโอนเงิน").assertIsDisplayed()
+        // Past checks live under the History tab, not on Home.
+        assertTrue(compose.onAllNodesWithText("ดูทั้งหมด").fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun homeListeningStopped() {
         shoot("02c_home_listening_stopped") {
-            HomeScreen(caregiver, emptyList(), { _, _ -> }, {}, {}, {}, {},
+            HomeScreen(caregiver, { _, _ -> }, {}, {}, {}, {},
                 listenProblem = com.scamsense.app.livecall.ListenHealth.Problem.HELPER_DOWN)
         }
         compose.onNodeWithText("ต่อ Wi‑Fi แล้วแตะเพื่อเปิดใหม่").assertIsDisplayed()
     }
 
     @Test fun homeNoCaregiverDark() = shoot("02b_home_dark", dark = true) {
-        HomeScreen(AppSettings(), emptyList(), { _, _ -> }, {}, {}, {}, {})
+        HomeScreen(AppSettings(), { _, _ -> }, {}, {}, {}, {})
     }
 
     @Test fun checkMessage() = shoot("03_check_message") {
@@ -174,7 +176,7 @@ class ScreenRenderTest {
     }
 
     @Test fun homeExtraLargeText() = shoot("11_home_xl_text", scale = TextScale.EXTRA_LARGE.factor) {
-        HomeScreen(caregiver, emptyList(), { _, _ -> }, {}, {}, {}, {})
+        HomeScreen(caregiver, { _, _ -> }, {}, {}, {}, {})
     }
 
     @Test fun callGuardSetup() = shoot("12_call_guard") {

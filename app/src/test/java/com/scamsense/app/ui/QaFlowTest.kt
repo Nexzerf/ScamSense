@@ -224,27 +224,22 @@ class QaFlowTest {
 
     @Test fun homeRowsOpenTheRightThings() {
         val checks = mutableListOf<Pair<CheckType, Boolean>>()
-        var tx = 0; var history = 0; var opened: RiskResult? = null; var hotline = 0
-        val h = listOf(result(CheckType.MESSAGE, dangerMsg))
+        var tx = 0; var hotline = 0
         show {
-            HomeScreen(caregiver, h, { t, v -> checks += t to v }, { tx++ }, { hotline++ }, {}, {},
-                onOpenHistory = { history++ }, onOpenResult = { opened = it })
+            HomeScreen(caregiver, { t, v -> checks += t to v }, { tx++ }, { hotline++ }, {}, {})
         }
         compose.onNodeWithContentDescription("แตะแล้วพูดสิ่งที่ได้รับ เพื่อตรวจ").performClick()
         compose.onNodeWithText("พิมพ์หรือวางข้อความ").performClick()
         compose.onNodeWithText("ลิงก์").performClick()
         compose.onNodeWithText("เบอร์โทร").performClick()
         compose.onNodeWithText("ก่อนโอนเงิน").performClick()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("ดูทั้งหมด"))
-        compose.onNodeWithText("ดูทั้งหมด").performClick()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("สายด่วน 1441"))
         compose.onNodeWithText("สายด่วน 1441").performClick()
         assertEquals(
             listOf(CheckType.MESSAGE to true, CheckType.MESSAGE to false, CheckType.LINK to false, CheckType.PHONE to false),
             checks,
         )
-        assertEquals(1, tx); assertEquals(1, history); assertEquals(1, hotline)
-        assertTrue(opened == null) // only opened when a recent row is tapped
+        assertEquals(1, tx); assertEquals(1, hotline)
     }
 
     // ------------------------------------------------------------------ history

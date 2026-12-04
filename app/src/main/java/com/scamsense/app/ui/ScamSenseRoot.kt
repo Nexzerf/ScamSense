@@ -233,7 +233,6 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
                 HomeScreen(
                     listenProblem = listenProblem,
                     settings = settings,
-                    history = history,
                     onCheck = { type, voice ->
                         vm.clearInputError()
                         sharedForCheck = null
@@ -244,8 +243,6 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
                     onCallCaregiver = { if (!Intents.dial(context, settings.caregiverPhone)) toast("ไม่พบแอปโทรศัพท์") },
                     onOpenSettings = { selectTab(Routes.SETTINGS) },
                     onOpenCallGuard = { nav.navigate(Routes.CALL_GUARD) },
-                    onOpenHistory = { selectTab(Routes.HISTORY) },
-                    onOpenResult = { vm.openHistoryItem(it) },
                     onOpenAppScan = { nav.navigate(Routes.APP_SCAN) },
                     onScammed = { recovery = true },
                 )
