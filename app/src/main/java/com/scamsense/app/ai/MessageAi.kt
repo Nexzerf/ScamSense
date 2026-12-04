@@ -16,7 +16,7 @@ import kotlin.coroutines.coroutineContext
 
 /**
  * The optional AI message checker: a Thai SMS scam classifier (CyberSense, fine-tuned from
- * WangchanBERTa; CC BY-SA 4.0) converted to ONNX with int8 weights, downloaded once (~106 MB)
+ * WangchanBERTa; CC BY-SA 4.0) converted to ONNX with int8 weights, downloaded once (~107 MB)
  * and run on the phone. Messages never leave the phone.
  *
  * Measured on real Thai SMS (docs/evaluation/REAL_SMS.md), keyword rules alone catch about 44%
@@ -24,13 +24,21 @@ import kotlin.coroutines.coroutineContext
  */
 object MessageAi {
 
-    /** One file on the OnTumMai GitHub release, checked by SHA-256 before it is used. */
-    class Part(val name: String, val url: String, val bytes: Long, val sha256: String)
+    /**
+     * One file the app keeps, fetched from [urls] (joined in order) and checked by size and
+     * SHA-256 before it is used.
+     */
+    class Part(val name: String, val urls: List<String>, val bytes: Long, val sha256: String)
 
-    private const val BASE = "https://github.com/nexzerf/scamsense/releases/download/message-ai-v1/"
+    /**
+     * models/message-ai-v1 in the OnTumMai repository, pinned to the commit that added it, so the
+     * files cannot change under the app. The model is split in three (GitHub's file-size limits).
+     */
+    private const val BASE =
+        "https://raw.githubusercontent.com/nexzerf/scamsense/6d98d51bd08a0d68ec57ded660c9d4653f0aa016/models/message-ai-v1/"
     val PARTS = listOf(
-        Part(MODEL, BASE + MODEL, 106_392_316L, "3cdad7c3f5f58e3c4f9c4cb39caca459cd4ec2c34a15df6ec858af66afe09073"),
-        Part(VOCAB, BASE + VOCAB, 958_940L, "7f7b7e0709e5c928d22ddbde9d6e838220dff7f7f18d7582de572fe0fcda3384"),
+        Part(MODEL, (0..2).map { BASE + "$MODEL.part$it" }, 106_392_316L, "3cdad7c3f5f58e3c4f9c4cb39caca459cd4ec2c34a15df6ec858af66afe09073"),
+        Part(VOCAB, listOf(BASE + VOCAB), 958_940L, "7f7b7e0709e5c928d22ddbde9d6e838220dff7f7f18d7582de572fe0fcda3384"),
     )
     const val MODEL = "model.int8.onnx"
     const val VOCAB = "vocab.tsv"
@@ -102,7 +110,8 @@ object MessageAi {
                 val target = File(d, p.name)
                 if (target.length() == p.bytes && sha256(target) == p.sha256) { done += p.bytes; continue }
                 val part = File(d, p.name + ".part")
-                fetch(p.url, part) { n -> done += n; onProgress((done / total).coerceAtMost(0.99f)) }
+                part.delete()
+                for (url in p.urls) fetch(url, part) { n -> done += n; onProgress((done / total).coerceAtMost(0.99f)) }
                 if (part.length() != p.bytes || sha256(part) != p.sha256) {
                     part.delete()
                     throw ModelDownloadException("ไฟล์โมเดลไม่ถูกต้อง ลองดาวน์โหลดใหม่")
@@ -121,12 +130,11 @@ object MessageAi {
     }
 
     private suspend fun fetch(url: String, dest: File, onBytes: (Long) -> Unit) {
-        // GitHub answers with a redirect to its download host; HttpsURLConnection follows it.
         val c = (URL(url).openConnection() as HttpsURLConnection).apply { connectTimeout = 15_000; readTimeout = 60_000 }
         try {
             if (c.responseCode !in 200..299) throw IOException("HTTP ${c.responseCode}")
             c.inputStream.use { input ->
-                dest.outputStream().use { out ->
+                java.io.FileOutputStream(dest, true).use { out -> // appends: pieces are joined in order
                     val buf = ByteArray(256 * 1024)
                     while (true) {
                         coroutineContext.ensureActive()

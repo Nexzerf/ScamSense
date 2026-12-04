@@ -73,7 +73,9 @@ FRAMERIA แจ้งผิดน้อยมาก แต่จับกลโ�
 (ใช้กับการตรวจข้อความเองและการตรวจ SMS/แชทอัตโนมัติ ไม่ใช้กับเสียงในสายโทร เพราะโมเดลเรียนจาก SMS)
 
 * โมเดล: FRAMERIA/cybersense-wangchanberta แปลงเป็น ONNX opset 17 น้ำหนัก int8 แบบ per-channel
-  (`model.int8.onnx` 106 MB + `vocab.tsv`) ตรวจ SHA-256 ก่อนใช้
+  (`model.int8.onnx` 106 MB + `vocab.tsv`) ตรวจ SHA-256 ก่อนใช้ ไฟล์อยู่ใน
+  [`models/message-ai-v1`](../../models/message-ai-v1/README.md) (แบ่ง 3 ชิ้น แอปดาวน์โหลดแล้วต่อกัน
+  จากลิงก์ที่ล็อกไว้กับ commit ที่เพิ่มไฟล์)
 * ตัวตัดคำ SentencePiece เขียนใหม่ใน Kotlin (`UnigramTokenizer`) ได้ token id ตรงกับของ
   Hugging Face ทุกข้อความ (1,857 ข้อความ รวม SMS จริงทั้งหมด และกรณียาก ๆ เช่น อีโมจิ อักษรอื่น
   ข้อความยาวเกิน 128 token และพิมพ์ `</s>` มาในข้อความ) ความน่าจะเป็นต่างจาก Python ไม่เกิน 0.0000006
