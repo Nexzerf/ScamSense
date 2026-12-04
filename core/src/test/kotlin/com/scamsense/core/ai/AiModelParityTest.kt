@@ -44,6 +44,19 @@ class AiModelParityTest {
         assertEquals("token id mismatches", 0, bad.size)
     }
 
+    /** The app's self-test text (MessageAi.PROBE): rules alone say safe, rules + model do not. */
+    @Test fun selfTestTextNeedsTheModel() {
+        assumeTrue("set -PaiModel=<dir>", File(dir, "model.int8.onnx").isFile)
+        val probe = "รับสมัครพนักงานรีวิวโรงแรม ทำผ่านมือถือ ได้เงินทุกวัน โอนค่าสมัครสมาชิก 500 บาทก่อนเริ่มงาน"
+        fun level(a: com.scamsense.core.engine.ScamAnalyzer) =
+            (a.analyze(com.scamsense.core.engine.CheckType.MESSAGE, probe) as com.scamsense.core.engine.AnalysisOutcome.Success).result.level
+        OnnxMessageModel(File(dir, "model.int8.onnx"), File(dir, "vocab.tsv")).use { m ->
+            assertTrue(m.score(probe) > 0.9f)
+            assertEquals(com.scamsense.core.engine.RiskLevel.SAFE, level(com.scamsense.core.engine.ScamAnalyzer()))
+            assertEquals(com.scamsense.core.engine.RiskLevel.SUSPICIOUS, level(com.scamsense.core.engine.ScamAnalyzer(messageModel = { m })))
+        }
+    }
+
     @Test fun modelGivesTheSameProbability() {
         assumeTrue("set -PaiModel=<dir>", File(dir, "model.int8.onnx").isFile)
         OnnxMessageModel(File(dir, "model.int8.onnx"), File(dir, "vocab.tsv"), threads = 4).use { m ->

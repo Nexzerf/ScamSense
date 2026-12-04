@@ -117,6 +117,27 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    val aiStatus: StateFlow<com.scamsense.app.ai.MessageAi.Status> = com.scamsense.app.ai.MessageAi.status
+
+    /** "ทดสอบ AI": load (again, also after a failure) and score the built-in example. */
+    fun testMessageAi() {
+        if (_aiTesting.value) return
+        viewModelScope.launch {
+            _aiTesting.value = true
+            withContext(Dispatchers.Default) {
+                runCatching { com.scamsense.app.ai.MessageAi.retry(container.appContext, enabled = true) }
+            }
+            _aiTesting.value = false
+            _assistantMessage.value = when (val st = com.scamsense.app.ai.MessageAi.status.value) {
+                is com.scamsense.app.ai.MessageAi.Status.Ready -> "AI ทำงานปกติ ข้อความตัวอย่างได้คะแนน ${(st.probe * 100).toInt()}%"
+                is com.scamsense.app.ai.MessageAi.Status.Failed -> st.reason
+                else -> "ยังเปิด AI ไม่ได้"
+            }
+        }
+    }
+    private val _aiTesting = MutableStateFlow(false)
+    val aiTesting: StateFlow<Boolean> = _aiTesting.asStateFlow()
+
     fun deleteMessageAi() {
         viewModelScope.launch(Dispatchers.IO) {
             com.scamsense.app.ai.MessageAi.delete(container.appContext)

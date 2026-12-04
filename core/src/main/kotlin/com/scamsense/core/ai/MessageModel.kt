@@ -32,7 +32,10 @@ class OnnxMessageModel(modelFile: File, vocabFile: File, threads: Int = 2) : Mes
         env.createSession(modelFile.absolutePath, opts)
     }
 
-    override fun scamProbability(text: String): Float? = runCatching {
+    override fun scamProbability(text: String): Float? = runCatching { score(text) }.getOrNull()
+
+    /** Like [scamProbability], but a failure is thrown, so callers can report why. */
+    fun score(text: String): Float {
         val ids = tokenizer.encode("$PREFIX$text")
         val shape = longArrayOf(1, ids.size.toLong())
         OnnxTensor.createTensor(env, LongBuffer.wrap(ids), shape).use { input ->
@@ -40,11 +43,11 @@ class OnnxMessageModel(modelFile: File, vocabFile: File, threads: Int = 2) : Mes
                 session.run(mapOf("input_ids" to input, "attention_mask" to mask)).use { out ->
                     @Suppress("UNCHECKED_CAST")
                     val logits = (out[0].value as Array<FloatArray>)[0]
-                    softmaxScam(logits)
+                    return softmaxScam(logits)
                 }
             }
         }
-    }.getOrNull()
+    }
 
     override fun close() = session.close()
 

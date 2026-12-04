@@ -402,6 +402,31 @@ class ScreenRenderTest {
         assertTrue(deleted)
     }
 
+    @Test fun messageAiFailedShowsReasonAndRetry() {
+        var tested = false
+        shoot("52f_message_ai_failed") {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(20.dp)) {
+                com.scamsense.app.ui.screens.MessageAiRows(AppSettings(), {}, null, {}, {}, installed = true,
+                    status = com.scamsense.app.ai.MessageAi.Status.Failed("แอปปิดตัวระหว่างเปิด AI ครั้งก่อน จึงหยุดใช้ AI ไว้ก่อน (กฎคำอันตรายยังทำงานปกติ)"),
+                    onTest = { tested = true }, supportedOverride = true)
+            }
+        }
+        compose.onNodeWithText("แอปปิดตัวระหว่างเปิด AI", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("ลองเปิด AI อีกครั้ง").performClick()
+        assertTrue(tested)
+    }
+
+    @Test fun messageAiReadyShowsSelfTest() {
+        shoot("52g_message_ai_ready") {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(20.dp)) {
+                com.scamsense.app.ui.screens.MessageAiRows(AppSettings(), {}, null, {}, {}, installed = true,
+                    status = com.scamsense.app.ai.MessageAi.Status.Ready(0.999f, 1800), supportedOverride = true)
+            }
+        }
+        compose.onNodeWithText("ทำงานปกติ", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("ทดสอบ AI").assertIsDisplayed()
+    }
+
     @Test fun messageAiUnsupported() {
         shoot("52d_message_ai_unsupported") { aiRows(installed = false, supported = false) }
         compose.onNodeWithText("เครื่องนี้ไม่รองรับ", substring = true).assertIsDisplayed()

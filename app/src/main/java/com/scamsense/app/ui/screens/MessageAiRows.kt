@@ -39,6 +39,9 @@ fun MessageAiRows(
     onDownload: () -> Unit,
     onDelete: () -> Unit,
     installed: Boolean,
+    status: MessageAi.Status = MessageAi.Status.NotLoaded,
+    testing: Boolean = false,
+    onTest: () -> Unit = {},
     supportedOverride: Boolean? = null,
 ) {
     val context = LocalContext.current
@@ -67,6 +70,37 @@ fun MessageAiRows(
             ToggleRow("ใช้ AI ช่วยตรวจข้อความ", "ใช้ทั้งตอนตรวจเองและตรวจ SMS/แชทอัตโนมัติ", settings.messageAi) { v ->
                 onUpdate { it.copy(messageAi = v) }
             }
+            Spacer(Modifier.height(8.dp))
+            when (status) {
+                is MessageAi.Status.Ready -> Text(
+                    "ทำงานปกติ · ทดสอบแล้ว ข้อความตัวอย่างได้คะแนน ${(status.probe * 100).toInt()}% " +
+                        "(เปิดใช้ ${"%.1f".format(status.loadMs / 1000.0)} วินาที)",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary,
+                )
+                is MessageAi.Status.Failed -> Text(
+                    status.reason, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+                )
+                MessageAi.Status.NotLoaded -> Text(
+                    "ยังไม่ได้เปิด AI ในรอบนี้ (เปิดเองเมื่อตรวจข้อความครั้งแรก)",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            if (testing) {
+                LinearProgressIndicator(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)))
+                Text("กำลังทดสอบ AI…", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+            } else {
+                BigOutlinedButton(
+                    if (status is MessageAi.Status.Failed) "ลองเปิด AI อีกครั้ง" else "ทดสอบ AI",
+                    icon = Icons.Rounded.AutoAwesome, onClick = onTest,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "ลองเองได้: วางข้อความนี้ในหน้าตรวจข้อความ ถ้า AI ทำงาน ผลจะขึ้น \"น่าสงสัย\" " +
+                    "(ถ้าปิด AI จะขึ้นว่าปลอดภัย)\n\"${MessageAi.PROBE}\"",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             TextButton(onClick = { confirmDelete = true }) {
                 Text("ลบโมเดล AI เพื่อคืนพื้นที่", style = MaterialTheme.typography.labelLarge)
             }

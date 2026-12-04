@@ -62,12 +62,38 @@ object MessageAi {
 
     fun sizeBytes(context: Context): Long = dir(context).listFiles().orEmpty().sumOf { it.length() }
 
-    @Volatile private var loaded: OnnxMessageModel? = null
+    /** What the AI checker is doing on this phone, shown in Settings. */
+    sealed interface Status {
+        data object NotLoaded : Status
+        /** Loaded, and the [PROBE] scam message scored [probe] (should be high). */
+        data class Ready(val probe: Float, val loadMs: Long) : Status
+        data class Failed(val reason: String) : Status
+    }
+
+    /**
+     * A job-scam text from the repository's own benchmark that the keyword rules let through
+     * and the model scores 0.999: the self-test, and the example to try by hand.
+     */
+    const val PROBE = "รับสมัครพนักงานรีวิวโรงแรม ทำผ่านมือถือ ได้เงินทุกวัน โอนค่าสมัครสมาชิก 500 บาทก่อนเริ่มงาน"
+
+    private val _status = kotlinx.coroutines.flow.MutableStateFlow<Status>(Status.NotLoaded)
+    val status: kotlinx.coroutines.flow.StateFlow<Status> = _status
+
+    @Volatile private var loaded: MessageModel? = null
+    private var session: OnnxMessageModel? = null
     @Volatile private var failed = false
     private val lock = Any()
 
     /**
-     * The model when it is installed and [enabled], loading it on first use (about a second;
+     * Left on disk while the model is loading and self-testing. Native code that crashes kills
+     * the app without an exception, so a marker still there on the next start means "this
+     * crashed the app last time": the model is then not loaded again until the user asks
+     * ([retry]), so the app can never get stuck closing itself at every start.
+     */
+    private const val LOADING = "loading"
+
+    /**
+     * The model when it is installed and [enabled], loading it on first use (a second or two;
      * call off the main thread). Null when it is not installed or cannot run on this phone.
      */
     fun current(context: Context, enabled: Boolean): MessageModel? {
@@ -76,20 +102,69 @@ object MessageAi {
         if (!isInstalled(context)) return null
         synchronized(lock) {
             loaded?.let { return it }
-            return runCatching {
+            if (failed) return null
+            val marker = File(dir(context), LOADING)
+            if (marker.exists()) return fail("แอปปิดตัวระหว่างเปิด AI ครั้งก่อน จึงหยุดใช้ AI ไว้ก่อน (กฎคำอันตรายยังทำงานปกติ)")
+            marker.writeText("1")
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            val model = try {
                 OnnxMessageModel(File(dir(context), MODEL), File(dir(context), VOCAB), threads = 2)
-            }.onFailure {
-                failed = true // e.g. ONNX Runtime missing on this CPU type; rules still work
-                android.util.Log.w("MessageAi", "model could not be loaded", it)
-            }.getOrNull()?.also { loaded = it }
+            } catch (t: Throwable) {
+                marker.delete()
+                return fail("เปิด AI ไม่ได้: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(160)}")
+            }
+            val probe = try {
+                model.score(PROBE)
+            } catch (t: Throwable) {
+                marker.delete()
+                runCatching { model.close() }
+                return fail("AI ทำงานผิดพลาด: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(160)}")
+            }
+            marker.delete()
+            val ms = android.os.SystemClock.elapsedRealtime() - t0
+            _status.value = Status.Ready(probe, ms)
+            log("AI message model ready in ${ms}ms, self-test score %.3f".format(probe))
+            val checked = MessageModel { text ->
+                try { model.score(text) } catch (t: Throwable) {
+                    log("AI message model error: ${t.javaClass.simpleName}: ${t.message}")
+                    null
+                }
+            }
+            session = model
+            loaded = checked
+            return checked
         }
+    }
+
+    private fun fail(reason: String): MessageModel? {
+        failed = true
+        _status.value = Status.Failed(reason)
+        log("AI message model: $reason")
+        return null
+    }
+
+    private fun log(line: String) {
+        android.util.Log.w("MessageAi", line)
+        runCatching { com.scamsense.app.livecall.adb.AdbLog.add(line) }
+    }
+
+    /** Try loading again after a failure, including after the app closed while loading. */
+    fun retry(context: Context, enabled: Boolean): MessageModel? {
+        synchronized(lock) {
+            File(dir(context), LOADING).delete()
+            failed = false
+            _status.value = Status.NotLoaded
+        }
+        return current(context, enabled)
     }
 
     fun delete(context: Context) {
         synchronized(lock) {
-            loaded?.close()
+            runCatching { session?.close() }
+            session = null
             loaded = null
             failed = false
+            _status.value = Status.NotLoaded
         }
         dir(context).deleteRecursively()
     }
