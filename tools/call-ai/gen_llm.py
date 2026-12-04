@@ -61,9 +61,13 @@ def call(p, seed):
 def main(out, rounds):
     lock = threading.Lock(); f = open(out, 'a', encoding='utf-8')
     done = sum(1 for _ in open(out, encoding='utf-8')) if os.path.exists(out) else 0
+    # Optional extra scam scenarios (e.g. summaries of Anti-Fake News Center warnings), JSON {key: description},
+    # used on every other round.
+    extra = json.load(open(os.environ['EXTRA_SCENARIOS'], encoding='utf-8')) if os.environ.get('EXTRA_SCENARIOS') else {}
     jobs = []
     for k in range(rounds):  # round by round, so a partial run still covers every scenario
-        rj = [(k, j, label, fam, desc) for label, fams in (('scam', SCAM), ('normal', NORMAL))
+        scam = dict(SCAM, **(extra if k % 2 == 0 else {}))
+        rj = [(k, j, label, fam, desc) for label, fams in (('scam', scam), ('normal', NORMAL))
               for fam, desc in fams.items() for j in range(WEIGHT.get(fam, 1))]
         random.Random(k).shuffle(rj); jobs += rj
     def run(i):

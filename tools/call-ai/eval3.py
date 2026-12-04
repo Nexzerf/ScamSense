@@ -1,10 +1,10 @@
 """Score whole calls line by line with the app's 12-line window and report, per test set, how many
 scam calls reach the threshold (and how early) and how many normal calls ever do.
 usage: eval3.py model_dir [split=test] [extra.jsonl ...]   (run in CALL_AI_WORK)"""
-import json, sys, glob, random, numpy as np, torch
+import json, sys, glob, random, os, numpy as np, torch
 from transformers import AutoModelForSequenceClassification
 from train import encode, batchify
-from data3 import load_jsonl, tsc_split, llm_split
+from data3 import load_jsonl, tsc_split, llm_split, afn_calls, callas_calls, split20
 torch.set_num_threads(4)
 
 def scores(model, lines, W=12):
@@ -47,6 +47,9 @@ if __name__ == '__main__':
     try: report(model, f'llm-{split}-asr', json.load(open(f'llm_{split}_asr.json', encoding='utf-8')), key='asr')
     except FileNotFoundError: pass
     report(model, f'tsc-{split}', tsc_split(load_jsonl(sorted(glob.glob('tsc/*.jsonl'))), random.Random(3))[split])
-    if glob.glob('afn/*.jsonl'):
-        report(model, 'afn-reviewed', afn('afn/*with_scenario*.jsonl'))
-        report(model, 'afn-sonnet', afn('afn/sonnet_*.jsonl'))
+    if glob.glob('afn/*.jsonl'):  # 20% by id never used in training
+        report(model, 'afn-test', split20(afn_calls(sorted(glob.glob('afn/*with_scenario*.jsonl')) + sorted(glob.glob('afn/sonnet_*.jsonl'))))['test'])
+    if os.path.exists('callas/dataset.csv'):
+        report(model, 'callas-test', split20(callas_calls('callas/dataset.csv'))['test'])
+    if os.path.exists('real_clips.json'):  # transcripts of recorded real scam calls (scam only)
+        report(model, 'real-clips', json.load(open('real_clips.json', encoding='utf-8')))

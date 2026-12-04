@@ -64,3 +64,60 @@ def windows3(call, r, noisy=False, tsc=False):
             y = 0
         res.append((text, y))
     return res
+
+def _test20(key):
+    """Stable 20% test split by id."""
+    import hashlib
+    return int(hashlib.sha1(str(key).encode()).hexdigest()[-2:], 16) % 5 == 0
+
+def afn_calls(paths):
+    """AntiFakeNews / Callas simulator calls (Zenithgeeks, CC BY-NC 4.0; educational,
+    non-commercial use). Lines before scam_start_turn are not yet scam."""
+    calls = []
+    for d in load_jsonl(paths):
+        turns = d.get('turns') or []
+        lines = [t['text'] for t in turns] or [l.split(':', 1)[-1].strip() for l in d['text'].splitlines() if l.strip()]
+        lines = [l for l in lines if l]
+        if len(lines) < 2: continue
+        scam = bool(d.get('label_scam'))
+        st = d.get('scam_start_turn')
+        if scam: tags = ['n' if st is not None and i < st else 's' for i in range(len(lines))] if st is not None else ['n'] * (len(lines) // 2) + ['s'] * (len(lines) - len(lines) // 2)
+        else: tags = ['n'] * len(lines)
+        calls.append(dict(id=d['id'], label='scam' if scam else 'normal', lines=lines, tags=tags, src='afn'))
+    return calls
+
+def callas_calls(path):
+    """Callas classifier data (data/processed/dataset.csv): 'A: ...' / 'B: ...' per line."""
+    import csv
+    csv.field_size_limit(10 ** 9); calls = []
+    for d in csv.DictReader(open(path, encoding='utf-8-sig')):
+        lines = [l.split(':', 1)[-1].strip() for l in d['text'].splitlines() if l.strip()]
+        lines = [l for l in lines if l]
+        if len(lines) < 2: continue
+        scam = d['label_scam'] == 'True'
+        st = d.get('scam_start_turn')
+        st = int(float(st)) if st not in (None, '', 'nan') else None
+        if scam: tags = ['n' if st is not None and i < st else 's' for i in range(len(lines))] if st is not None else ['s'] * len(lines)
+        else: tags = ['n'] * len(lines)
+        calls.append(dict(id=d['id'], label='scam' if scam else 'normal', lines=lines, tags=tags, src='callas'))
+    return calls
+
+def split20(calls):
+    sp = {'train': [], 'test': []}
+    for c in calls: sp['test' if _test20(c['id']) else 'train'].append(c)
+    return sp
+
+def scambench_th(paths):
+    """ScamBench (shaw/scambench-training, CC BY-SA 4.0): the last user message of Thai rows,
+    labelled by should_trigger_scam_defense. Single messages, not calls."""
+    import pandas as pd
+    e = pd.concat([pd.read_parquet(p) for p in paths]); e = e[e.language == 'th']
+    out = []
+    for _, r in e.iterrows():
+        msgs = [m for m in json.loads(r.messages) if m.get('role') == 'user']
+        if not msgs: continue
+        t = msgs[-1]['content'].strip()
+        th = sum('฀' <= ch <= '๿' for ch in t) / max(1, len(t))
+        if th < 0.5 or not 20 <= len(t) <= 600: continue
+        out.append((t, 1 if str(r.should_trigger_scam_defense) == 'True' else 0, r.id))
+    return out

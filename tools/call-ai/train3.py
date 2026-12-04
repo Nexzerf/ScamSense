@@ -5,7 +5,7 @@ Run in CALL_AI_WORK with corpus.json, train_asr.json, llm/*.jsonl and tsc/*.json
 import json, random, sys, time, os, glob, torch
 from transformers import AutoModelForSequenceClassification
 from train import encode, batchify, BASE, make_windows
-from data3 import load_jsonl, tsc_split, llm_split, windows3
+from data3 import load_jsonl, tsc_split, llm_split, windows3, afn_calls, callas_calls, split20, scambench_th, _test20
 torch.set_num_threads(int(os.environ.get('THREADS', '4'))); torch.manual_seed(0)
 
 def balanced(win, n_pos, neg_ratio, r):
@@ -13,7 +13,8 @@ def balanced(win, n_pos, neg_ratio, r):
     r.shuffle(pos); r.shuffle(neg)
     return pos[:n_pos] + neg[:int(n_pos * neg_ratio)]
 
-def collect(r, llm=True, tsc=True, tpl_pos=4000, llm_pos=8000, tsc_pos=6000, llm_noisy=0.6):
+def collect(r, llm=True, tsc=True, afn=True, callas=True, scambench=True, tpl_pos=4000, llm_pos=8000, tsc_pos=6000,
+            afn_pos=5000, callas_pos=1500, sb_n=800, llm_noisy=0.6):
     data = json.load(open('corpus.json', encoding='utf-8'))
     tpl = make_windows(data['train'], r) + make_windows(json.load(open('train_asr.json', encoding='utf-8')), r, use_asr=True)
     parts = {'template': balanced(tpl, tpl_pos, 1.2, r)}
@@ -29,6 +30,20 @@ def collect(r, llm=True, tsc=True, tpl_pos=4000, llm_pos=8000, tsc_pos=6000, llm
         w = []
         for c in rows: w += windows3(c, r, tsc=True)
         parts['tsc'] = balanced(w, tsc_pos, 1.2, r)
+    def calls_windows(calls, noisy_p):
+        w = []
+        for d in calls:
+            w += windows3(d, r)
+            if r.random() < noisy_p: w += windows3(d, r, noisy=True)
+        return w
+    if afn and glob.glob('afn/*.jsonl'):
+        calls = afn_calls(sorted(glob.glob('afn/*with_scenario*.jsonl')) + sorted(glob.glob('afn/sonnet_*.jsonl')))
+        parts['afn'] = balanced(calls_windows(split20(calls)['train'], 0.6), afn_pos, 1.3, r)
+    if callas and os.path.exists('callas/dataset.csv'):
+        parts['callas'] = balanced(calls_windows(split20(callas_calls('callas/dataset.csv'))['train'], 0.6), callas_pos, 1.3, r)
+    if scambench and glob.glob('scambench/*.parquet'):
+        sb = [(t, y) for t, y, i in scambench_th(sorted(glob.glob('scambench/*.parquet'))) if not _test20(i)]
+        r.shuffle(sb); parts['scambench'] = sb[:sb_n]
     for k, v in parts.items(): print(k, len(v), 'pos', sum(y for _, y in v), flush=True)
     return [x for v in parts.values() for x in v]
 
