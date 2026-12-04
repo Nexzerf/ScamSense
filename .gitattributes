@@ -1,0 +1,2 @@
+models/message-ai-v1/*.part* binary
+models/message-ai-v1/vocab.tsv -diff
