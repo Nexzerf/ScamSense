@@ -61,14 +61,16 @@ def call(p, seed):
 def main(out, rounds):
     lock = threading.Lock(); f = open(out, 'a', encoding='utf-8')
     done = sum(1 for _ in open(out, encoding='utf-8')) if os.path.exists(out) else 0
-    # Optional extra scam scenarios (e.g. summaries of Anti-Fake News Center warnings), JSON {key: description},
-    # used on every other round.
+    # Optional extra scenarios, JSON {key: description} (scam, every other round) or
+    # {key: {"desc": ..., "label": "scam"|"normal", "rounds": "even"|"first"}}.
     extra = json.load(open(os.environ['EXTRA_SCENARIOS'], encoding='utf-8')) if os.environ.get('EXTRA_SCENARIOS') else {}
+    extra = {k: v if isinstance(v, dict) else {'desc': v, 'label': 'scam', 'rounds': 'even'} for k, v in extra.items()}
     jobs = []
     for k in range(rounds):  # round by round, so a partial run still covers every scenario
-        scam = dict(SCAM, **(extra if k % 2 == 0 else {}))
-        rj = [(k, j, label, fam, desc) for label, fams in (('scam', scam), ('normal', NORMAL))
+        rj = [(k, j, label, fam, desc) for label, fams in (('scam', SCAM), ('normal', NORMAL))
               for fam, desc in fams.items() for j in range(WEIGHT.get(fam, 1))]
+        rj += [(k, 0, v['label'], fam, v['desc']) for fam, v in extra.items()
+               if (v['rounds'] == 'even' and k % 2 == 0) or (v['rounds'] == 'first' and k == 0)]
         random.Random(k).shuffle(rj); jobs += rj
     def run(i):
         k, j, label, fam, desc = jobs[i]

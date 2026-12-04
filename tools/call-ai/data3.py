@@ -121,3 +121,15 @@ def scambench_th(paths):
         if th < 0.5 or not 20 <= len(t) <= 600: continue
         out.append((t, 1 if str(r.should_trigger_scam_defense) == 'True' else 0, r.id))
     return out
+
+def nexvision_th(path):
+    """NexVision investment/recruitment fraud corpus (PolyForm Noncommercial 1.0.0, synthetic), Thai
+    records generated locally with its scripts/generate_dataset.py. Scam vs legitimate/awareness/
+    ambiguous texts that share the same words. Template markers are removed. -> [(text, y, split)]"""
+    out = []
+    for d in load_jsonl([path]):
+        t = re.sub(r'Ref[:：]\s*NV-[0-9A-F]+|\[(?:ORGANISATION|organisation|recipient|unknown_sender)\]:?|h[tx]{2}ps?[:：]//\S+', ' ', d['text'])
+        t = re.sub(r'\s+', ' ', t).strip(' .;:')
+        if len(t) < 8: continue
+        out.append((t, 1 if d['label'] == 'scam' else 0, d['split']))
+    return out

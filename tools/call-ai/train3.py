@@ -5,7 +5,7 @@ Run in CALL_AI_WORK with corpus.json, train_asr.json, llm/*.jsonl and tsc/*.json
 import json, random, sys, time, os, glob, torch
 from transformers import AutoModelForSequenceClassification
 from train import encode, batchify, BASE, make_windows
-from data3 import load_jsonl, tsc_split, llm_split, windows3, afn_calls, callas_calls, split20, scambench_th, _test20
+from data3 import load_jsonl, tsc_split, llm_split, windows3, afn_calls, callas_calls, split20, scambench_th, _test20, nexvision_th
 torch.set_num_threads(int(os.environ.get('THREADS', '4'))); torch.manual_seed(0)
 
 def balanced(win, n_pos, neg_ratio, r):
@@ -14,7 +14,7 @@ def balanced(win, n_pos, neg_ratio, r):
     return pos[:n_pos] + neg[:int(n_pos * neg_ratio)]
 
 def collect(r, llm=True, tsc=True, afn=True, callas=True, scambench=True, tpl_pos=4000, llm_pos=8000, tsc_pos=6000,
-            afn_pos=5000, callas_pos=1500, sb_n=800, llm_noisy=0.6, all_data=False):
+            afn_pos=5000, callas_pos=1500, sb_n=800, nv_n=1500, llm_noisy=0.6, all_data=False):
     """all_data: the final model also learns from every test/dev split and every held-out family."""
     pick = (lambda sp: [c for v in sp.values() for c in v]) if all_data else (lambda sp: sp['train'])
     data = json.load(open('corpus.json', encoding='utf-8'))
@@ -51,6 +51,9 @@ def collect(r, llm=True, tsc=True, afn=True, callas=True, scambench=True, tpl_po
     if scambench and glob.glob('scambench/*.parquet'):
         sb = [(t, y) for t, y, i in scambench_th(sorted(glob.glob('scambench/*.parquet'))) if all_data or not _test20(i)]
         r.shuffle(sb); parts['scambench'] = sb[:sb_n]
+    if nv_n and os.path.exists('nexvision/th.jsonl'):
+        nv = [(t, y) for t, y, sp in nexvision_th('nexvision/th.jsonl') if all_data or sp != 'test']
+        r.shuffle(nv); parts['nexvision'] = nv[:nv_n]
     for k, v in parts.items(): print(k, len(v), 'pos', sum(y for _, y in v), flush=True)
     return [x for v in parts.values() for x in v]
 
