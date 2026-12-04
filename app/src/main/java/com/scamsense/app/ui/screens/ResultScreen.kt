@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -355,6 +356,7 @@ private fun iconFor(c: SignalCategory): ImageVector = when (c) {
     SignalCategory.LINK -> Icons.Rounded.Link
     SignalCategory.PHONE -> Icons.Rounded.Phone
     SignalCategory.CUSTOM -> Icons.Rounded.Block
+    SignalCategory.DISGUISE -> Icons.Rounded.VisibilityOff
     SignalCategory.INFO -> Icons.Rounded.Info
 }
 

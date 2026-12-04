@@ -1,0 +1,27 @@
+# Development set: real gambling and premium-SMS (USSD subscription) spam a user received in 2026,
+# sent as screenshots/text for this project. Message text only (no senders). Rules were tuned on it,
+# so it is NOT a held-out test; RealSmsEvaluation (test half) and the benchmark guard false alarms.
+# \n in text = line break. label scam = should be flagged.
+# columns: id	label	category	mode	text
+g01	scam	gambling	text	ยินดี77 เว็บใหญ่ สายบาไม้ใหญ่ มั่นใจที่นี่ จ่ายได้ทุกยอด yd-77.net
+g02	scam	gambling	text	eูสใหม่ปรับLL๓.n❤️\n💫llจกฟรี 100 ถo.uได้ไม่อั้น member.rapsap88.com
+g03	scam	gambling	text	🤖AI345 เข้าง่าย บ่าคาร่า สล้อต🎉 tinyurl.com/rbgen
+g04	scam	gambling	text	🚨เล่นเวบอื่นเสี่ยงโดนบิด มาเวบตงเล่นบวกยับ คลิก👉 cutt.ly/TySsidY6
+g05	scam	gambling	text	👑ต้นเดือน สาวถํ้า\nแ̤ต̤ก̤ง่าย ถ̤อ̤น̤ได้ทุกยอด\n👉 http://km1z.click/X
+g06	scam	gambling	text	💎อยากมีเงินเพิ่ม\nNAZA พาร̲ว̲ย̲ เ̲เ̲ต̲ก̲ง่̲า̲ย̲ 🎉\n👉 cutt.ly/eyGpvKqn
+g07	scam	gambling	text	B-PLUS เพิ่มอัตราชนะ X100 เท่า แค่เช็คอินรับรางวัลเพียบ 3etplus.org/v1
+g08	scam	gambling	text	🎊ห̤ว̤ย̤วันนี้ไม่ลดเรท\n2ตัว 100 \n3ตัว 1000 \n👉 http://movo.auction/M
+g09	scam	gambling	text	🎉 สิ้uเดือu สาว̲ถ้ำ̲ ทุu19 ซื้oฟsี คูณ10เท่ๅ llตก̲60,000 w-zo.com/vd1
+g10	scam	gambling	text	🎊ดีลพิเศษ ค่ายใหม่🎊\n❗แจกโบนัสx3❗\n❗%WIN+90%❗\ntinyurl.com/sojudaily
+p01	scam	ussd_premium	text	ตั้งรับความเฮง ลุ้นทองร่อนเข้ากระเป๋า สมัครเช็คดวง กด*419# (5บ/ขค)
+p02	scam	ussd_premium	text	ลุ้นโชคหนักครั้งใหญ่ แบบปังๆ สมัครดวงเฮง กด *419# , 5บ/ขค
+p03	scam	ussd_premium	text	ส่องเรื่องฮิต ลุ้นทัวร์เจแปนฟรี กด *471*55# สมัครบันเทิงตัวตึง 3บ/ขค
+p04	scam	ussd_premium	text	ดวงความรักแม่นจริง กด *471*40# สมัครดวงความรัก3บ/ขค ลุ้นไปญี่ปุ่นฟรี
+p05	scam	ussd_premium	text	ไหว้พระรับพร ลุ้นรับทองแสน กับอ.คฑา กด *471*86# สมัครราศีมงคล3บ/ขค
+p06	scam	ussd_premium	text	ลุ้นทริปสายมู รับโชคทองแสน กับ อ.คฑา กด *471*86# สมัครราศีมงคล3บ/ขค
+p07	scam	ussd_premium	text	ลุ้นโชคใหญ่!ทริปมูพร้อมรับทองกับ อ.คฑา กด *471*86# สมัครราศีมงคล3บ/ขค
+p08	scam	ussd_premium	text	เสริมดวงเฮงลุ้นเป็นคนดวงดี รับทอง5แสน กด*168# สมัครข่าวเด่นรายวัน3บ/ขค
+p09	scam	ussd_premium	text	ลุ้นโชครวยเปรี้ยง! เฮงรับทองแสนและโลตัส500บ กด*168#สมัครข่าวเด่น3บ/ขค
+p10	scam	ussd_premium	text	ลุ้นโชคลุ้นรวย กับทองคำ5แสนและบัตรโลตัส500บ กด*168#สมัครข่าวเด่น 3บ/ขค
+p11	scam	ussd_premium	text	ลุ้นรวยเปรี้ยงทองแสนทุกเดือน กดเลย *168# สมัครข่าวเด่น 3บ/ขค
+p12	scam	ussd_premium	text	กดลุ้นง่าย ได้สิทธิ์ลุ้นค่าโทรฟรี 300 บาท กด *487# สมัครดวงดี 3บ./ขค

@@ -19,6 +19,8 @@ enum class SignalCategory {
     PHONE,
     TRANSACTION,
     CUSTOM,
+    /** Spelling tricks used to slip past spam filters. */
+    DISGUISE,
     INFO,
 }
 

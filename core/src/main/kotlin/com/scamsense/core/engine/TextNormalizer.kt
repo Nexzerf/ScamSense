@@ -48,7 +48,8 @@ object TextNormalizer {
 
     /** Lower-cased, NFKC-normalized text with look-alikes folded and whitespace collapsed. */
     fun normalize(text: String): String {
-        val nfkc = Normalizer.normalize(text, Normalizer.Form.NFKC)
+        // Marks stacked under letters ("แ̤ต̤ก̤", "พาร̲ว̲ย̲") are dropped before NFKC can fuse them.
+        val nfkc = Normalizer.normalize(stripDiacritics(text), Normalizer.Form.NFKC)
         val sb = StringBuilder(nfkc.length)
         var lastWasSpace = false
         for (raw in nfkc) {
@@ -66,7 +67,86 @@ object TextNormalizer {
             }
         }
         // "เเ" (two sara e) is a common way to fake "แ" and dodge filters.
-        return sb.toString().trim().replace("เเ", "แ")
+        return thaiOrder(unmaskLatin(sb.toString().trim())).replace("เเ", "แ")
+    }
+
+    private fun isDiacritic(c: Char) = c.code in 0x0300..0x036F
+
+    private fun stripDiacritics(text: String): String =
+        if (text.none(::isDiacritic)) text else text.filterNot(::isDiacritic)
+
+    /** Latin letters spammers put inside Thai words because they look alike ("สิ้uเดือu"). */
+    private val LATIN_LOOKALIKE = mapOf('u' to 'น', 'o' to 'อ', 's' to 'ร')
+
+    private fun isBreak(c: Char) = c.isWhitespace() || c in ".,!/:;)("
+
+    /**
+     * Turns look-alike Latin letters inside Thai back into Thai: a single letter right after a Thai
+     * character ("ทุu", "ซื้oฟsี") and "ll" before Thai ("llจก" = แจก). Longer Latin words
+     * ("sms", "MV") are left alone. Linear time.
+     */
+    private fun unmaskLatin(s: String): String {
+        if (s.none { it in 'a'..'z' }) return s
+        val out = StringBuilder(s.length)
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c !in 'a'..'z') { out.append(c); i++; continue }
+            var j = i
+            while (j < s.length && s[j] in 'a'..'z') j++
+            val prevThai = i > 0 && isThai(s[i - 1])
+            val nextThai = j < s.length && isThai(s[j])
+            val nextEnd = j == s.length || isBreak(s[j])
+            val mapped = LATIN_LOOKALIKE[c]
+            when {
+                j - i == 2 && c == 'l' && s[i + 1] == 'l' && nextThai -> out.append('แ')
+                j - i == 1 && mapped != null && prevThai && (nextThai || nextEnd) -> out.append(mapped)
+                else -> out.append(s, i, j)
+            }
+            i = j
+        }
+        return out.toString()
+    }
+
+    private fun isTone(c: Char) = c in '\u0E48'..'\u0E4B'
+
+    /**
+     * One spelling for the same Thai: "ๅ" (lakkhangyao, used as a fake "า") becomes "า", and
+     * nikhahit typed before the tone mark ("ถํ้า") is put after it, as NFKC writes "ถ้ำ".
+     */
+    private fun thaiOrder(s: String): String {
+        if (s.none { it == '\u0E45' || it == '\u0E4D' }) return s
+        val a = s.replace('\u0E45', '\u0E32').toCharArray()
+        for (k in 0 until a.size - 1) {
+            if (a[k] == '\u0E4D' && isTone(a[k + 1])) { a[k] = a[k + 1]; a[k + 1] = '\u0E4D' }
+        }
+        return String(a)
+    }
+
+    /**
+     * Tricks used to hide words from filters: marks stacked under Thai letters, look-alike
+     * Latin letters inside Thai words, "ll" for "แ", "ๅ" for "า". Measured on real Thai SMS:
+     * found in gambling spam, never in ordinary or OTP messages.
+     */
+    fun hasDisguisedThai(original: String): Boolean {
+        val s = original
+        for (i in s.indices) {
+            val c = s[i]
+            if (isDiacritic(c) && i > 0 && (isThai(s[i - 1]) || isDiacritic(s[i - 1]))) return true
+            if (c == '\u0E45' && (i == 0 || s[i - 1] !in "ฤฦ")) return true
+            if (c.isLetter() && c.code < 0x80) {
+                var j = i
+                while (j < s.length && s[j].isLetter() && s[j].code < 0x80) j++
+                val run = j - i
+                val prevThai = i > 0 && isThai(s[i - 1])
+                val nextThai = j < s.length && isThai(s[j])
+                if (i == 0 || !(s[i - 1].isLetter() && s[i - 1].code < 0x80)) {
+                    if (run == 1 && prevThai && (nextThai || j == s.length || isBreak(s[j]))) return true
+                    if (run == 2 && s[i].lowercaseChar() == 'l' && s[i + 1].lowercaseChar() == 'l' && nextThai) return true
+                }
+            }
+        }
+        return false
     }
 
     /**

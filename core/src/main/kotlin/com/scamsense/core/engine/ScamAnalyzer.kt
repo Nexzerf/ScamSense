@@ -200,6 +200,18 @@ class ScamAnalyzer(
             signals += RiskSignal(SignalCategory.MONEY, "เรื่องเงินร่วมกับการเร่งหรือให้ติดต่อช่องทางอื่น",
                 "การเร่งให้จ่ายเงินหรือย้ายไปคุยในไลน์ เป็นขั้นตอนหลักของกลโกงออนไลน์", 10)
         }
+        // Spelling tricks to slip past filters ("สิ้uเดือu", "แ̤ต̤ก̤"): on real Thai SMS only spam does this.
+        if (!speech && TextNormalizer.hasDisguisedThai(input)) {
+            signals += RiskSignal(SignalCategory.DISGUISE, DISGUISE_TITLE,
+                "เช่น ใช้ตัวอังกฤษแทนตัวไทย หรือใส่ขีดใต้ตัวอักษร ข้อความจริงจากธนาคารหรือร้านค้าไม่ทำแบบนี้", DISGUISE_WEIGHT)
+        }
+        // "กด *168# สมัคร… 3บ/ขค": a subscription that takes money from the phone bill every day.
+        // Operators' own *codes (balance, packages) carry no per-message price.
+        if (type == CheckType.MESSAGE && isPremiumSubscription(ctx.normalized)) {
+            signals += RiskSignal(SignalCategory.ACTION, PREMIUM_TITLE,
+                "กดแล้วจะถูกหักค่าโทรศัพท์ทุกวัน ส่วนรางวัลที่อ้างมักไม่ได้จริง", PREMIUM_WEIGHT)
+            if (scamType == null) scamType = PREMIUM_TITLE
+        }
         if (scamType == null) scamType = hits.maxByOrNull { it.rule.weight }?.takeIf { it.rule.weight >= 20 }?.rule?.title
 
         // 3) Learned model, messages only (it was trained on SMS, not on call transcripts).
@@ -218,6 +230,13 @@ class ScamAnalyzer(
         }
 
         return buildResult(type, input, signals, block, scamType, urls.map { it.raw }, phones.map { it.display }, started, floor)
+    }
+
+    /** A *code with a price per message ("3บ/ขค", "3บ/sms", "9บ/วัน" without a data package). */
+    private fun isPremiumSubscription(normalized: String): Boolean {
+        if (!PREMIUM_CODE.containsMatchIn(normalized)) return false
+        val dataPackage = DATA_PACKAGE.any { normalized.contains(it) }
+        return PREMIUM_PRICE.findAll(normalized).any { it.groupValues[1] != "วัน" || !dataPackage }
     }
 
     /**
@@ -386,6 +405,9 @@ class ScamAnalyzer(
         if (SignalCategory.REMOTE_ACCESS in cats || SignalCategory.LINK in cats && block) {
             advice += "ห้ามติดตั้งแอปหรือให้สิทธิ์ควบคุมเครื่องตามที่ถูกบอก"
         }
+        if (signals.any { it.title == PREMIUM_TITLE }) {
+            advice += "ไม่ต้องกดรหัสนี้ ถ้าเผลอสมัครไปแล้ว กด *137 แล้วโทรออก (ฟรี) เพื่อยกเลิกบริการเสริม"
+        }
         if (type == CheckType.PHONE && level != RiskLevel.SAFE) advice += "บล็อกเบอร์นี้ และไม่ต้องรับสายอีก"
         if (level != RiskLevel.SAFE) advice += "ถ้าโอนเงินไปแล้ว รีบโทรธนาคารของคุณ และสายด่วน 1441 ทันที"
         if (level == RiskLevel.SAFE) advice += "ถ้าไม่แน่ใจ ส่งให้ลูกหลานช่วยดู หรือโทรสายด่วน 1441 ได้ตลอด 24 ชั่วโมง"
@@ -410,6 +432,13 @@ class ScamAnalyzer(
         /** Words that telco cashback and loan bills use every day. */
         private val WEAK_BAIT = setOf("เงินคืน", "คืนเงิน", "สินเชื่อ", "เงินกู้")
 
+        const val DISGUISE_TITLE = "สะกดแปลก ๆ เพื่อหลบระบบกรอง"
+        const val DISGUISE_WEIGHT = 25
+        const val PREMIUM_TITLE = "ชวนกดรหัสสมัครบริการที่หักเงินรายวัน"
+        const val PREMIUM_WEIGHT = 30
+        private val PREMIUM_CODE = Regex("\\*\\d{2,4}(?:\\*\\d{1,4})*#")
+        private val PREMIUM_PRICE = Regex("\\d+\\s*(?:บาท|บ)\\.?\\s*[/.]?\\s*(ขค|sms|ข้อความ|วัน)")
+        private val DATA_PACKAGE = listOf("เน็ต", "gb", "mb", "โทรฟรี", "นาที")
         const val SUSPICIOUS_THRESHOLD = 30
         const val DANGEROUS_THRESHOLD = 60
         const val BLOCK_FLOOR = 85
