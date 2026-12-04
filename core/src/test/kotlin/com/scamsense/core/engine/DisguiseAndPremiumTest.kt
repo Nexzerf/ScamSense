@@ -57,4 +57,38 @@ class DisguiseAndPremiumTest {
         assertEquals(RiskLevel.DANGEROUS, r.level)
         assertTrue(ScamAnalyzer.DISGUISE_TITLE in r.signals.map { it.title })
     }
+
+    @Test fun commonMisspellingsAndGluedLinksAreRead() {
+        fun c(s: String) = TextNormalizer.compact(TextNormalizer.normalize(s))
+        assertEquals(c("คลิกลิงก์"), c("คลิ๊กลิงค์"))
+        assertEquals("cutt.ly", UrlAnalyzer.extract("ยื่นกู้ คลิ๊ก:cutt.ly/yCsWIsC").single().host)
+        assertEquals("sjkfekr99.com", UrlAnalyzer.extract("คุณได้รับ หนึ่งพัน th.Bhttp://sjkfekr99.com/i/W").single().host)
+        assertEquals("bit.ly", UrlAnalyzer.extract("ฟรี100 👉bit.ly/3I7VYjM").single().host)
+    }
+
+    @Test fun loanFreeMoneyAndDepositBonusBaitIsFlagged() {
+        listOf(
+            "【KTB】ให้สิทธิ์คุณยื่นสินเชื่อกู้ คลิ๊ก:cutt.ly/yCsWIsC",
+            "คุณสามารถกู้ 230,000 บาทจากทางเรา คลิ๊ก:line.me/ti/p/6ng785zcEw",
+            "ทุกวันได้รับ 6,000 THB คลิก https://line.me/ti/p/f4iSgP8NVL",
+            "สมาชิกใหม่ฝาก100รับ200แนะนำเพื่อน https://lin.ee/zFEK1FH",
+            "❗ฟรี100 ไม่ต้องแชร์❗ วันนี้เท่านั้น 👉 bit.ly/3I7VYjM",
+            "ลุ้นทองคำหนัก 1บาท.กด5909# สมัครดวงรวย 3บ/sms",
+            "ลุ้นรับค่าโทรฟรี!1,000บ. กด *498*4# โทรออก สมัครรหัสรวยโชคปัง(10บ/วัน)",
+        ).forEach { assertTrue(it, result(it).level != RiskLevel.SAFE) }
+    }
+
+    @Test fun ordinaryMoneyMessagesAreNotFreeMoneyBait() {
+        listOf(
+            "คุณได้รับเงิน 1,500 บาท จาก นาย ก เข้าบัญชี x1234",
+            "ได้รับสินค้าแล้วรีวิวได้ที่แอป",
+        ).forEach { assertFalse(it, ScamAnalyzer.FREE_MONEY_TITLE in titles(it)) }
+    }
+}
+
+class GamblingTermBoundaryTest {
+    @Test fun leftWithTheGuardIsNotGambling() {
+        val r = (ScamAnalyzer().analyze(CheckType.MESSAGE, "ไปรษณีย์มาส่งของไม่เจอคน ฝากไว้ที่ป้อมยามนะคะ") as AnalysisOutcome.Success).result
+        assertEquals(RiskLevel.SAFE, r.level)
+    }
 }

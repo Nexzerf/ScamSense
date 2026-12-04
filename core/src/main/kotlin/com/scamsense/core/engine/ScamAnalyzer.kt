@@ -200,6 +200,19 @@ class ScamAnalyzer(
             signals += RiskSignal(SignalCategory.MONEY, "เรื่องเงินร่วมกับการเร่งหรือให้ติดต่อช่องทางอื่น",
                 "การเร่งให้จ่ายเงินหรือย้ายไปคุยในไลน์ เป็นขั้นตอนหลักของกลโกงออนไลน์", 10)
         }
+        val linkOrLine = urls.isNotEmpty() || ONLINE_CONTACT.any { ctx.compact.contains(it) }
+        // "ฝาก100รับ200": a deposit bonus is only ever a gambling site.
+        if ("gambling" !in hitIds && DEPOSIT_BONUS.containsMatchIn(ctx.compact)) {
+            KnowledgeBase.rules.first { it.id == "gambling" }.let {
+                signals += RiskSignal(it.category, it.title, it.detail, it.weight, "พบข้อความว่า ฝากเงินแล้วได้เงินเพิ่ม")
+            }
+            hitIds += "gambling"
+        }
+        // "คุณได้รับ 1,000 บาท" + a link: free money that leads to a gambling or phishing site.
+        if (linkOrLine && FREE_MONEY.containsMatchIn(ctx.compact.lowercase())) {
+            signals += RiskSignal(SignalCategory.MONEY, FREE_MONEY_TITLE,
+                "ไม่มีใครแจกเงินผ่านลิงก์ ถ้ากดเข้าไปมักให้สมัครเว็บพนันหรือกรอกข้อมูลบัญชี", FREE_MONEY_WEIGHT)
+        }
         // Spelling tricks to slip past filters ("สิ้uเดือu", "แ̤ต̤ก̤"): on real Thai SMS only spam does this.
         if (!speech && TextNormalizer.hasDisguisedThai(input)) {
             signals += RiskSignal(SignalCategory.DISGUISE, DISGUISE_TITLE,
@@ -235,7 +248,8 @@ class ScamAnalyzer(
     /** A *code with a price per message ("3บ/ขค", "3บ/sms", "9บ/วัน" without a data package). */
     private fun isPremiumSubscription(normalized: String): Boolean {
         if (!PREMIUM_CODE.containsMatchIn(normalized)) return false
-        val dataPackage = DATA_PACKAGE.any { normalized.contains(it) }
+        // "ลุ้น" (a draw) is never part of an operator's own package offer.
+        val dataPackage = DATA_PACKAGE.any { normalized.contains(it) } && !normalized.contains("ลุ้น")
         return PREMIUM_PRICE.findAll(normalized).any { it.groupValues[1] != "วัน" || !dataPackage }
     }
 
@@ -436,7 +450,14 @@ class ScamAnalyzer(
         const val DISGUISE_WEIGHT = 25
         const val PREMIUM_TITLE = "ชวนกดรหัสสมัครบริการที่หักเงินรายวัน"
         const val PREMIUM_WEIGHT = 30
-        private val PREMIUM_CODE = Regex("\\*\\d{2,4}(?:\\*\\d{1,4})*#")
+        // "*168#", "*480*641#", and without the star: "กด5909#".
+        // Compact text (no spaces): "ฝาก100รับ200", "ฝาก 50 บาท รับ 150".
+        private val DEPOSIT_BONUS = Regex("ฝาก\\d+(?:บาท|บ)?รับ\\d+")
+        // "ได้รับ 6,000 THB", "รับ 240 บาทฟรี", "ได้รับหนึ่งพัน", "ได้รับสิทธิ์K-BANK 100,000 บาท", "รับโควต้า130,000บาท".
+        private val FREE_MONEY = Regex("(?:ได้รับ|รับ)(?:เงิน|สิทธิ์?|โควต้า)?[ก-๙a-z]{0,8}?(?:\\d{3,}(?:บาท|thb)|หนึ่งพัน|\\d+บาทฟรี)")
+        const val FREE_MONEY_TITLE = "บอกว่าคุณได้เงิน แล้วให้กดลิงก์"
+        private const val FREE_MONEY_WEIGHT = 22
+        private val PREMIUM_CODE = Regex("\\*\\d{2,4}(?:\\*\\d{1,4})*#|กด\\s*\\d{3,5}#")
         private val PREMIUM_PRICE = Regex("\\d+\\s*(?:บาท|บ)\\.?\\s*[/.]?\\s*(ขค|sms|ข้อความ|วัน)")
         private val DATA_PACKAGE = listOf("เน็ต", "gb", "mb", "โทรฟรี", "นาที")
         const val SUSPICIOUS_THRESHOLD = 30

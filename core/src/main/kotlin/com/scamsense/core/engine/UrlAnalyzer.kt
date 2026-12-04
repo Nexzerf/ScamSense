@@ -35,8 +35,12 @@ object UrlAnalyzer {
         val sb = StringBuilder()
         fun flush() {
             if (sb.isNotEmpty()) {
-                val token = sb.toString().trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '"', '\'', '>', '…')
-                    .trimStart('(', '[', '{', '"', '\'', '<')
+                // "คลิ๊ก:bit.ly/x", "👉bit.ly/x": punctuation or an emoji glued in front is not part of the link,
+                // nor is text glued before "http" ("th.Bhttp://…", "666https://…").
+                var token = sb.toString().trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '"', '\'', '>', '…')
+                    .trimStart { !(it.isLetterOrDigit() || it == '[') }
+                val http = token.indexOf("http", ignoreCase = true)
+                if (http > 0 && token.indexOf("://", http) in http + 4..http + 5) token = token.substring(http)
                 parse(token)?.let { val key = it.host + it.path; if (key !in out) out[key] = it }
                 sb.setLength(0)
             }
@@ -146,7 +150,7 @@ object UrlAnalyzer {
         }
         if (signals.isEmpty()) {
             when {
-                registrable == "line.me" -> signals += RiskSignal(SignalCategory.LINK, "ลิงก์ชวนเพิ่มเพื่อนใน LINE",
+                registrable == "line.me" || registrable == "lin.ee" -> signals += RiskSignal(SignalCategory.LINK, "ลิงก์ชวนเพิ่มเพื่อนใน LINE",
                     "ใครก็สร้างบัญชี LINE ได้ มิจฉาชีพมักชวนแอดไลน์เพื่อคุยต่อแล้วหลอกโอนเงิน", 12, display)
                 isOfficial(host) -> signals += RiskSignal(SignalCategory.INFO, "เป็นเว็บทางการที่รู้จัก",
                     "ชื่อเว็บตรงกับเว็บทางการ แต่ก็ยังควรระวังถ้ามีคนส่งมาให้กรอกรหัส OTP", -15, display)

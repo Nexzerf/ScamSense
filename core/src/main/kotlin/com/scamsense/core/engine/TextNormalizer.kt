@@ -67,8 +67,16 @@ object TextNormalizer {
             }
         }
         // "เเ" (two sara e) is a common way to fake "แ" and dodge filters.
-        return thaiOrder(unmaskLatin(sb.toString().trim())).replace("เเ", "แ")
+        var out = thaiOrder(unmaskLatin(sb.toString().trim())).replace("เเ", "แ")
+        for ((from, to) in SPELLING) out = out.replace(from, to)
+        return out
     }
+
+    /** Common misspellings of words the rules look for ("คลิ๊ก", "ลิงค์"), longest first. */
+    private val SPELLING = listOf(
+        "ลิ้งค์" to "ลิงก์", "ลิ๊งค์" to "ลิงก์", "ลิงค์" to "ลิงก์",
+        "คลิ๊ก" to "คลิก", "คลิ้ก" to "คลิก", "คลิ๊ค" to "คลิก", "คลิค" to "คลิก",
+    )
 
     private fun isDiacritic(c: Char) = c.code in 0x0300..0x036F
 
