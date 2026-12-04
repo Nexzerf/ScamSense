@@ -124,14 +124,14 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         if (_aiTesting.value) return
         viewModelScope.launch {
             _aiTesting.value = true
-            withContext(Dispatchers.Default) {
-                runCatching { com.scamsense.app.ai.MessageAi.retry(container.appContext, enabled = true) }
+            val st = withContext(Dispatchers.Default) {
+                runCatching { com.scamsense.app.ai.MessageAi.selfTest(container.appContext) }.getOrNull()
             }
             _aiTesting.value = false
-            _assistantMessage.value = when (val st = com.scamsense.app.ai.MessageAi.status.value) {
+            _assistantMessage.value = when (st) {
                 is com.scamsense.app.ai.MessageAi.Status.Ready -> "AI ทำงานปกติ"
                 is com.scamsense.app.ai.MessageAi.Status.Failed -> "AI ${st.reason}"
-                else -> "AI ยังไม่พร้อม"
+                else -> "ทดสอบ AI ไม่สำเร็จ ลองอีกครั้ง"
             }
         }
     }

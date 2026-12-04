@@ -153,14 +153,36 @@ object MessageAi {
         runCatching { com.scamsense.app.livecall.adb.AdbLog.add(line) }
     }
 
-    /** Try loading again after a failure, including after the app closed while loading. */
-    fun retry(context: Context, enabled: Boolean): MessageModel? {
+    /**
+     * The Settings "test" button: scores [PROBE] with the model, loading it first if needed
+     * (also after a failure, or after the app closed while loading), and says why not when it
+     * cannot run. A model already loaded (the app preloads it at start) is tested in place.
+     */
+    fun selfTest(context: Context): Status {
         synchronized(lock) {
+            session?.let { model ->
+                val t0 = android.os.SystemClock.elapsedRealtime()
+                try {
+                    _status.value = Status.Ready(model.score(PROBE), android.os.SystemClock.elapsedRealtime() - t0)
+                } catch (t: Throwable) {
+                    fail(UNAVAILABLE, "self-test: $t")
+                }
+                return _status.value
+            }
             File(dir(context), LOADING).delete()
             failed = false
             _status.value = Status.NotLoaded
         }
-        return current(context, enabled)
+        current(context, enabled = true)
+        if (_status.value == Status.NotLoaded) {
+            // current() gave up before trying to load: say which check stopped it.
+            when {
+                !isSupported -> fail("เครื่องนี้ไม่รองรับ", "not supported")
+                !isInstalled(context) -> fail("ไฟล์ไม่ครบ ลองลบแล้วดาวน์โหลดใหม่", "not installed")
+                else -> fail(UNAVAILABLE, "not loaded")
+            }
+        }
+        return _status.value
     }
 
     fun delete(context: Context) {
