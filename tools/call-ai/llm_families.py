@@ -1,5 +1,12 @@
 """Call scenarios for LLM-written dialogues (gen_llm.py). Keys match families.py where the
-family exists there, so the same families stay held out of training (gen.HELD_OUT)."""
+family exists there, so the same families stay held out of training (gen.HELD_OUT).
+
+The 'agency' scenarios and WEIGHT follow public Thai reports (written here in our own words):
+Royal Thai Police online-fraud complaint statistics (thaipoliceonline; buying/selling fraud,
+extra-income jobs and loan fraud the three largest groups in 2567), AOC 1441 account-freeze
+categories, DE ministry 2569 scam trends (fake utility bills, deepfake voices, investment that
+cites an agency, fake profiles), ThaiCERT alerts, and police warnings about older victims (cloned
+grandchild voices, fake police on non-stop video calls who push a loan)."""
 
 # Scam calls: what the caller pretends to be and what they are after.
 SCAM = {
@@ -32,6 +39,17 @@ SCAM = {
     "land_office": "อ้างเป็นกรมที่ดิน บอกว่าต้องอัปเดตข้อมูลโฉนด ให้แอดไลน์และลงแอปกรมที่ดินปลอม",
     "pension_update": "อ้างเป็นกรมบัญชีกลาง บอกว่าต้องยืนยันตัวตนรับเงินบำนาญหรือเบี้ยยังชีพ ไม่งั้นจะถูกตัดสิทธิ์ ให้ลงแอป",
     "fake_friend_emergency": "อ้างเป็นเพื่อนสนิทที่ไม่ได้คุยกันนาน บอกว่าโดนจับหรือป่วยหนัก ต้องการเงินประกันตัวด่วน ห้ามบอกครอบครัว",
+    # From the agency reports above.
+    "buy_sell_deposit": "แม่ค้าออนไลน์โทรมาบอกว่าของที่เหยื่อดูไว้ (ต้นไม้ พระเครื่อง ยา หรือเครื่องใช้ไฟฟ้า) เหลือชิ้นสุดท้าย ให้โอนมัดจำเข้าบัญชีส่วนตัวก่อนแล้วจะส่งของให้",
+    "voice_clone_kidnap": "ใช้เสียงที่เลียนแบบหลานด้วย AI ร้องไห้ว่าโดนจับตัวหรือรถชน แล้วอีกคนมารับสายขอเงินค่าไถ่หรือค่าเคลียร์ด่วน ห้ามวางสาย",
+    "police_video_call_loan": "อ้างเป็นตำรวจ บอกว่าเหยื่อพัวพันคดี บังคับให้เปิดวิดีโอคอลตลอดเวลา ห้ามบอกลูกหลาน แล้วสั่งให้ไปกู้เงินหรือถอนเงินมาโอนเพื่อพิสูจน์ความบริสุทธิ์",
+    "aoc_freeze": "อ้างเป็นศูนย์ AOC 1441 หรือธนาคารแห่งประเทศไทย บอกว่าบัญชีของเหยื่อจะถูกอายัดเพราะมีเงินผิดกฎหมายเข้า ต้องย้ายเงินไปบัญชีที่กำหนดก่อน",
+    "recovery_scam": "อ้างเป็นทนายหรือเจ้าหน้าที่ที่ช่วยตามเงินคืนให้คนที่เคยโดนหลอก บอกว่าตามเงินคืนได้แล้ว แต่ต้องโอนค่าธรรมเนียมหรือค่าภาษีก่อน",
+    "water_bill_link": "อ้างเป็นการประปา บอกว่าค่าน้ำค้างชำระจะถูกตัดน้ำวันนี้ ให้กดลิงก์ที่ส่งทาง SMS หรือแอดไลน์เพื่อจ่าย",
+    "crypto_agency": "ชวนลงทุนคริปโตหรือกองทุน อ้างว่าได้รับอนุญาตจาก ก.ล.ต. และมีคนดังร่วมลงทุน ให้โหลดแอปเทรดและโอนเงินเริ่มต้น",
+    "photo_defame_extort": "ขู่ว่าจะเอารูปของหลานหรือของเหยื่อไปโพสต์ประจานพร้อมข้อความเสียหาย ถ้าไม่อยากให้โพสต์ต้องโอนเงินให้",
+    "event_ticket": "ขายบัตรคอนเสิร์ตหรือบัตรฟุตบอลราคาพิเศษ ให้โอนเงินจองก่อนเพราะมีคนรอซื้อเยอะ",
+    "parcel_customs_line": "อ้างเป็นบริษัทขนส่ง บอกว่าพัสดุตีกลับเพราะที่อยู่ไม่ครบ ให้แอดไลน์เจ้าหน้าที่แล้วกรอกข้อมูลบัตรเพื่อจ่ายค่าส่งใหม่",
 }
 
 # Normal calls, many on the same topics as scams but asking for nothing a scammer would.
@@ -75,4 +93,16 @@ NORMAL = {
     "neighbour": "เพื่อนบ้านโทรมาบอกว่าสุนัขหลุดออกมานอกบ้าน",
     "child_daily": "ลูกสาวโทรมาถามว่ากินข้าวหรือยังและเล่าเรื่องงาน",
     "co_op": "สหกรณ์ออมทรัพย์โทรแจ้งปันผล ให้ไปรับที่สำนักงานสหกรณ์",
+    # Look-alikes of the agency scenarios that ask for nothing a scammer would.
+    "marketplace_real": "คนขายของมือสองโทรนัดให้มาดูของและจ่ายเงินตอนรับของ หรือเก็บเงินปลายทาง",
+    "grandchild_accident_real": "หลานโทรจากเบอร์เดิมบอกว่ารถล้มเล็กน้อย ไม่เป็นอะไรมาก พ่อแม่ไปรับแล้ว แค่โทรมาบอกให้สบายใจ",
+    "police_summons_real": "ร้อยเวรที่สถานีตำรวจโทรแจ้งให้มาเป็นพยานเรื่องรถเฉี่ยวกันหน้าบ้าน นัดวันเวลาไปที่โรงพัก",
+    "water_real": "การประปาโทรแจ้งว่าพรุ่งนี้น้ำจะไม่ไหลช่วงบ่ายเพราะซ่อมท่อ",
+    "bank_branch_followup": "พนักงานสาขาธนาคารโทรมาบอกว่าสมุดบัญชีที่ทำไว้เสร็จแล้ว ให้มารับที่สาขาพร้อมบัตรประชาชน",
+    "lawyer_real": "สำนักงานช่วยเหลือทางกฎหมายโทรนัดให้คำปรึกษาเรื่องมรดกที่สำนักงาน ไม่มีค่าใช้จ่ายล่วงหน้า",
+    "concert_friend": "เพื่อนโทรชวนไปดูคอนเสิร์ตด้วยกัน บอกว่าซื้อบัตรในแอปทางการแล้ว",
 }
+
+# How many dialogues per round a scenario gets: more for the most common complaint types.
+WEIGHT = {"buy_sell_deposit": 3, "job_task": 2, "loan_fee": 2, "investment": 2, "prize": 2, "crypto_agency": 2,
+          "police_video_call_loan": 2, "voice_clone_kidnap": 2, "aoc_freeze": 2, "parcel_police": 2, "relative": 2}

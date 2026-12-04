@@ -1,8 +1,8 @@
 """Round-3 data: template corpus + LLM-written dialogues (gen_llm.py) + Thai Scam Call Dataset
 transcripts (tsc_asr.py), each turned into rolling windows. Splits:
   ThaiScamCall: id % 5 == 0 -> test, id % 5 == 1 -> dev, rest -> train
-  LLM dialogues: held-out families (gen.HELD_OUT) -> test, round >= 10 -> dev, rest -> train"""
-import json, random, glob, os
+  LLM dialogues: held-out families (gen.HELD_OUT) -> test, round % 6 == 5 -> dev, rest -> train"""
+import json, random, glob, os, re
 from gen import asr_noise, HELD_OUT
 
 def load_jsonl(paths):
@@ -12,16 +12,22 @@ def load_jsonl(paths):
             if l.strip(): out.append(json.loads(l))
     return out
 
+# Some 'normal' ThaiScamCall calls ask for a one-time code or a transfer to a 'safe' account,
+# which no genuine caller does; those labels are unreliable, so the calls are left out (all splits).
+SUSPECT_NORMAL = re.compile(r'โอทีพี|otp|รหัส.{0,12}(เอสเอ็มเอส|sms|ที่ส่ง)|บัญชี(ปลอดภัย|ตรวจสอบ|กลาง)|เอนี่เดส|anydesk', re.I)
+
 def tsc_calls(rows, r):
     """One call per row; the recogniser's 20 s pieces are cut into utterance-sized 'lines'."""
-    calls = []
+    calls, dropped = [], 0
     for d in rows:
         text = ''.join(d['asr'])
+        if d['label'] == 0 and SUSPECT_NORMAL.search(text): dropped += 1; continue
         lines, i = [], 0
         while i < len(text):
             n = r.randint(30, 70); lines.append(text[i:i + n]); i += n
         if len(lines) < 2: continue
         calls.append(dict(id=d['id'], label='scam' if d['label'] == 1 else 'normal', lines=lines, src='tsc'))
+    print('tsc calls', len(calls), 'normal calls left out as suspect', dropped, flush=True)
     return calls
 
 def tsc_split(rows, r):
@@ -36,7 +42,7 @@ def llm_split(rows):
     sp = {'train': [], 'dev': [], 'test': []}
     for d in rows:
         d = dict(d, src='llm')
-        sp['test' if d['family'] in HELD_OUT else 'dev' if d['round'] >= 10 else 'train'].append(d)
+        sp['test' if d['family'] in HELD_OUT else 'dev' if d['round'] % 6 == 5 else 'train'].append(d)
     return sp
 
 def windows3(call, r, noisy=False, tsc=False):

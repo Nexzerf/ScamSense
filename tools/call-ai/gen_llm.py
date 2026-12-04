@@ -4,7 +4,7 @@ codes, an app or personal data is marked with [!] so windows before it count as 
 usage: gen_llm.py out.jsonl n_rounds [server_url] [parallel]"""
 import json, random, re, sys, threading, urllib.request, os
 from concurrent.futures import ThreadPoolExecutor
-from llm_families import SCAM, NORMAL
+from llm_families import SCAM, NORMAL, WEIGHT
 
 URL = sys.argv[3] if len(sys.argv) > 3 else 'http://127.0.0.1:8080'
 PAR = int(sys.argv[4]) if len(sys.argv) > 4 else 4
@@ -62,13 +62,13 @@ def main(out, rounds):
     lock = threading.Lock(); f = open(out, 'a', encoding='utf-8')
     done = sum(1 for _ in open(out, encoding='utf-8')) if os.path.exists(out) else 0
     jobs = []
-    for k in range(rounds):
-        for label, fams in (('scam', SCAM), ('normal', NORMAL)):
-            for fam, desc in fams.items(): jobs.append((k, label, fam, desc))
-    random.Random(1).shuffle(jobs)
+    for k in range(rounds):  # round by round, so a partial run still covers every scenario
+        rj = [(k, j, label, fam, desc) for label, fams in (('scam', SCAM), ('normal', NORMAL))
+              for fam, desc in fams.items() for j in range(WEIGHT.get(fam, 1))]
+        random.Random(k).shuffle(rj); jobs += rj
     def run(i):
-        k, label, fam, desc = jobs[i]
-        r = random.Random(f'{fam}-{k}')
+        k, j, label, fam, desc = jobs[i]
+        r = random.Random(f'{fam}-{k}-{j}')
         try: text = call(prompt(fam, label, desc, r), r.randrange(1 << 30))
         except Exception as e: print('ERR', fam, e, flush=True); return
         p = parse(text, label)
