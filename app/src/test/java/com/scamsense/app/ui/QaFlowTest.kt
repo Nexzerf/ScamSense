@@ -335,9 +335,11 @@ class QaFlowTest {
 
     @Test fun deleteInstalledModelAsksThenRemovesTheFile() {
         val ctx = compose.activity
-        val f = com.scamsense.app.livecall.WhisperModels.file(ctx, com.scamsense.app.livecall.WhisperModel.FAST)
-        java.io.RandomAccessFile(f, "rw").use { it.setLength(25_000_000); it.seek(0); it.write(byteArrayOf(0x6c, 0x6d, 0x67, 0x67)) }
-        assertTrue(com.scamsense.app.livecall.WhisperModels.isInstalled(ctx, com.scamsense.app.livecall.WhisperModel.FAST))
+        val f = com.scamsense.app.livecall.SpeechModel.dir(ctx).apply { mkdirs() }
+        for (name in com.scamsense.app.livecall.ZipformerEngine.FILES) java.io.File(f, name).writeText("x")
+        // Sparse: takes no real space, but is as long as the real int8 encoder.
+        java.io.RandomAccessFile(java.io.File(f, com.scamsense.app.livecall.ZipformerEngine.ENCODER), "rw").use { it.setLength(160_000_000) }
+        assertTrue(com.scamsense.app.livecall.SpeechModel.isInstalled(ctx))
         show {
             androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
                 com.scamsense.app.ui.screens.LiveGuardSection(
@@ -348,9 +350,9 @@ class QaFlowTest {
                 )
             }
         }
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("ลบรุ่นนี้"))
-        compose.onNodeWithText("\"เร็ว\" · 25 MB · ใช้อยู่").assertExists()
-        compose.onNodeWithText("ลบรุ่นนี้").performClick()
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("ลบโมเดล"))
+        compose.onNodeWithText("ติดตั้งแล้ว (160 MB)").assertExists()
+        compose.onNodeWithText("ลบโมเดล").performClick()
         compose.onNodeWithText("ยกเลิก").assertExists()
         compose.onNodeWithText("ลบ").performClick()
         compose.waitForIdle()

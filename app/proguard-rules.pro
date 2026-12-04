@@ -18,8 +18,6 @@
 # Shizuku.newProcess is private in Shizuku 13 and reached by reflection (see ShellAudio).
 -keep class rikka.shizuku.Shizuku { private static *** newProcess(...); }
 -keep class rikka.shizuku.ShizukuRemoteProcess { *; }
-# JNI entry points.
--keep class com.scamsense.app.livecall.WhisperNative { native <methods>; *; }
 # sherpa-onnx: native code reads the Kotlin config classes' fields by name.
 -keep class com.k2fsa.sherpa.onnx.** { *; }
 # ONNX Runtime (AI message model): its JNI code creates and reads these classes by name.

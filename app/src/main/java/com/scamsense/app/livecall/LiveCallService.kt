@@ -54,7 +54,7 @@ import java.util.Locale
  * up — as soon as the conversation matches a scam script.
  *
  * Pipeline: shell-uid helper process via Shizuku (VOICE_DOWNLINK PCM) → pipe → [SpeechChunker] →
- * speech-to-text (Thai Zipformer or Whisper, on device) → [LiveCallMonitor] (same engine as the app) → action.
+ * speech-to-text (Thai Zipformer, on device) → [LiveCallMonitor] (same engine as the app) → action.
  * Audio is never written to storage; only the final verdict and a masked transcript
  * preview are kept in the encrypted history.
  */
@@ -137,13 +137,8 @@ class LiveCallService : Service() {
         HelperStarter.ensureAsync(this)
         listenToCallState()
         initTts()
-        // Loading the model takes seconds (more for the bigger ones): do it while it rings.
-        preload = scope.async(sttDispatcher) {
-            val settings = (application as ScamSenseApplication).container.settingsRepository.ensureLoaded()
-            val model = WhisperModel.byId(settings.liveModel)
-            if (!SpeechEngines.isAvailable(model) || !WhisperModels.isInstalled(this@LiveCallService, model)) null
-            else SpeechEngines.load(this@LiveCallService, model)
-        }
+        // Loading the model takes a moment: do it while it rings.
+        preload = scope.async(sttDispatcher) { SpeechModel.load(this@LiveCallService) }
         // The AI model (its call head reads the conversation) also loads while it rings, if downloaded.
         scope.launch(Dispatchers.IO) {
             val settings = (application as ScamSenseApplication).container.settingsRepository.ensureLoaded()
@@ -165,8 +160,7 @@ class LiveCallService : Service() {
         scope.launch {
             val settings = (application as ScamSenseApplication).container.settingsRepository.ensureLoaded()
             monitor = LiveCallMonitor(analyzer = (application as ScamSenseApplication).container.analyzer, autoHangUp = settings.liveAutoHangUp)
-            val model = WhisperModel.byId(settings.liveModel)
-            if (!WhisperModels.isInstalled(this@LiveCallService, model) || !SpeechEngines.isAvailable(model)) {
+            if (!SpeechModel.isInstalled(this@LiveCallService) || !SpeechModel.isAvailable) {
                 notifyStatus("ยังฟังไม่ได้: ไม่มีโมเดลแปลงเสียง", RiskLevel.SUSPICIOUS, false); return@launch
             }
             if (!ShellAudio.isAvailable(this@LiveCallService)) {
@@ -187,13 +181,13 @@ class LiveCallService : Service() {
                     // over under the same lock finish() uses, so it is never left recording.
                     val keep = synchronized(audioLock) { if (finished) false else { audio = opened.stream; true } }
                     if (!keep) { opened.stream.close(); return@launch }
-                    stream(opened.stream, model)
+                    stream(opened.stream)
                 }
             }
         }
     }
 
-    private fun stream(audioStream: ShellAudio.Stream, model: WhisperModel) {
+    private fun stream(audioStream: ShellAudio.Stream) {
         notifyStatus("กำลังฟังและตรวจสายนี้…", RiskLevel.SAFE, false)
         // Some phones hand the shell an all-zero stream for call audio. Say so instead of
         // staying silent, so the user knows this phone cannot be protected this way.
@@ -212,19 +206,18 @@ class LiveCallService : Service() {
             switchJob = scope.launch(Dispatchers.IO) { switchSourceIfSilent(audioStream) }
         }
 
-        val callStats = LiveCallStats().also { stats = it; statsModel = model.id }
+        val callStats = LiveCallStats().also { stats = it; statsModel = SpeechModel.ID }
         // If transcription falls behind, utterances wait here and are decoded together (see
         // LiveCallStats.join); only a very long backlog drops the oldest.
         val utterances = Channel<Utterance>(UTTERANCE_QUEUE, BufferOverflow.DROP_OLDEST)
-        // Fast engine only: a look at a long sentence while it is still being spoken, so a
-        // warning does not wait for the caller to pause. Newest look wins; finished speech first.
-        val looks = model.engine == WhisperModel.Engine.ZIPFORMER
+        // A look at a long sentence while it is still being spoken, so a warning does not wait
+        // for the caller to pause. Newest look wins; finished speech first.
         val partials = Channel<FloatArray>(Channel.CONFLATED)
         captureJob = scope.launch(Dispatchers.IO) {
             val chunker = SpeechChunker(sampleRate = SAMPLE_RATE)
             var current: ShellAudio.Stream = audioStream
             while (isActive) {
-                readPcm(current, chunker, utterances, if (looks) partials else null, callStats)
+                readPcm(current, chunker, utterances, partials, callStats)
                 // The stream ended: either the call is over, or the source was switched.
                 val next = replacement?.takeIf { !finished }?.let { r -> withTimeoutOrNull(SWITCH_WAIT_MS) { r.await() } }
                 replacement = null
@@ -235,13 +228,13 @@ class LiveCallService : Service() {
             utterances.close()
         }
         sttJob = scope.launch(sttDispatcher) {
-            val whisper = runCatching { preload?.await() }.getOrNull().also { preload = null }
-                ?: SpeechEngines.load(this@LiveCallService, model)
-            if (whisper == null) {
+            val stt = runCatching { preload?.await() }.getOrNull().also { preload = null }
+                ?: SpeechModel.load(this@LiveCallService)
+            if (stt == null) {
                 notifyStatus("โหลดโมเดลแปลงเสียงไม่สำเร็จ", RiskLevel.SUSPICIOUS, false)
                 return@launch
             }
-            whisper.use { w ->
+            stt.use { w ->
                 var held: Utterance? = null
                 while (true) {
                     // Finished utterances always go first (select prefers the first clause).
@@ -627,10 +620,10 @@ class LiveCallService : Service() {
         private const val SWITCH_WAIT_MS = 35_000L
         /** About a minute of speech can wait for a slow recogniser before the oldest is dropped. */
         private const val UTTERANCE_QUEUE = 16
-        /** One decode joins queued utterances up to 28 s (Whisper's window is 30 s). */
+        /** One decode joins queued utterances up to 28 s. */
         private const val MAX_BATCH_SAMPLES = SAMPLE_RATE * 28
         private const val BATCH_GAP_SAMPLES = SAMPLE_RATE / 5
-        /** A long sentence is looked at every 1.5 s while it is still being spoken (fast engine). */
+        /** A long sentence is looked at every 1.5 s while it is still being spoken. */
         private const val PARTIAL_EVERY_MS = 1_500
         /**
          * A blocked downlink is digital silence (all zeros). A working one carries line noise even

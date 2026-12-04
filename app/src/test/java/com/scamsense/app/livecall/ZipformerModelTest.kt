@@ -52,7 +52,7 @@ class ZipformerModelTest {
         )
         val dir = Files.createTempDirectory("zipf").toFile()
         val input = Guard(ByteArrayInputStream(data), data.size)
-        WhisperModels.extractZipformer(input, dir)
+        SpeechModel.extractZipformer(input, dir)
         assertEquals("ENC", File(dir, ZipformerEngine.ENCODER).readText())
         assertEquals("DEC", File(dir, ZipformerEngine.DECODER).readText())
         assertEquals("JOIN", File(dir, ZipformerEngine.JOINER).readText())
@@ -65,18 +65,55 @@ class ZipformerModelTest {
         val data = archive("encoder-epoch-12-avg-5.int8.onnx" to "ENC".toByteArray())
         val dir = Files.createTempDirectory("zipf").toFile()
         try {
-            WhisperModels.extractZipformer(ByteArrayInputStream(data), dir)
+            SpeechModel.extractZipformer(ByteArrayInputStream(data), dir)
             fail("expected a download error")
         } catch (e: ModelDownloadException) {
             assertFalse(File(dir, ZipformerEngine.TOKENS).exists())
         }
     }
 
-    @Test fun zipformerIsListedFirstAndOnlyRunsWithItsEngine() {
-        assertEquals(WhisperModel.TURBO, WhisperModel.entries.first())
-        // The default for new installs; a phone that cannot run it (here: the JVM) gets Whisper.
+    @Test fun theZipformerIsTheOnlyModel() {
         assertEquals("zipformer", com.scamsense.app.data.AppSettings().liveModel)
-        assertEquals(if (ZipformerEngine.isAvailable) WhisperModel.TURBO else WhisperModel.FAST, WhisperModel.byId("zipformer"))
-        assertEquals(WhisperModel.FAST, WhisperModel.byId("thai"))
+        assertEquals(SpeechModel.ID, com.scamsense.app.data.AppSettings().liveModel)
+    }
+
+    @Test fun whisperFilesFromOlderVersionsAreListedForRemoval() {
+        for (f in listOf("ggml-thai-q5_1.bin", "ggml-thai-small-q5_1.bin", "ggml-thai-medium-q5_1.bin", "hf-work"))
+            assertTrue(f, f in SpeechModel.LEGACY_FILES)
+        assertFalse(SpeechModel.LEGACY_FILES.any { it.startsWith("zipformer") })
+    }
+
+    private val assets = File("src/main/assets/zipformer")
+
+    /**
+     * sherpa-onnx encodes each hotword with the model's own pieces (bpe.vocab) and gives no error
+     * for text it cannot encode, so check here: every phrase must be spelt with the vocab's
+     * characters (the vocab writes "ำ" as "ํ" + "า"; a "ำ" in the file would never match) and
+     * split fully into vocab pieces, and every line must carry a boost score sherpa can read.
+     */
+    @Test fun everyHotwordSplitsIntoModelPiecesAndHasAScore() {
+        val pieces = File(assets, "bpe.vocab").readLines().map { it.substringBefore('\t') }.filter { it.isNotEmpty() }.toSet()
+        val maxLen = pieces.maxOf { it.length }
+        fun splits(w: String): Boolean {
+            val ok = BooleanArray(w.length + 1).also { it[0] = true }
+            for (i in 0 until w.length) if (ok[i]) for (j in i + 1..minOf(w.length, i + maxLen)) if (w.substring(i, j) in pieces) ok[j] = true
+            return ok[w.length]
+        }
+        val lines = File(assets, "hotwords.txt").readLines().filter { it.isNotBlank() }
+        assertTrue(lines.size >= 90)
+        val seen = HashSet<String>()
+        for (line in lines) {
+            val m = Regex("""^(\S+) :(\d+(\.\d+)?)$""").matchEntire(line)
+            assertTrue("bad line: $line", m != null)
+            val (phrase, score) = m!!.destructured
+            assertFalse("sara am must be written as nikhahit + aa: $phrase", '\u0E33' in phrase)
+            assertTrue("does not split into model pieces: $phrase", splits("\u2581$phrase"))
+            assertTrue("score out of range: $line", score.toFloat() in 1.0f..4.0f)
+            assertTrue("duplicate: $phrase", seen.add(phrase))
+        }
+        // The phrases a scammer uses and an ordinary caller does not are boosted most.
+        val score = lines.associate { it.substringBefore(" :") to it.substringAfter(" :").toFloat() }
+        for (w in listOf("อายัดบัญชี", "บัญชีม้า", "บัญชีปลอดภัย", "รหัสโอทีพี", "ห้ามวางสาย")) assertEquals(w, 3.0f, score.getValue(w), 0f)
+        for (w in listOf("โอนเงิน", "คอลเซ็นเตอร์")) assertEquals(w, 2.5f, score.getValue(w), 0f)
     }
 }

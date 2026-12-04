@@ -450,7 +450,7 @@ fun SettingsScreen(
                 Spacer(Modifier.size(8.dp))
                 Text(
                     "ส่วนดึงเสียงสายดัดแปลงมาจาก CallVault (https://github.com/madkongo/CallVault) ซึ่งพัฒนาต่อจาก ShizuCallRecorder " +
-                        "เป็นฉบับแก้ไข ไม่ได้รับการรับรองจากผู้พัฒนาเดิม • แปลงเสียงด้วย whisper.cpp (MIT) และ sherpa-onnx (Apache-2.0) " +
+                        "เป็นฉบับแก้ไข ไม่ได้รับการรับรองจากผู้พัฒนาเดิม • แปลงเสียงด้วย sherpa-onnx (Apache-2.0) และโมเดล Zipformer ภาษาไทยของ k2-fsa (Apache-2.0) " +
                         "• Shizuku API (Apache-2.0) • ฟอนต์ IBM Plex Sans Thai (OFL) • " + com.scamsense.app.ai.MessageAi.CREDIT,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

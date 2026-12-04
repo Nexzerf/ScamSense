@@ -50,8 +50,7 @@ object ListenHealth {
         if (!settings.liveGuardEnabled) return null
         val app = context.applicationContext
         val route = ShellAudio.isAvailable(app)
-        val model = WhisperModel.byId(settings.liveModel)
-        val modelReady = WhisperModels.isInstalled(app, model) && SpeechEngines.isAvailable(model)
+        val modelReady = SpeechModel.isInstalled(app) && SpeechModel.isAvailable
         // Android 11+ keeps a long-lived helper; older phones start one per call.
         val helper = if (route && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             HelperClient.isRunning(app) || runCatching { HelperStarter.ensure(app) }.getOrDefault(false)

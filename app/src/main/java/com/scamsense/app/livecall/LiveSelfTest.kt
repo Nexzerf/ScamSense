@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * "Speak into the phone" check of the whole listening chain without a phone call:
- * shell-uid helper (built-in pairing or Shizuku) → audio pipe → whisper.cpp → scam engine. It uses the microphone through
+ * shell-uid helper (built-in pairing or Shizuku) → audio pipe → Thai Zipformer → scam engine. It uses the microphone through
  * the same shell helper, so it proves the connection, the model and the speed on this phone.
  */
 @RequiresApi(Build.VERSION_CODES.R)
@@ -27,9 +27,9 @@ object LiveSelfTest {
 
     private const val RATE = 16_000
 
-    suspend fun run(context: Context, model: WhisperModel, recordSeconds: Int = 6, onPhase: (String) -> Unit = {}): Outcome {
-        if (!SpeechEngines.isAvailable(model)) return Outcome.Failed("เครื่องนี้ไม่รองรับตัวแปลงเสียงรุ่นนี้ ลองเลือกรุ่นอื่น")
-        if (!WhisperModels.isInstalled(context, model)) return Outcome.Failed("ยังไม่ได้ดาวน์โหลดโมเดล")
+    suspend fun run(context: Context, recordSeconds: Int = 6, onPhase: (String) -> Unit = {}): Outcome {
+        if (!SpeechModel.isAvailable) return Outcome.Failed("เครื่องนี้ไม่รองรับตัวแปลงเสียง (ต้องเป็นมือถือ ARM)")
+        if (!SpeechModel.isInstalled(context)) return Outcome.Failed("ยังไม่ได้ดาวน์โหลดโมเดล")
         if (!ShellAudio.isAvailable(context)) return Outcome.Failed("ยังไม่ได้จับคู่ (ทำข้อ \"จับคู่ในแอป\" ด้านบนก่อน)")
 
         onPhase("กำลังเชื่อมต่อ… ครั้งแรกอาจใช้ 10–40 วินาที (ยังไม่ต้องพูด)")
@@ -49,7 +49,7 @@ object LiveSelfTest {
             val floats = FloatArray(pcm.size) { pcm[it] / 32768f }
             return withContext(Dispatchers.Default) {
                 val started = SystemClock.elapsedRealtime()
-                val text = SpeechEngines.load(context, model)?.use { it.transcribe(com.scamsense.core.live.AudioLevel.normalize(floats)) }
+                val text = SpeechModel.load(context)?.use { it.transcribe(com.scamsense.core.live.AudioLevel.normalize(floats)) }
                     ?: return@withContext Outcome.Failed("โหลดโมเดลแปลงเสียงไม่สำเร็จ ลองลบแล้วดาวน์โหลดใหม่")
                 val secs = (SystemClock.elapsedRealtime() - started) / 1000f
                 val result = (ScamAnalyzer().analyze(CheckType.MESSAGE, text, speech = true) as? AnalysisOutcome.Success)?.result

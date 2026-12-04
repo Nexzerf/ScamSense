@@ -69,9 +69,7 @@ import com.scamsense.app.data.AppSettings
 import com.scamsense.app.livecall.LiveSelfTest
 import com.scamsense.app.livecall.ShizukuGate
 import kotlinx.coroutines.launch
-import com.scamsense.app.livecall.WhisperModel
-import com.scamsense.app.livecall.WhisperModels
-import com.scamsense.app.livecall.WhisperNative
+import com.scamsense.app.livecall.SpeechModel
 import com.scamsense.app.ui.components.BigButton
 import com.scamsense.app.ui.components.BigOutlinedButton
 import com.scamsense.app.ui.components.SectionTitle
@@ -118,8 +116,8 @@ fun rememberLiveGuardState(settings: AppSettings, refreshKey: Any?): LiveGuardSt
             supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
             shizuku = ShizukuGate.status(context),
             phonePermission = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED,
-            modelInstalled = WhisperModels.isInstalled(context, WhisperModel.byId(settings.liveModel)),
-            nativeAvailable = com.scamsense.app.livecall.SpeechEngines.isAvailable(WhisperModel.byId(settings.liveModel)),
+            modelInstalled = SpeechModel.isInstalled(context),
+            nativeAvailable = SpeechModel.isAvailable,
             backgroundAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
                 com.scamsense.app.livecall.LiveCallService.isBackgroundStartAllowed(context),
             builtInPaired = com.scamsense.app.livecall.adb.BuiltInShell.isPaired(context),
@@ -137,7 +135,7 @@ fun LiveGuardSection(
     state: LiveGuardState,
     downloadProgress: Float?,
     onUpdate: ((AppSettings) -> AppSettings) -> Unit,
-    onDownloadModel: (WhisperModel) -> Unit,
+    onDownloadModel: () -> Unit,
     onRefresh: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -240,81 +238,28 @@ fun LiveGuardSection(
             }
             Spacer(Modifier.height(12.dp))
 
-            // ---- speech model
-            val model = WhisperModel.byId(settings.liveModel)
+            // ---- speech model (one model: the Thai Zipformer)
             Check(Icons.Rounded.Hearing, "โมเดลแปลงเสียงภาษาไทย", state.modelInstalled && state.nativeAvailable, when {
-                !state.nativeAvailable -> "เครื่องนี้ไม่รองรับ"
-                state.modelInstalled -> "ติดตั้งแล้ว (${WhisperModels.sizeBytes(context, model) / 1_000_000} MB)"
+                !state.nativeAvailable -> "เครื่องนี้ไม่รองรับ (ต้องเป็นมือถือ ARM)"
+                state.modelInstalled -> "ติดตั้งแล้ว (${SpeechModel.sizeBytes(context) / 1_000_000} MB)"
                 else -> "ยังไม่ได้ดาวน์โหลด"
             })
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                WhisperModel.entries.filter { com.scamsense.app.livecall.SpeechEngines.isAvailable(it) || it == model }.forEach { m ->
-                    com.scamsense.app.ui.components.ChoicePill(
-                        m.short,
-                        selected = m == model,
-                        onClick = { onUpdate { it.copy(liveModel = m.id) } },
-                        modifier = Modifier.weight(1f),
-                        horizontalPadding = 6.dp,
-                    )
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(model.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            // Which size suits this phone (by RAM); a heavier pick gets a plain warning.
-            val ram = remember { WhisperModel.ramGb(context) }
-            val best = remember { WhisperModel.recommended(context) }
-            if (model.engine == WhisperModel.Engine.WHISPER && best.engine == WhisperModel.Engine.ZIPFORMER) {
-                // Whisper decodes in 30-second windows: on a phone it can run far behind the
-                // caller, so a warning may come a minute late. Say so plainly and offer the switch.
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "รุ่น \"${model.short}\" อาจเตือนช้าเป็นนาที แนะนำ \"${best.short}\"",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
-                Spacer(Modifier.height(6.dp))
-                BigOutlinedButton(
-                    "เปลี่ยนเป็นรุ่น \"${best.short}\"",
-                    icon = Icons.Rounded.Hearing,
-                    onClick = { onUpdate { it.copy(liveModel = best.id) } },
-                )
-            } else if (ram > 0) Text(
-                if (model.minRamGb > ram) "รุ่นนี้อาจช้าไปสำหรับเครื่องนี้ แนะนำ \"${best.short}\""
-                else "แนะนำสำหรับเครื่องนี้: \"${best.short}\"",
-                style = MaterialTheme.typography.bodySmall,
-                color = if (model.minRamGb > ram) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            )
-            InstalledModels(selected = model, busy = downloadProgress != null, onChanged = onRefresh)
+            if (state.modelInstalled && state.nativeAvailable) InstalledModel(busy = downloadProgress != null, onChanged = onRefresh)
             if (!state.modelInstalled && state.nativeAvailable) {
                 Spacer(Modifier.height(8.dp))
                 if (downloadProgress != null) {
                     LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)))
-                    Text(
-                        when {
-                            model.engine == WhisperModel.Engine.ZIPFORMER -> "กำลังดาวน์โหลด ${(downloadProgress * 100).toInt()}%"
-                            downloadProgress < 0.75f -> "กำลังดาวน์โหลด ${(downloadProgress * 100).toInt()}%"
-                            downloadProgress < 0.94f -> "กำลังแปลงโมเดล ${(downloadProgress * 100).toInt()}%"
-                            else -> "กำลังย่อโมเดลให้เร็วขึ้น อาจใช้เวลาหลายนาที อย่าปิดแอป…"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    Text("กำลังดาวน์โหลด ${(downloadProgress * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
                 } else {
                     BigOutlinedButton(
-                        if (model.engine == WhisperModel.Engine.ZIPFORMER) "ดาวน์โหลดรุ่น \"${model.short}\" (~135 MB, ใช้ Wi-Fi)"
-                        else "ดาวน์โหลดและแปลงรุ่น \"${model.short}\" (ใช้ Wi-Fi)",
-                        icon = Icons.Rounded.Download, onClick = { onDownloadModel(model) },
+                        "ดาวน์โหลดโมเดลแปลงเสียง (~${SpeechModel.APPROX_DOWNLOAD_MB} MB, ใช้ Wi-Fi)",
+                        icon = Icons.Rounded.Download, onClick = onDownloadModel,
                     )
                 }
             }
-            // Optional, for people who converted the model on a PC: kept small and last so the
-            // one-tap download above is the obvious path.
-            if (state.nativeAvailable && downloadProgress == null && model.engine == WhisperModel.Engine.WHISPER) {
-                ImportModel(model, installed = state.modelInstalled, onDone = onRefresh)
-            }
             if (state.shellReady && state.modelInstalled && state.nativeAvailable) {
                 Spacer(Modifier.height(12.dp))
-                SelfTest(model, onUseFast = { onUpdate { it.copy(liveModel = WhisperModels.fastest().id) } })
+                SelfTest()
             }
             Spacer(Modifier.height(14.dp))
 
@@ -430,50 +375,32 @@ private fun HelperStatus(running: Boolean, autoEnable: Boolean, onRefresh: () ->
     }
 }
 
-/**
- * Every downloaded model with its size and a delete button (asks first). Deleting the model
- * in use turns live listening off until a model is downloaded again or another is chosen.
- */
+/** Size of the downloaded model and a delete button (asks first). */
 @Composable
-private fun InstalledModels(selected: WhisperModel, busy: Boolean, onChanged: () -> Unit) {
+private fun InstalledModel(busy: Boolean, onChanged: () -> Unit) {
     val context = LocalContext.current
-    var tick by remember { mutableIntStateOf(0) }
-    val installed = remember(tick, selected) { WhisperModel.entries.filter { WhisperModels.isInstalled(context, it) } }
-    var confirm by remember { mutableStateOf<WhisperModel?>(null) }
-    if (installed.isEmpty()) return
-    Spacer(Modifier.height(8.dp))
-    Text("รุ่นที่ติดตั้งในเครื่อง", style = MaterialTheme.typography.labelLarge)
-    for (m in installed) {
-        val mb = WhisperModels.sizeBytes(context, m) / 1_000_000
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "\"${m.short}\" · $mb MB" + if (m == selected) " · ใช้อยู่" else "",
-                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = { confirm = m }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text("ลบรุ่นนี้", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
-            }
+    var confirm by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.weight(1f))
+        TextButton(onClick = { confirm = true }, enabled = !busy, modifier = Modifier.heightIn(min = 48.dp)) {
+            Text("ลบโมเดล", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
         }
     }
-    confirm?.let { m ->
-        val inUse = m == selected
+    if (confirm) {
         androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirm = null },
-            title = { Text("ลบรุ่น \"${m.short}\"?") },
+            onDismissRequest = { confirm = false },
+            title = { Text("ลบโมเดลแปลงเสียง?") },
             text = {
-                Text(
-                    "คืนพื้นที่ประมาณ ${WhisperModels.sizeBytes(context, m) / 1_000_000} MB" +
-                        if (inUse) " · รุ่นนี้ใช้อยู่ ฟังระหว่างคุยจะหยุดทำงานจนกว่าจะเลือกรุ่นอื่นที่ติดตั้งไว้หรือโหลดใหม่" else "",
-                )
+                Text("คืนพื้นที่ประมาณ ${SpeechModel.sizeBytes(context) / 1_000_000} MB · ฟังระหว่างคุยจะหยุดทำงานจนกว่าจะดาวน์โหลดใหม่")
             },
             confirmButton = {
                 TextButton(onClick = {
-                    WhisperModels.delete(context, m)
-                    android.widget.Toast.makeText(context, "ลบรุ่น \"${m.short}\" แล้ว", android.widget.Toast.LENGTH_SHORT).show()
-                    confirm = null; tick++; onChanged()
+                    SpeechModel.delete(context)
+                    android.widget.Toast.makeText(context, "ลบโมเดลแล้ว", android.widget.Toast.LENGTH_SHORT).show()
+                    confirm = false; onChanged()
                 }) { Text("ลบ", color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { confirm = null }) { Text("ยกเลิก") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("ยกเลิก") } },
         )
     }
 }
@@ -538,12 +465,12 @@ private fun Toggle(title: String, subtitle: String, checked: Boolean, enabled: B
  * see the words it understood, how long that took, and the scam score.
  */
 @Composable
-private fun SelfTest(model: WhisperModel, onUseFast: () -> Unit) {
+private fun SelfTest() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var running by remember { mutableStateOf(false) }
     var phase by remember { mutableStateOf("") }
-    var outcome by remember(model) { mutableStateOf<LiveSelfTest.Outcome?>(null) }
+    var outcome by remember { mutableStateOf<LiveSelfTest.Outcome?>(null) }
     BigOutlinedButton(
         if (running) phase.ifBlank { "กำลังเตรียม…" } else "ทดสอบการฟัง: กดแล้วพูดใส่มือถือ 6 วินาที",
         icon = Icons.Rounded.Hearing,
@@ -552,7 +479,7 @@ private fun SelfTest(model: WhisperModel, onUseFast: () -> Unit) {
             running = true
             outcome = null
             scope.launch {
-                outcome = runCatching { LiveSelfTest.run(context.applicationContext, model) { p -> scope.launch { phase = p } } }
+                outcome = runCatching { LiveSelfTest.run(context.applicationContext) { p -> scope.launch { phase = p } } }
                     .getOrElse { LiveSelfTest.Outcome.Failed("ทดสอบไม่สำเร็จ: ${it.javaClass.simpleName}") }
                 running = false
                 phase = ""
@@ -575,50 +502,9 @@ private fun SelfTest(model: WhisperModel, onUseFast: () -> Unit) {
                 Text("ผลตรวจ: ${r.score}/100 ${when (r.level) { RiskLevel.DANGEROUS -> "อันตราย"; RiskLevel.SUSPICIOUS -> "น่าสงสัย"; else -> "ปลอดภัย" }}",
                     style = MaterialTheme.typography.titleSmall)
             }
-            if (slow && model != WhisperModels.fastest()) Action("เปลี่ยนเป็นรุ่น \"${WhisperModels.fastest().short}\"", onUseFast)
         }
     }
 }
-
-/**
- * Thonburian Whisper (Thai-trained) has no public whisper.cpp build in a phone-sized
- * variant, so the family converts it on a PC (tools/convert_thonburian.py) and imports the
- * .bin here; the app shrinks it to q5_1 on the phone.
- */
-@Composable
-private fun ImportModel(model: WhisperModel, installed: Boolean, onDone: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var phase by remember { mutableStateOf<String?>(null) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
-        error = null
-        phase = "กำลังเตรียม…"
-        scope.launch {
-            val r = WhisperModels.importModel(context.applicationContext, model, uri) { p -> scope.launch { phase = p } }
-            phase = null
-            r.onFailure { error = "นำเข้าไม่สำเร็จ: ไฟล์ต้องเป็นโมเดล whisper.cpp (.bin) ที่แปลงด้วยสคริปต์ของ OnTumMai" }
-            onDone()
-        }
-    }
-    if (phase != null) {
-        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)))
-        Text(phase.orEmpty(), style = MaterialTheme.typography.bodySmall)
-        return
-    }
-    TextButton(
-        onClick = { picker.launch(arrayOf("application/octet-stream", "*/*")) },
-        modifier = Modifier.heightIn(min = 48.dp),
-    ) {
-        Text(
-            "นำเข้าไฟล์ .bin (สำหรับผู้พัฒนา)",
-            style = MaterialTheme.typography.bodySmall,
-        )
-    }
-    error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-}
-
 
 /**
  * Built-in pairing: OnTumMai connects to the phone's own Wireless debugging, so no Shizuku

@@ -24,24 +24,17 @@ android {
         applicationId = "com.scamsense.app"
         minSdk = 23          // Android 6.0+ (~99% of active devices); needed for Keystore AES-GCM
         targetSdk = 35
-        versionCode = 64
-        versionName = "1.34.2"
+        versionCode = 65
+        versionName = "1.35.0"
         vectorDrawables.useSupportLibrary = true
         @Suppress("UnstableApiUsage")
         resourceConfigurations += listOf("th", "en")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
-            // Live call listening runs whisper.cpp natively. 32-bit ARM is kept so the app
-            // still installs on budget phones (live listening itself needs Android 11+).
+            // Live call listening runs sherpa-onnx (ARM builds only). 32-bit ARM is kept so the
+            // app still installs on budget phones (live listening itself needs Android 11+);
+            // x86_64 installs (emulators) without live listening.
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
-        }
-    }
-
-    ndkVersion = "27.2.12479018"
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
-            version = "3.22.1"
         }
     }
 

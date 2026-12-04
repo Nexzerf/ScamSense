@@ -80,11 +80,11 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     private val _modelDownload = MutableStateFlow<Float?>(null)
     val modelDownload: StateFlow<Float?> = _modelDownload.asStateFlow()
 
-    fun downloadModel(model: com.scamsense.app.livecall.WhisperModel) {
+    fun downloadModel() {
         if (_modelDownload.value != null) return
         viewModelScope.launch {
             _modelDownload.value = 0f
-            val r = com.scamsense.app.livecall.WhisperModels.download(container.appContext, model) { p -> _modelDownload.value = p }
+            val r = com.scamsense.app.livecall.SpeechModel.download(container.appContext) { p -> _modelDownload.value = p }
             _modelDownload.value = null
             _assistantMessage.value = if (r.isSuccess) "ดาวน์โหลดโมเดลเสร็จแล้ว"
             else (r.exceptionOrNull() as? com.scamsense.app.livecall.ModelDownloadException)?.message

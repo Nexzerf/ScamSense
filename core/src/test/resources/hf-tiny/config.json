@@ -1,1 +1,0 @@
-{"vocab_size": 5, "max_source_positions": 6, "d_model": 4, "encoder_attention_heads": 1, "encoder_layers": 1, "decoder_attention_heads": 1, "decoder_layers": 1, "num_mel_bins": 80, "max_length": 6}

@@ -1,6 +1,5 @@
 package com.scamsense.app.livecall
 
-import android.content.Context
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
@@ -12,28 +11,6 @@ import java.io.File
 /** One utterance (16 kHz mono float PCM) in, Thai text out. Blocking; call off the main thread. */
 interface SpeechToText : Closeable {
     fun transcribe(pcm: FloatArray): String
-}
-
-/** Picks the engine for a model: whisper.cpp for Thonburian, sherpa-onnx for the Thai Zipformer. */
-object SpeechEngines {
-
-    fun isAvailable(model: WhisperModel): Boolean = when (model.engine) {
-        WhisperModel.Engine.WHISPER -> WhisperNative.isAvailable
-        WhisperModel.Engine.ZIPFORMER -> ZipformerEngine.isAvailable
-    }
-
-    fun load(context: Context, model: WhisperModel): SpeechToText? = runCatching {
-        val path = WhisperModels.file(context, model)
-        when (model.engine) {
-            WhisperModel.Engine.WHISPER -> WhisperNative.load(path.path)?.let { w ->
-                object : SpeechToText {
-                    override fun transcribe(pcm: FloatArray) = w.transcribe(pcm, "th")
-                    override fun close() = w.close()
-                }
-            }
-            WhisperModel.Engine.ZIPFORMER -> ZipformerEngine.load(path, context)
-        }
-    }.getOrNull()
 }
 
 /**
@@ -67,10 +44,16 @@ class ZipformerEngine private constructor(private val recognizer: OfflineRecogni
         /** The native library ships for ARM phones only (not x86 emulators). */
         val isAvailable: Boolean = runCatching { System.loadLibrary("sherpa-onnx-jni"); true }.getOrDefault(false)
 
-        /** Scam words the recogniser listens for harder (beam search + contextual biasing). */
+        /**
+         * Scam words the recogniser listens for harder (beam search + contextual biasing). Each
+         * line is "phrase :score": 3.0 for phrases only scammers use (อายัดบัญชี, บัญชีม้า, รหัสโอทีพี),
+         * 2.5 for most, 1.5 for words ordinary callers say too (ศาล, พัสดุ, ลงทุน). Spelt as the
+         * model's pieces are ("ํา", not "ำ"): sherpa-onnx gives no error for a piece it cannot find.
+         */
         private const val HOTWORDS = "hotwords.txt"
         /** The model's BPE pieces (exported from its bpe.model), needed to encode the hotwords. */
         private const val BPE_VOCAB = "bpe.vocab"
+        /** For a line without its own score (every shipped line has one). */
         const val HOTWORDS_SCORE = 2.5f
 
         fun load(dir: File, context: android.content.Context? = null): ZipformerEngine? {
@@ -85,11 +68,10 @@ class ZipformerEngine private constructor(private val recognizer: OfflineRecogni
         }
 
         /**
-         * ~100 scam phrases (docs/LIVE_CALL.md lists the sources). Measured on 20 synthesized scam
-         * sentences + 15 ordinary ones (phone band, with and without noise): beam search with
-         * these hotwords at score 2.5 transcribed 3–5 more scam keywords of 52 than greedy
-         * decoding in every condition, never put a hotword into an ordinary sentence, and the
-         * analyzer flagged 16 instead of 14 of the 20 scam sentences (clean), at the same speed.
+         * ~100 scam phrases (docs/LIVE_CALL.md lists the sources and measurements). Measured on 24
+         * synthesized scam sentences + 20 ordinary ones (phone band; clean, white and babble noise):
+         * greedy decoding transcribed 110 of 186 scam keywords, one score of 2.5 for all 117, the
+         * per-phrase scores 120; no setting put a hotword into an ordinary sentence; same speed.
          */
         /**
          * Measured (26 min of Thai speech, hotword beam search): 1 thread RTF 0.032, 2 threads 0.025,

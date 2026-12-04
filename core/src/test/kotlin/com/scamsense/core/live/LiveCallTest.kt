@@ -23,6 +23,40 @@ class LiveCallTest {
         assertTrue(m.latest!!.shouldBlock)
     }
 
+    /**
+     * The speech chunker can cut a scam phrase between two segments ("…อายัด" / "บัญชี…"). The
+     * monitor reads the last lines together and the keyword matcher ignores spaces, so the
+     * phrase is still found with no extra overlap: the result equals the uncut sentence's.
+     */
+    @Test fun aPhraseCutBetweenTwoSegmentsIsStillFound() {
+        val whole = LiveCallMonitor().apply { onTranscript("เจ้าหน้าที่แจ้งว่าจะอายัดบัญชีธนาคารของคุณภายในวันนี้") }.latest!!
+        val cut = LiveCallMonitor().apply {
+            onTranscript("เจ้าหน้าที่แจ้งว่าจะอายัด")
+            onTranscript("บัญชีธนาคารของคุณภายในวันนี้")
+        }.latest!!
+        val withoutPhrase = LiveCallMonitor().apply {
+            onTranscript("เจ้าหน้าที่แจ้งว่าจะ")
+            onTranscript("ธนาคารของคุณภายในวันนี้")
+        }.latest
+        assertTrue("the phrase alone must matter", whole.score > (withoutPhrase?.score ?: 0))
+        assertEquals(whole.level, cut.level)
+        assertEquals(whole.score, cut.score)
+    }
+
+    /**
+     * The recogniser hears no tones ("บัญชีม้า" comes out "บัญชีมา"); keyword matching on speech
+     * ignores them too, so the legal-threat rule still fires. (The score is lower: the
+     * similarity to known scam scripts, which are written with tones, drops.)
+     */
+    @Test fun aMuleAccountHeardWithoutItsToneStillCounts() {
+        val threat = "ขู่ว่าคุณพัวพันคดีหรือจะถูกดำเนินคดี"
+        val written = LiveCallMonitor().apply { onTranscript("บัญชีของคุณถูกใช้เป็นบัญชีม้า") }.latest!!
+        val heard = LiveCallMonitor().apply { onTranscript("บัญชีของคุณถูกใช้เป็นบัญชีมา") }.latest!!
+        assertTrue(written.signals.any { it.title == threat })
+        assertTrue(heard.signals.joinToString { it.title }, heard.signals.any { it.title == threat })
+        assertTrue(heard.level >= com.scamsense.core.engine.RiskLevel.SUSPICIOUS)
+    }
+
     @Test fun withoutAutoHangUpItOnlyWarns() {
         val m = LiveCallMonitor(autoHangUp = false)
         val first = m.onTranscript("ขอรหัส OTP ที่ส่งไปทาง SMS ด่วนครับ บัญชีคุณจะถูกระงับ").action

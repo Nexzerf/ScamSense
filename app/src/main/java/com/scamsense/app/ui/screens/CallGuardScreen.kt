@@ -96,7 +96,7 @@ fun CallGuardScreen(
     onBack: () -> Unit,
     onOpenBlocked: () -> Unit = {},
     modelDownload: Float? = null,
-    onDownloadModel: (com.scamsense.app.livecall.WhisperModel) -> Unit = {},
+    onDownloadModel: () -> Unit = {},
     liveStateOverride: LiveGuardState? = null,
 ) {
     val context = LocalContext.current

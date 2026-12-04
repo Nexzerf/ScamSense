@@ -21,9 +21,7 @@ use the names or logos of those projects for publicity.
 
 | Component | Licence | Use |
 |---|---|---|
-| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) v1.9.3 (`third_party/whisper.cpp`) | MIT | On-device speech-to-text |
-| Whisper model weights (downloaded at runtime from Hugging Face) | MIT (OpenAI Whisper) | Thai speech recognition |
-| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) v1.12.20 (`app/libs/sherpa-onnx-1.12.20-arm.aar`, upstream AAR trimmed to ARM ABIs) | Apache-2.0 | Thai Zipformer speech-to-text ("เร็วมาก") |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) v1.12.20 (`app/libs/sherpa-onnx-1.12.20-arm.aar`, upstream AAR trimmed to ARM ABIs) | Apache-2.0 | Thai Zipformer speech-to-text (the only speech model since v1.35) |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) (inside the sherpa-onnx AAR) | MIT | Runs the Zipformer model |
 | Thai Zipformer model (k2-fsa icefall, GigaSpeech2 Thai; downloaded at runtime from the sherpa-onnx GitHub release) | see the model card / GigaSpeech2 terms | Thai speech recognition |
 | `app/src/main/assets/zipformer/bpe.vocab` (pieces exported from the Thai Zipformer's bpe.model) | as the model | Encodes the scam hotwords |
