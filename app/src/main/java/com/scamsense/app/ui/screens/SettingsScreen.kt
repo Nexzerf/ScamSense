@@ -294,7 +294,7 @@ fun SettingsScreen(
             MessageGuardRows(settings, onUpdate, accessOverride = messageAccessOverride)
         }
 
-        Group("ตรวจข้อความด้วย AI (แม่นขึ้น)", index = 2) {
+        Group("AI ตรวจข้อความ", index = 2) {
             MessageAiRows(settings, onUpdate, aiDownload, onDownloadAi, onDeleteAi,
                 installed = aiInstalled, status = aiStatus, testing = aiTesting, onTest = onTestAi, supportedOverride = aiSupportedOverride)
         }
@@ -421,7 +421,7 @@ fun SettingsScreen(
                 Spacer(Modifier.width(10.dp))
                 Text(
                     "ข้อความที่ตรวจไม่ออกจากเครื่อง และข้อมูลที่บันทึกถูกเข้ารหัสด้วยกุญแจใน Android Keystore " +
-                        "อินเทอร์เน็ตใช้เฉพาะตอนดาวน์โหลดโมเดลเสียงครั้งแรก",
+                        "อินเทอร์เน็ตใช้เฉพาะตอนดาวน์โหลดโมเดลเสียงและโมเดล AI ครั้งแรก",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -442,7 +442,8 @@ fun SettingsScreen(
             Text(
                 "This software is a fork of ShizuCallRecorder, available at https://github.com/kitsumed/ShizuCallRecorder. " +
                     "ส่วนดึงเสียงสายดัดแปลงมาจาก CallVault (https://github.com/madkongo/CallVault) ซึ่งพัฒนาต่อจาก ShizuCallRecorder " +
-                    "เป็นฉบับแก้ไข ไม่ได้รับการรับรองจากผู้พัฒนาเดิม • แปลงเสียงด้วย whisper.cpp (MIT) • Shizuku API (Apache-2.0) • ฟอนต์ IBM Plex Sans Thai (OFL)",
+                    "เป็นฉบับแก้ไข ไม่ได้รับการรับรองจากผู้พัฒนาเดิม • แปลงเสียงด้วย whisper.cpp (MIT) • Shizuku API (Apache-2.0) • ฟอนต์ IBM Plex Sans Thai (OFL) • " +
+                    com.scamsense.app.ai.MessageAi.CREDIT,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

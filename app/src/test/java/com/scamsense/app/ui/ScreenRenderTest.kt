@@ -10,6 +10,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.scamsense.app.StartupState
@@ -382,8 +384,7 @@ class ScreenRenderTest {
 
     @Test fun messageAiOffersDownload() {
         shoot("52_message_ai_download") { aiRows(installed = false) }
-        compose.onNodeWithText("ดาวน์โหลด AI ตรวจข้อความ", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("CC BY-SA 4.0", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("ดาวน์โหลด (", substring = true).assertIsDisplayed()
     }
 
     @Test fun messageAiDownloading() {
@@ -395,36 +396,37 @@ class ScreenRenderTest {
         var deleted = false
         shoot("52c_message_ai_installed") { aiRows(installed = true, onDelete = { deleted = true }) }
         compose.onNodeWithText("ใช้ AI ช่วยตรวจข้อความ").assertIsDisplayed()
-        compose.onNodeWithText("ลบโมเดล AI เพื่อคืนพื้นที่").performClick()
-        compose.onNodeWithText("ลบโมเดล AI?").assertIsDisplayed()
+        compose.onNodeWithText("ลบ (", substring = true).performClick()
+        compose.onNodeWithText("ลบ AI ตรวจข้อความ?").assertIsDisplayed()
         assertTrue(!deleted)
         compose.onNodeWithText("ลบ").performClick()
         assertTrue(deleted)
     }
 
-    @Test fun messageAiFailedShowsReasonAndRetry() {
+    @Test fun messageAiFailedShowsPlainReasonAndRetry() {
         var tested = false
         shoot("52f_message_ai_failed") {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(20.dp)) {
                 com.scamsense.app.ui.screens.MessageAiRows(AppSettings(), {}, null, {}, {}, installed = true,
-                    status = com.scamsense.app.ai.MessageAi.Status.Failed("แอปปิดตัวระหว่างเปิด AI ครั้งก่อน จึงหยุดใช้ AI ไว้ก่อน (กฎคำอันตรายยังทำงานปกติ)"),
+                    status = com.scamsense.app.ai.MessageAi.Status.Failed("ใช้งานไม่ได้บนเครื่องนี้", "load: java.lang.NoClassDefFoundError: T1.d"),
                     onTest = { tested = true }, supportedOverride = true)
             }
         }
-        compose.onNodeWithText("แอปปิดตัวระหว่างเปิด AI", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("ลองเปิด AI อีกครั้ง").performClick()
+        compose.onNodeWithText("ใช้งานไม่ได้บนเครื่องนี้").assertIsDisplayed()
+        compose.onAllNodesWithText("NoClassDefFoundError", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("ลองอีกครั้ง").performClick()
         assertTrue(tested)
     }
 
-    @Test fun messageAiReadyShowsSelfTest() {
+    @Test fun messageAiReady() {
         shoot("52g_message_ai_ready") {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(20.dp)) {
                 com.scamsense.app.ui.screens.MessageAiRows(AppSettings(), {}, null, {}, {}, installed = true,
                     status = com.scamsense.app.ai.MessageAi.Status.Ready(0.999f, 1800), supportedOverride = true)
             }
         }
-        compose.onNodeWithText("ทำงานปกติ", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("ทดสอบ AI").assertIsDisplayed()
+        compose.onNodeWithText("พร้อมใช้งาน").assertIsDisplayed()
+        compose.onNodeWithText("ทดสอบ").assertIsDisplayed()
     }
 
     @Test fun messageAiUnsupported() {

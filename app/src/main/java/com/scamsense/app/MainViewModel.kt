@@ -129,9 +129,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
             }
             _aiTesting.value = false
             _assistantMessage.value = when (val st = com.scamsense.app.ai.MessageAi.status.value) {
-                is com.scamsense.app.ai.MessageAi.Status.Ready -> "AI ทำงานปกติ ข้อความตัวอย่างได้คะแนน ${(st.probe * 100).toInt()}%"
-                is com.scamsense.app.ai.MessageAi.Status.Failed -> st.reason
-                else -> "ยังเปิด AI ไม่ได้"
+                is com.scamsense.app.ai.MessageAi.Status.Ready -> "AI ทำงานปกติ"
+                is com.scamsense.app.ai.MessageAi.Status.Failed -> "AI ${st.reason}"
+                else -> "AI ยังไม่พร้อม"
             }
         }
     }

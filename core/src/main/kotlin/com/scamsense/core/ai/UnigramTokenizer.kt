@@ -79,8 +79,23 @@ class UnigramTokenizer(pieces: List<Pair<String, Double>>) {
         return out
     }
 
-    private fun normalize(text: String): String =
-        WHITESPACE.replace(text, " ").trimEnd()
+    /**
+     * The reference normalizer, `\s{2,}|[\n\r\t]` -> " " with Unicode whitespace, written out
+     * by hand: Android's regex engine (ICU) rejects the Unicode-classes flag Java needs for this.
+     */
+    private fun normalize(text: String): String {
+        val sb = StringBuilder(text.length)
+        var i = 0
+        while (i < text.length) {
+            val c = text[i]
+            if (!isSpace(c)) { sb.append(c); i++; continue }
+            var j = i
+            while (j < text.length && isSpace(text[j])) j++
+            sb.append(if (j - i >= 2 || c == '\n' || c == '\r' || c == '\t') ' ' else c)
+            i = j
+        }
+        return sb.toString().trimEnd()
+    }
 
     /** Metaspace: "a b" -> ["▁a", "▁b"]. */
     private fun words(text: String): List<String> {
@@ -138,7 +153,12 @@ class UnigramTokenizer(pieces: List<Pair<String, Double>>) {
             "<s>NOTUSED" to 0, "<pad>" to 1, "</s>NOTUSED" to 2, "<unk>" to 3,
             "<s>" to 5, "</s>" to 6, "<_>" to 8, "<mask>" to 25004,
         )
-        private val WHITESPACE = Regex("(?U)\\s{2,}|[\\n\\r\\t]")
+
+        /** Unicode White_Space (what `\s` means in the reference tokenizer). */
+        private fun isSpace(c: Char): Boolean =
+            c in '\u0009'..'\u000D' || c == ' ' || c == '\u0085' || c == '\u00A0' || c == '\u1680' ||
+                c in '\u2000'..'\u200A' || c == '\u2028' || c == '\u2029' || c == '\u202F' ||
+                c == '\u205F' || c == '\u3000'
 
         fun load(reader: BufferedReader): UnigramTokenizer = reader.useLines { lines ->
             UnigramTokenizer(lines.filter { it.isNotEmpty() }.map {

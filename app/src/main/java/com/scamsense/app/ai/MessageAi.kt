@@ -44,9 +44,10 @@ object MessageAi {
     const val VOCAB = "vocab.tsv"
     val TOTAL_MB: Int get() = (PARTS.sumOf { it.bytes } / 1_000_000).toInt()
 
-    const val CREDIT = "โมเดล CyberSense (FRAMERIA/cybersense-wangchanberta) ต่อยอดจาก WangchanBERTa " +
-        "ของ VISTEC-depa AI Research Institute of Thailand · สัญญาอนุญาต CC BY-SA 4.0 · " +
-        "OnTumMai แปลงเป็น ONNX แบบ int8 (เผยแพร่ภายใต้สัญญาอนุญาตเดียวกัน)"
+    /** Attribution the model's CC BY-SA 4.0 licence asks for (shown under Settings → About). */
+    const val CREDIT = "AI ตรวจข้อความ: CyberSense (FRAMERIA/cybersense-wangchanberta) ต่อยอดจาก WangchanBERTa " +
+        "ของ VISTEC-depa AI Research Institute of Thailand (CC BY-SA 4.0) แปลงเป็น ONNX int8 โดย OnTumMai " +
+        "ภายใต้สัญญาอนุญาตเดียวกัน"
 
     /** Needs ONNX Runtime, which comes with the ARM speech engine (not on x86 emulators). */
     val isSupported: Boolean get() = com.scamsense.app.livecall.ZipformerEngine.isAvailable
@@ -67,7 +68,8 @@ object MessageAi {
         data object NotLoaded : Status
         /** Loaded, and the [PROBE] scam message scored [probe] (should be high). */
         data class Ready(val probe: Float, val loadMs: Long) : Status
-        data class Failed(val reason: String) : Status
+        /** [reason] is shown to the user; [detail] (the technical error) only goes to the log. */
+        data class Failed(val reason: String, val detail: String = "") : Status
     }
 
     /**
@@ -104,21 +106,21 @@ object MessageAi {
             loaded?.let { return it }
             if (failed) return null
             val marker = File(dir(context), LOADING)
-            if (marker.exists()) return fail("แอปปิดตัวระหว่างเปิด AI ครั้งก่อน จึงหยุดใช้ AI ไว้ก่อน (กฎคำอันตรายยังทำงานปกติ)")
+            if (marker.exists()) return fail(PAUSED, "app closed while loading last time")
             marker.writeText("1")
             val t0 = android.os.SystemClock.elapsedRealtime()
             val model = try {
                 OnnxMessageModel(File(dir(context), MODEL), File(dir(context), VOCAB), threads = 2)
             } catch (t: Throwable) {
                 marker.delete()
-                return fail("เปิด AI ไม่ได้: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(160)}")
+                return fail(UNAVAILABLE, "load: $t")
             }
             val probe = try {
                 model.score(PROBE)
             } catch (t: Throwable) {
                 marker.delete()
                 runCatching { model.close() }
-                return fail("AI ทำงานผิดพลาด: ${t.javaClass.simpleName}: ${t.message.orEmpty().take(160)}")
+                return fail(UNAVAILABLE, "self-test: $t")
             }
             marker.delete()
             val ms = android.os.SystemClock.elapsedRealtime() - t0
@@ -136,10 +138,13 @@ object MessageAi {
         }
     }
 
-    private fun fail(reason: String): MessageModel? {
+    private const val PAUSED = "ครั้งก่อนเปิดไม่สำเร็จ จึงพักไว้"
+    private const val UNAVAILABLE = "ใช้งานไม่ได้บนเครื่องนี้"
+
+    private fun fail(reason: String, detail: String): MessageModel? {
         failed = true
-        _status.value = Status.Failed(reason)
-        log("AI message model: $reason")
+        _status.value = Status.Failed(reason, detail)
+        log("AI message model failed: $detail")
         return null
     }
 
