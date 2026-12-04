@@ -384,8 +384,8 @@ fun SettingsScreen(
 
         Group("เบอร์ที่บล็อก (${settings.blockedNumbers.size})", index = 6) {
             Text(
-                if (settings.blockedNumbers.isEmpty()) "ยังไม่มีเบอร์ที่บล็อก เพิ่มเบอร์เองได้ หรือแอปจะเพิ่มให้เมื่อจับมิจฉาชีพได้"
-                else "ดูว่าบล็อกเบอร์ไหนไว้ เมื่อไหร่ เพราะอะไร และสายที่ถูกบล็อก",
+                if (settings.blockedNumbers.isEmpty()) "ยังไม่มี แอปจะเพิ่มให้เมื่อจับมิจฉาชีพได้"
+                else "ดูรายการและสายที่ถูกบล็อก",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             com.scamsense.app.ui.components.BigOutlinedButton(
@@ -420,8 +420,7 @@ fun SettingsScreen(
                 Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "ข้อความที่ตรวจไม่ออกจากเครื่อง และข้อมูลที่บันทึกถูกเข้ารหัสด้วยกุญแจใน Android Keystore " +
-                        "อินเทอร์เน็ตใช้เฉพาะตอนดาวน์โหลดโมเดลเสียงและโมเดล AI ครั้งแรก",
+                    "ข้อความที่ตรวจไม่ถูกส่งออกจากเครื่อง",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -439,14 +438,27 @@ fun SettingsScreen(
                 }
             }
             Spacer(Modifier.size(10.dp))
+            // Required by the ShizuCallRecorder licence terms: visible in About, with the link.
             Text(
-                "This software is a fork of ShizuCallRecorder, available at https://github.com/kitsumed/ShizuCallRecorder. " +
-                    "ส่วนดึงเสียงสายดัดแปลงมาจาก CallVault (https://github.com/madkongo/CallVault) ซึ่งพัฒนาต่อจาก ShizuCallRecorder " +
-                    "เป็นฉบับแก้ไข ไม่ได้รับการรับรองจากผู้พัฒนาเดิม • แปลงเสียงด้วย whisper.cpp (MIT) • Shizuku API (Apache-2.0) • ฟอนต์ IBM Plex Sans Thai (OFL) • " +
-                    com.scamsense.app.ai.MessageAi.CREDIT,
+                "This software is a fork of ShizuCallRecorder, available at https://github.com/kitsumed/ShizuCallRecorder.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            var credits by rememberSaveable { mutableStateOf(false) }
+            if (credits) {
+                Spacer(Modifier.size(8.dp))
+                Text(
+                    "ส่วนดึงเสียงสายดัดแปลงมาจาก CallVault (https://github.com/madkongo/CallVault) ซึ่งพัฒนาต่อจาก ShizuCallRecorder " +
+                        "เป็นฉบับแก้ไข ไม่ได้รับการรับรองจากผู้พัฒนาเดิม • แปลงเสียงด้วย whisper.cpp (MIT) และ sherpa-onnx (Apache-2.0) " +
+                        "• Shizuku API (Apache-2.0) • ฟอนต์ IBM Plex Sans Thai (OFL) • " + com.scamsense.app.ai.MessageAi.CREDIT,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                androidx.compose.material3.TextButton(onClick = { credits = true }) {
+                    Text("เครดิตและสัญญาอนุญาต", style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
         Spacer(Modifier.size(8.dp))
     }

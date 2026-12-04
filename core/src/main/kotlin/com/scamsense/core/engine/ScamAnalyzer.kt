@@ -211,8 +211,8 @@ class ScamAnalyzer(
                 val sure = if (p >= AI_SURE) "สูง" else "ปานกลาง"
                 val rulesQuiet = signals.sumOf { it.weight } < SUSPICIOUS_THRESHOLD
                 signals += RiskSignal(SignalCategory.SIMILAR_SCAM, AI_TITLE,
-                    "ระบบ AI ที่เรียนรู้จาก SMS หลอกลวงภาษาไทยจริง ประเมินว่าข้อความนี้คล้ายกลโกง (ความมั่นใจ$sure) " +
-                        (if (rulesQuiet) "แม้ไม่พบคำอันตรายชัดเจน " else "") + "อย่าเพิ่งกดลิงก์หรือโอนเงิน", AI_WEIGHT)
+                    "ความมั่นใจ$sure" + (if (rulesQuiet) " แม้ไม่พบคำอันตรายชัดเจน" else "") + " อย่าเพิ่งกดลิงก์หรือโอนเงิน",
+                    AI_WEIGHT)
                 floor = SUSPICIOUS_THRESHOLD
             }
         }
@@ -342,14 +342,14 @@ class ScamAnalyzer(
 
         if (signals.none { it.weight > 0 || it.category == SignalCategory.INFO }) {
             signals += RiskSignal(SignalCategory.INFO, "ไม่พบคำหรือรูปแบบที่เป็นอันตราย",
-                "ระบบตรวจคำ ลิงก์ เบอร์โทร และความคล้ายกับกลโกงที่รู้จักแล้ว ไม่พบสิ่งผิดปกติ", 0)
+                "ตรวจคำ ลิงก์ เบอร์โทร และกลโกงที่รู้จักแล้ว", 0)
         }
 
         val summary = when {
             block -> "หยุดก่อน! นี่คือรูปแบบของมิจฉาชีพ อย่าทำตาม อย่าโอนเงิน และอย่าให้ข้อมูลใด ๆ"
-            level == RiskLevel.DANGEROUS -> "อันตราย มีหลายสัญญาณของมิจฉาชีพ อย่าทำตามข้อความนี้"
-            level == RiskLevel.SUSPICIOUS -> "น่าสงสัย ควรตรวจสอบก่อน ถามลูกหลานหรือโทรถามหน่วยงานโดยตรง"
-            else -> "ยังไม่พบสัญญาณอันตราย แต่ถ้ามีคนขอเงินหรือรหัส ให้ระวังไว้เสมอ"
+            level == RiskLevel.DANGEROUS -> "มีหลายสัญญาณของมิจฉาชีพ อย่าทำตาม"
+            level == RiskLevel.SUSPICIOUS -> "ควรตรวจสอบก่อน ถามลูกหลานหรือหน่วยงานโดยตรง"
+            else -> "ไม่พบสัญญาณอันตราย แต่ถ้ามีคนขอเงินหรือรหัส ให้ระวัง"
         }
 
         val elapsed = (System.nanoTime() - started) / 1_000_000

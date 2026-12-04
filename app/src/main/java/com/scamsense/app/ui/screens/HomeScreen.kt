@@ -202,7 +202,7 @@ private fun SpeakDial(onSpeak: () -> Unit, onType: () -> Unit) {
                     }
                 }
             }
-            Text("พูดหรือวางข้อความที่ได้รับ เพื่อตรวจว่าเป็นมิจฉาชีพไหม",
+            Text("ตรวจว่าเป็นมิจฉาชีพไหม",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Spacer(Modifier.height(14.dp))

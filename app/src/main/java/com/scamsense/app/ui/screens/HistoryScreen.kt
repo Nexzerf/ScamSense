@@ -280,7 +280,7 @@ private fun EmptyHistory(saveHistory: Boolean, onStartCheck: () -> Unit, modifie
             modifier = Modifier.semantics { heading() })
         Spacer(Modifier.size(6.dp))
         Text(
-            if (saveHistory) "ตรวจข้อความ ลิงก์ หรือเบอร์โทรครั้งแรก แล้วผลจะเก็บไว้ที่นี่ แบบเข้ารหัสในเครื่องนี้เท่านั้น"
+            if (saveHistory) "ผลการตรวจจะเก็บไว้ที่นี่ (เข้ารหัสในเครื่อง)"
             else "คุณปิดการบันทึกประวัติไว้ เปิดได้ที่หน้าตั้งค่า",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

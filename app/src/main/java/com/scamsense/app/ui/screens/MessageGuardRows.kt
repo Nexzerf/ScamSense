@@ -43,13 +43,13 @@ fun MessageGuardRows(
 
     ToggleRow(
         "ตรวจ SMS และข้อความแชทให้อัตโนมัติ",
-        "SMS, LINE, Messenger, WhatsApp — ตรวจในเครื่อง ไม่ส่งข้อความออกไปไหน",
+        "SMS, LINE, Messenger, WhatsApp",
         settings.messageGuard,
     ) { v -> onUpdate { it.copy(messageGuard = v) } }
     if (settings.messageGuard) {
         Spacer(Modifier.size(12.dp))
         StatusRow(Icons.Rounded.MarkChatRead, "อ่านการแจ้งเตือนข้อความ", access,
-            if (access) "อนุญาตแล้ว — ข้อความอันตรายจะขึ้นเตือนทันที" else "จำเป็น: เพื่อเห็นข้อความที่เข้ามา")
+            if (access) "อนุญาตแล้ว" else "จำเป็น")
         if (!access) {
             Spacer(Modifier.size(10.dp))
             BigOutlinedButton("อนุญาต", icon = Icons.Rounded.MarkChatRead, onClick = {
@@ -58,7 +58,7 @@ fun MessageGuardRows(
                     if (done) tick++ else Intents.openSettings(context, *MessageWatchService.settingsIntents(context))
                 }
             })
-            Text("ถ้าขึ้นว่า \"การตั้งค่าที่จำกัด\" ให้เปิดข้อมูลแอป OnTumMai แตะ ⋮ มุมขวาบน แล้วเลือก \"อนุญาตการตั้งค่าที่จำกัด\" ก่อน",
+            Text("ถ้าขึ้น \"การตั้งค่าที่จำกัด\": เปิดข้อมูลแอป → ⋮ → \"อนุญาตการตั้งค่าที่จำกัด\"",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp))
             TextButton(onClick = { Intents.openSettings(context, AppScanner.appInfoIntent(context.packageName)) }) {

@@ -70,7 +70,7 @@ fun TransferGuardSection(
             if (settings.transferGuard) {
                 Spacer(Modifier.size(12.dp))
                 StatusRow(Icons.Rounded.AppSettingsAlt, "รู้ว่าเปิดแอปใดอยู่", usage,
-                    if (usage) "อนุญาตแล้ว" else "จำเป็น: เพื่อรู้ว่ากำลังเปิดแอปธนาคาร")
+                    if (usage) "อนุญาตแล้ว" else "จำเป็น")
                 if (!usage) {
                     Spacer(Modifier.size(10.dp))
                     BigOutlinedButton("อนุญาต", icon = Icons.Rounded.AppSettingsAlt, onClick = {
@@ -85,7 +85,7 @@ fun TransferGuardSection(
                 }
                 Spacer(Modifier.size(12.dp))
                 StatusRow(Icons.Rounded.Fullscreen, "เตือนเต็มจอทับแอปธนาคาร", overlay,
-                    if (overlay) "อนุญาตแล้ว" else "แนะนำ: ไม่งั้นจะเป็นแค่การแจ้งเตือน")
+                    if (overlay) "อนุญาตแล้ว" else "แนะนำ")
                 if (!overlay) {
                     Spacer(Modifier.size(10.dp))
                     BigOutlinedButton("อนุญาตให้แสดงทับแอปอื่น", icon = Icons.Rounded.Fullscreen, onClick = {

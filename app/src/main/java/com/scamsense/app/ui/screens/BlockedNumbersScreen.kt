@@ -101,7 +101,7 @@ fun BlockedNumbersScreen(
         ) {
             item {
                 Text(
-                    "เบอร์ในรายการนี้โทรเข้ามาไม่ได้ และถ้ากดโทรกลับหา แอปจะหยุดไว้ก่อน",
+                    "เบอร์เหล่านี้โทรเข้าไม่ได้ และโทรกลับหาไม่ได้",
                     style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -109,20 +109,20 @@ fun BlockedNumbersScreen(
 
             item { Heading("รายการบล็อก (${entries.size})") }
             if (entries.isEmpty()) item {
-                Text("ยังไม่มีเบอร์ที่บล็อก เมื่อแอปจับมิจฉาชีพได้ เบอร์จะถูกเพิ่มที่นี่เอง",
+                Text("ยังไม่มี แอปจะเพิ่มให้เมื่อจับมิจฉาชีพได้",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(entries, key = { "n" + BlockList.key(it.number) }) { e ->
                 NumberCard(e, BlockedCallLog.countFor(calls, e.number)) { confirmUnblock = e }
             }
             if (settings.blockInternational) item {
-                Text("สายจากต่างประเทศถูกบล็อกตามการตั้งค่า (เปิด/ปิดได้ในหน้าป้องกันสายโทร) ส่วนเบอร์ +697 / +698 ถูกบล็อกเสมอ จึงไม่อยู่ในรายการนี้",
+                Text("สายต่างประเทศและ +697 / +698 ถูกบล็อกแยกต่างหาก",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
             item { Heading("สายที่ถูกบล็อก (${calls.size})") }
             if (!settings.saveHistory) item {
-                Text("ปิดการเก็บประวัติไว้ในหน้าตั้งค่า จึงไม่บันทึกสายที่ถูกบล็อก (แต่ยังบล็อกให้ตามปกติ)",
+                Text("ปิดการเก็บประวัติอยู่ (ยังบล็อกให้ตามปกติ)",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else if (calls.isEmpty()) item {
                 Text("ยังไม่มีสายที่ถูกบล็อก", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

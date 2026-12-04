@@ -149,7 +149,7 @@ fun CallGuardScreen(
                             }
                         })
                     } else {
-                        Text("ต้องใช้ Android 10 ขึ้นไป เครื่องนี้ยังใช้การตรวจเบอร์ด้วยตัวเองได้ที่หน้าหลัก",
+                        Text("ต้องใช้ Android 10 ขึ้นไป",
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                     }
                 }
@@ -241,8 +241,7 @@ private fun PairCard(busy: Boolean, onPair: (String, String) -> Unit) {
             Icon(Icons.Rounded.SmartToy, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
             Spacer(Modifier.width(12.dp))
             Text(
-                "สายจากเบอร์ที่ไม่รู้จักจะถูกส่งให้ผู้ช่วย AI รับก่อน ผู้ช่วยจะถามธุระ แปลงเสียงเป็นข้อความ แล้วตรวจหาคำของมิจฉาชีพ " +
-                    "ถ้าอันตราย ผู้ช่วยจะวางสายให้และส่ง SMS เตือนคุณกับลูกหลาน ถ้าปลอดภัยจะโอนสายมาให้คุณ",
+                "ผู้ช่วย AI รับสายเบอร์ไม่รู้จักก่อน ถ้าอันตรายจะวางสายและส่ง SMS เตือน ถ้าปลอดภัยจะโอนสายมาให้คุณ",
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -305,8 +304,8 @@ private fun AssistantCard(
         Spacer(Modifier.size(6.dp))
         ToggleRow(
             "ส่งสายจากเบอร์ไม่รู้จักให้ผู้ช่วยรับก่อน",
-            if (settings.forwardingConfirmed) "สายจะไม่ดังที่เครื่อง จนกว่าผู้ช่วยตรวจว่าปลอดภัย"
-            else "ต้องตั้งค่าโอนสายข้อ ก. ก่อน ไม่อย่างนั้นสายที่ถูกปฏิเสธจะหายไปเฉย ๆ",
+            if (settings.forwardingConfirmed) "สายจะดังเมื่อผู้ช่วยตรวจว่าปลอดภัย"
+            else "ต้องตั้งค่าโอนสายข้อ ก. ก่อน",
             settings.sendUnknownToAssistant,
         ) { v -> onUpdate { it.copy(sendUnknownToAssistant = v) } }
         Spacer(Modifier.size(14.dp))

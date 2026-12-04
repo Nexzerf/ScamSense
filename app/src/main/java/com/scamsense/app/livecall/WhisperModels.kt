@@ -33,19 +33,19 @@ enum class WhisperModel(
 ) {
     /** Fastest: a model built for speech recognition, not Whisper. ARM phones only. */
     TURBO(
-        "zipformer", "เร็วมาก", "Thai Zipformer (k2-fsa, เทรนด้วยเสียงไทยหลายพันชั่วโมง) แปลงไวกว่า Whisper หลายเท่า เหมาะกับทุกเครื่อง · ในเครื่อง ~160 MB · ดาวน์โหลดครั้งเดียว ~135 MB",
+        "zipformer", "เร็วมาก", "เตือนไวที่สุด เหมาะกับทุกเครื่อง · ดาวน์โหลด ~135 MB",
         "zipformer-th", 150_000_000, 160, 3, "", Engine.ZIPFORMER,
     ),
     FAST(
-        "thai", "เร็ว", "Thonburian ขนาดเล็กแบบกลั่น (distill-small) ตอบไวที่สุด เหมาะกับเครื่อง RAM 3–4 GB · ในเครื่อง ~130 MB · ดาวน์โหลดครั้งเดียว ~0.5–1 GB",
+        "thai", "เร็ว", "ตอบไว เหมาะกับ RAM 3–4 GB · ดาวน์โหลด ~0.5–1 GB",
         "ggml-thai-q5_1.bin", 20_000_000, 130, 3, "biodatlab/distill-whisper-th-small",
     ),
     BALANCED(
-        "thai_small", "สมดุล", "Thonburian small เต็มรูปแบบ แม่นขึ้น ช้ากว่าเล็กน้อย เหมาะกับเครื่อง RAM 4–6 GB · ในเครื่อง ~180 MB · ดาวน์โหลดครั้งเดียว ~1 GB",
+        "thai_small", "สมดุล", "แม่นขึ้น ช้ากว่าเล็กน้อย · RAM 4–6 GB · ดาวน์โหลด ~1 GB",
         "ggml-thai-small-q5_1.bin", 60_000_000, 180, 4, "biodatlab/whisper-th-small-combined",
     ),
     ACCURATE(
-        "thai_medium", "แม่นยำ", "Thonburian medium แบบกลั่น แม่นที่สุด แต่หนัก ต้องเครื่องแรง RAM 8 GB ขึ้นไป · ในเครื่อง ~300 MB · ดาวน์โหลดครั้งเดียว ~1.5–3 GB",
+        "thai_medium", "แม่นยำ", "แม่นที่สุดแต่หนัก · RAM 8 GB ขึ้นไป · ดาวน์โหลด ~1.5–3 GB",
         "ggml-thai-medium-q5_1.bin", 100_000_000, 300, 8, "biodatlab/distill-whisper-th-medium",
     ),
     ;

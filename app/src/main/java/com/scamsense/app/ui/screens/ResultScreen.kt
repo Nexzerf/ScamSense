@@ -1,5 +1,6 @@
 package com.scamsense.app.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -153,8 +154,8 @@ fun ResultScreen(
                                 modifier = Modifier.semantics { heading() })
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Text(
+                    if (!result.shouldBlock) Spacer(Modifier.height(10.dp))
+                    if (!result.shouldBlock) Text( // dangerous: the red stop callout below says it instead
                         result.summary,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -230,10 +231,18 @@ fun ResultScreen(
             // ------------------------------------------------------------- reasons
             Text("ทำไมจึงได้ผลนี้", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
             ResultCard {
-                val shown = result.signals.filter { it.weight > 0 || it.category == SignalCategory.INFO }.take(8)
+                // The strongest few first; the rest on request, so the page stays short.
+                val all = result.signals.filter { it.weight > 0 || it.category == SignalCategory.INFO }.take(8)
+                var expanded by rememberSaveable(result.analyzedAt) { mutableStateOf(false) }
+                val shown = if (expanded) all else all.take(TOP_REASONS)
                 shown.forEachIndexed { i, s ->
                     SignalRow(s)
                     if (i < shown.lastIndex) Spacer(Modifier.height(14.dp))
+                }
+                if (all.size > shown.size) {
+                    androidx.compose.material3.TextButton(onClick = { expanded = true }, modifier = Modifier.padding(top = 4.dp)) {
+                        Text("ดูเหตุผลอื่นอีก ${all.size - shown.size} ข้อ", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
             }
 
@@ -267,14 +276,7 @@ fun ResultScreen(
 
             BigOutlinedButton("ตรวจรายการอื่น", onClick = onDone)
             Text(
-                "ตรวจเมื่อ ${formatTime(result.analyzedAt)} • วิเคราะห์ในเครื่อง ${maxOf(1, result.elapsedMs)} มิลลิวินาที",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                "ผลนี้เป็นการประเมินเบื้องต้น ถ้าไม่แน่ใจ ให้ถามลูกหลานหรือโทร 1441 ก่อนทำอะไรเสมอ",
+                "ตรวจเมื่อ ${formatTime(result.analyzedAt)} · เป็นการประเมินเบื้องต้น",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth(),
@@ -380,3 +382,5 @@ private fun blockText(type: CheckType): String = when (type) {
     CheckType.LINK -> "หยุด! อย่าเปิดลิงก์นี้"
     CheckType.MESSAGE -> "หยุด! อย่าทำตามข้อความนี้"
 }
+
+private const val TOP_REASONS = 3

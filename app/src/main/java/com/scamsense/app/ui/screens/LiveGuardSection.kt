@@ -153,7 +153,7 @@ fun LiveGuardSection(
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp)) {
             Text(
-                "ฟังเสียงปลายสายของเบอร์แปลก แล้วเตือนหรือวางสายให้ ไม่บันทึกเสียง",
+                "ฟังสายเบอร์แปลก แล้วเตือนหรือวางสายให้ · ไม่บันทึกเสียง",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(12.dp))
@@ -176,7 +176,7 @@ fun LiveGuardSection(
                     Check(Icons.Rounded.Terminal, "Shizuku", shizukuOk, when (state.shizuku) {
                         ShizukuGate.Status.READY -> "พร้อมใช้งาน"
                         ShizukuGate.Status.NOT_INSTALLED -> "ยังไม่ได้ติดตั้ง"
-                        ShizukuGate.Status.NOT_RUNNING -> "ยังไม่ได้เปิด — ต้องเปิดใหม่ทุกครั้งที่รีสตาร์ทเครื่อง"
+                        ShizukuGate.Status.NOT_RUNNING -> "ยังไม่ได้เปิด"
                         ShizukuGate.Status.NO_PERMISSION -> "ยังไม่ได้อนุญาตให้ OnTumMai ใช้"
                     })
                     when (state.shizuku) {
@@ -192,13 +192,13 @@ fun LiveGuardSection(
 
             // ---- phone state permission
             Check(Icons.Rounded.PhoneInTalk, "รู้ว่ารับสายหรือวางสายแล้ว", state.phonePermission,
-                if (state.phonePermission) "อนุญาตแล้ว" else "ต้องอนุญาต เพื่อเริ่มฟังตอนรับสาย")
+                if (state.phonePermission) "อนุญาตแล้ว" else "จำเป็น")
             if (!state.phonePermission) Action("อนุญาต") { phoneLauncher.launch(Manifest.permission.READ_PHONE_STATE) }
             Spacer(Modifier.height(12.dp))
 
             // ---- background start (battery optimisation exemption)
             Check(Icons.Rounded.BatteryChargingFull, "เริ่มฟังเองได้ทันทีที่มีสาย", state.backgroundAllowed,
-                if (state.backgroundAllowed) "อนุญาตแล้ว" else "แนะนำ: ถ้าไม่อนุญาต ต้องแตะแจ้งเตือนเพื่อเริ่มฟังทุกครั้ง")
+                if (state.backgroundAllowed) "อนุญาตแล้ว" else "แนะนำ")
             if (!state.backgroundAllowed) Action("อนุญาตให้ทำงานเบื้องหลัง") {
                 // Sideloaded safety feature (not on Play): the exemption is what lets Android 12+
                 // start the call listener when a scam call arrives.
@@ -218,7 +218,7 @@ fun LiveGuardSection(
 
             // ---- full-screen warning over the call screen
             Check(Icons.Rounded.Fullscreen, "เตือนเต็มจอทับหน้าโทร", state.overlayAllowed,
-                if (state.overlayAllowed) "อนุญาตแล้ว" else "แนะนำ: ให้คำเตือนสีแดงขึ้นทันที ไม่ใช่แค่แจ้งเตือน")
+                if (state.overlayAllowed) "อนุญาตแล้ว" else "แนะนำ")
             if (!state.overlayAllowed) {
                 val scope = rememberCoroutineScope()
                 Action("อนุญาตให้แสดงทับแอปอื่น") {
@@ -269,7 +269,7 @@ fun LiveGuardSection(
                 // caller, so a warning may come a minute late. Say so plainly and offer the switch.
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "รุ่น \"${model.short}\" แปลงเสียงช้า อาจเตือนช้าไปเป็นนาที แนะนำ \"${best.short}\" ซึ่งเตือนได้ตั้งแต่ปลายสายยังพูดไม่จบประโยค",
+                    "รุ่น \"${model.short}\" อาจเตือนช้าเป็นนาที แนะนำ \"${best.short}\"",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -280,8 +280,8 @@ fun LiveGuardSection(
                     onClick = { onUpdate { it.copy(liveModel = best.id) } },
                 )
             } else if (ram > 0) Text(
-                if (model.minRamGb > ram) "เครื่องนี้ RAM ~$ram GB รุ่นนี้อาจช้าเกินไประหว่างคุย แนะนำ \"${best.short}\""
-                else "แนะนำสำหรับเครื่องนี้ (RAM ~$ram GB): \"${best.short}\"",
+                if (model.minRamGb > ram) "รุ่นนี้อาจช้าไปสำหรับเครื่องนี้ แนะนำ \"${best.short}\""
+                else "แนะนำสำหรับเครื่องนี้: \"${best.short}\"",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (model.minRamGb > ram) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             )
@@ -398,11 +398,11 @@ private fun HelperStatus(running: Boolean, autoEnable: Boolean, onRefresh: () ->
 
     val off = !running && tried && blocker == com.scamsense.app.livecall.adb.BuiltInShell.Blocker.WIRELESS_DEBUGGING_OFF
     Check(Icons.Rounded.Hearing, "ตัวช่วยฟังสาย", running, when {
-        running -> "ทำงานอยู่ ไม่ต้องเชื่อมใหม่จนกว่าจะปิดเปิดเครื่อง"
+        running -> "ทำงานอยู่"
         starting -> "กำลังเริ่ม…"
-        off -> "\"การแก้ไขข้อบกพร่องแบบไร้สาย\" ปิดอยู่ เปิดครั้งเดียวแล้วกลับมาที่นี่"
+        off -> "\"การแก้ไขข้อบกพร่องแบบไร้สาย\" ปิดอยู่"
         tried && blocker == com.scamsense.app.livecall.adb.BuiltInShell.Blocker.NO_WIFI -> "ต้องต่อ Wi‑Fi เพื่อเริ่มตัวช่วย"
-        tried -> "ยังไม่ทำงาน ตอนนี้ใช้การเชื่อมต่อโดยตรงแทน (ต้องเปิดการแก้ไขข้อบกพร่องแบบไร้สายไว้)"
+        tried -> "ยังไม่ทำงาน · ใช้การเชื่อมต่อโดยตรงแทน"
         else -> "ยังไม่ทำงาน"
     })
     if (!running) {
@@ -418,9 +418,7 @@ private fun HelperStatus(running: Boolean, autoEnable: Boolean, onRefresh: () ->
         // by itself after a reboot, unless "Disable permission monitoring" is on.
         Spacer(Modifier.height(8.dp))
         Text(
-            "หลังปิดเปิดเครื่อง OnTumMai ยังเปิด \"การแก้ไขข้อบกพร่องแบบไร้สาย\" เองไม่ได้ " +
-                "ถ้าเป็น OPPO / realme ให้เปิด \"ปิดใช้งานการตรวจสอบสิทธิ์\" (Disable permission monitoring) " +
-                "ในตัวเลือกสำหรับนักพัฒนา แล้วกลับมาที่หน้านี้ ครั้งต่อไปแอปจะเปิดให้เอง",
+            "OPPO / realme: เปิด \"ปิดใช้งานการตรวจสอบสิทธิ์\" ในตัวเลือกสำหรับนักพัฒนา แอปจะเริ่มเองหลังเปิดเครื่องใหม่",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (running) TextButton(onClick = {
@@ -614,7 +612,7 @@ private fun ImportModel(model: WhisperModel, installed: Boolean, onDone: () -> U
         modifier = Modifier.heightIn(min = 48.dp),
     ) {
         Text(
-            if (installed) "สำหรับผู้พัฒนา: นำเข้าไฟล์ .bin แทนของเดิม" else "สำหรับผู้พัฒนา: มีไฟล์ .bin ที่แปลงไว้แล้ว? นำเข้าเอง (ไม่จำเป็น)",
+            "นำเข้าไฟล์ .bin (สำหรับผู้พัฒนา)",
             style = MaterialTheme.typography.bodySmall,
         )
     }
