@@ -14,19 +14,26 @@ def balanced(win, n_pos, neg_ratio, r):
     return pos[:n_pos] + neg[:int(n_pos * neg_ratio)]
 
 def collect(r, llm=True, tsc=True, afn=True, callas=True, scambench=True, tpl_pos=4000, llm_pos=8000, tsc_pos=6000,
-            afn_pos=5000, callas_pos=1500, sb_n=800, llm_noisy=0.6):
+            afn_pos=5000, callas_pos=1500, sb_n=800, llm_noisy=0.6, all_data=False):
+    """all_data: the final model also learns from every test/dev split and every held-out family."""
+    pick = (lambda sp: [c for v in sp.values() for c in v]) if all_data else (lambda sp: sp['train'])
     data = json.load(open('corpus.json', encoding='utf-8'))
-    tpl = make_windows(data['train'], r) + make_windows(json.load(open('train_asr.json', encoding='utf-8')), r, use_asr=True)
+    tpl = make_windows(data['full' if all_data else 'train'], r) + make_windows(json.load(open('train_asr.json', encoding='utf-8')), r, use_asr=True)
+    if all_data:
+        for f, key in (('heldout_sub.json', 'lines'), ('heldout_asr.json', 'asr'), ('devcalls.json', 'lines'), ('devcalls_asr.json', 'asr'), ('real_clips.json', 'lines')):
+            if os.path.exists(f):
+                tpl += make_windows([dict(c, lines=c[key], tags=c.get('tags') if len(c.get('tags') or []) == len(c[key]) else None)
+                                     for c in json.load(open(f, encoding='utf-8'))], r)
     parts = {'template': balanced(tpl, tpl_pos, 1.2, r)}
     if llm:
-        rows = llm_split(load_jsonl(sorted(glob.glob('llm/*.jsonl'))))['train']
+        rows = pick(llm_split(load_jsonl(sorted(glob.glob('llm/*.jsonl')))))
         w = []
         for d in rows:
             w += windows3(d, r)
             if r.random() < llm_noisy: w += windows3(d, r, noisy=True)
         parts['llm'] = balanced(w, llm_pos, 1.3, r)
     if tsc:
-        rows = tsc_split(load_jsonl(sorted(glob.glob('tsc/*.jsonl'))), random.Random(3))['train']
+        rows = pick(tsc_split(load_jsonl(sorted(glob.glob('tsc/*.jsonl'))), random.Random(3)))
         w = []
         for c in rows: w += windows3(c, r, tsc=True)
         parts['tsc'] = balanced(w, tsc_pos, 1.2, r)
@@ -38,11 +45,11 @@ def collect(r, llm=True, tsc=True, afn=True, callas=True, scambench=True, tpl_po
         return w
     if afn and glob.glob('afn/*.jsonl'):
         calls = afn_calls(sorted(glob.glob('afn/*with_scenario*.jsonl')) + sorted(glob.glob('afn/sonnet_*.jsonl')))
-        parts['afn'] = balanced(calls_windows(split20(calls)['train'], 0.6), afn_pos, 1.3, r)
+        parts['afn'] = balanced(calls_windows(pick(split20(calls)), 0.6), afn_pos, 1.3, r)
     if callas and os.path.exists('callas/dataset.csv'):
-        parts['callas'] = balanced(calls_windows(split20(callas_calls('callas/dataset.csv'))['train'], 0.6), callas_pos, 1.3, r)
+        parts['callas'] = balanced(calls_windows(pick(split20(callas_calls('callas/dataset.csv'))), 0.6), callas_pos, 1.3, r)
     if scambench and glob.glob('scambench/*.parquet'):
-        sb = [(t, y) for t, y, i in scambench_th(sorted(glob.glob('scambench/*.parquet'))) if not _test20(i)]
+        sb = [(t, y) for t, y, i in scambench_th(sorted(glob.glob('scambench/*.parquet'))) if all_data or not _test20(i)]
         r.shuffle(sb); parts['scambench'] = sb[:sb_n]
     for k, v in parts.items(): print(k, len(v), 'pos', sum(y for _, y in v), flush=True)
     return [x for v in parts.values() for x in v]
