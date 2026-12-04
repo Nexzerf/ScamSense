@@ -67,4 +67,18 @@ class AiModelParityTest {
             assertTrue("max diff $worst", worst < 0.002f)
         }
     }
+
+    /** Model v2's call head (output "call_logits"), including windows past 128 tokens (newest words kept). */
+    @Test fun callHeadGivesTheSameProbability() {
+        assumeTrue("set -PaiModel=<dir>", File(dir, "model.int8.onnx").isFile)
+        OnnxMessageModel(File(dir, "model.int8.onnx"), File(dir, "vocab.tsv")).use { m ->
+            assumeTrue("model has no call head (v1)", m.hasCallHead)
+            val rows = javaClass.getResourceAsStream("/eval/call_ai_reference.tsv")!!.bufferedReader(Charsets.UTF_8).readLines()
+                .filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }
+            assertTrue(rows.any { it[1].toInt() > 128 })
+            val worst = rows.maxOf { abs(m.callScore(it[2]) - it[0].toFloat()) }
+            println("CALL-HEAD parity n=${rows.size} max|diff|=$worst")
+            assertTrue("max diff $worst", worst < 1e-4f)
+        }
+    }
 }
