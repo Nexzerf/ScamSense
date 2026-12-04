@@ -138,6 +138,7 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
     val modelDownload by vm.modelDownload.collectAsStateWithLifecycle()
     val aiDownload by vm.aiDownload.collectAsStateWithLifecycle()
     val aiInstalled by vm.aiInstalled.collectAsStateWithLifecycle()
+    val aiUpdateAvailable by vm.aiUpdateAvailable.collectAsStateWithLifecycle()
     val aiStatus by vm.aiStatus.collectAsStateWithLifecycle()
     val aiTesting by vm.aiTesting.collectAsStateWithLifecycle()
 
@@ -272,6 +273,7 @@ private fun AppNavigation(vm: MainViewModel, nav: NavHostController = rememberNa
                     onOpenBlocked = { nav.navigate(Routes.BLOCKED) },
                     aiDownload = aiDownload,
                     aiInstalled = aiInstalled,
+                    aiUpdateAvailable = aiUpdateAvailable,
                     aiStatus = aiStatus,
                     aiTesting = aiTesting,
                     onTestAi = vm::testMessageAi,

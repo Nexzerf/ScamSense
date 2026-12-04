@@ -15,12 +15,15 @@ import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.coroutineContext
 
 /**
- * The optional AI message checker: a Thai SMS scam classifier (CyberSense, fine-tuned from
- * WangchanBERTa; CC BY-SA 4.0) converted to ONNX with int8 weights, downloaded once (~107 MB)
- * and run on the phone. Messages never leave the phone.
+ * The optional AI checker: a Thai SMS scam classifier (CyberSense, fine-tuned from
+ * WangchanBERTa; CC BY-SA 4.0) converted to ONNX with int8 weights, downloaded once (~164 MB)
+ * and run on the phone. Messages and calls never leave the phone.
  *
  * Measured on real Thai SMS (docs/evaluation/REAL_SMS.md), keyword rules alone catch about 44%
  * of scam SMS and rules + this model about 69%, with a few more false alarms.
+ *
+ * Model v2 adds a second output for call transcripts (docs/LIVE_CALL.md). A phone that still has
+ * v1 keeps using it (messages only) until the user downloads the update in Settings.
  */
 object MessageAi {
 
@@ -31,37 +34,51 @@ object MessageAi {
     class Part(val name: String, val urls: List<String>, val bytes: Long, val sha256: String)
 
     /**
-     * models/message-ai-v1 in the OnTumMai repository, pinned to the commit that added it, so the
-     * files cannot change under the app. The model is split in three (GitHub's file-size limits).
+     * models/message-ai-v2 in the OnTumMai repository, pinned to the commit that added it, so the
+     * files cannot change under the app. The model is split in four (GitHub's file-size limits).
      */
     private const val BASE =
-        "https://raw.githubusercontent.com/nexzerf/scamsense/6d98d51bd08a0d68ec57ded660c9d4653f0aa016/models/message-ai-v1/"
+        "https://raw.githubusercontent.com/nexzerf/scamsense/16bc937655c76de72e8e5ab459e5d96963210313/models/message-ai-v2/"
     val PARTS = listOf(
-        Part(MODEL, (0..2).map { BASE + "$MODEL.part$it" }, 106_392_316L, "3cdad7c3f5f58e3c4f9c4cb39caca459cd4ec2c34a15df6ec858af66afe09073"),
+        Part(MODEL, (0..3).map { BASE + "$MODEL.part$it" }, 163_901_005L, "312852dc08b2ec58437df27ee5b4017b309f491dab98820aabec2b2996073946"),
         Part(VOCAB, listOf(BASE + VOCAB), 958_940L, "7f7b7e0709e5c928d22ddbde9d6e838220dff7f7f18d7582de572fe0fcda3384"),
     )
+
+    /** v1 (messages only), still used where it was downloaded before v2: name and size of each file. */
+    private val LEGACY_PARTS = mapOf(MODEL to 106_392_316L, VOCAB to 958_940L)
+    private const val LEGACY_DIR = "message-ai-v1"
     const val MODEL = "model.int8.onnx"
     const val VOCAB = "vocab.tsv"
     val TOTAL_MB: Int get() = (PARTS.sumOf { it.bytes } / 1_000_000).toInt()
 
     /** Attribution the model's CC BY-SA 4.0 licence asks for (shown under Settings → About). */
-    const val CREDIT = "AI ตรวจข้อความ: CyberSense (FRAMERIA/cybersense-wangchanberta) ต่อยอดจาก WangchanBERTa " +
-        "ของ VISTEC-depa AI Research Institute of Thailand (CC BY-SA 4.0) แปลงเป็น ONNX int8 โดย OnTumMai " +
-        "ภายใต้สัญญาอนุญาตเดียวกัน"
+    const val CREDIT = "AI ตรวจข้อความและบทสนทนา: CyberSense (FRAMERIA/cybersense-wangchanberta) ต่อยอดจาก WangchanBERTa " +
+        "ของ VISTEC-depa AI Research Institute of Thailand (CC BY-SA 4.0) แปลงเป็น ONNX int8 " +
+        "และเพิ่มส่วนตรวจบทสนทนาโดย OnTumMai ภายใต้สัญญาอนุญาตเดียวกัน"
 
     /** Needs ONNX Runtime, which comes with the ARM speech engine (not on x86 emulators). */
     val isSupported: Boolean get() = com.scamsense.app.livecall.ZipformerEngine.isAvailable
 
-    private const val DIR = "message-ai-v1"
+    private const val DIR = "message-ai-v2"
     private const val READY = "ready"
 
     private fun dir(context: Context) = File(File(context.noBackupFilesDir, "models"), DIR)
+    private fun legacyDir(context: Context) = File(File(context.noBackupFilesDir, "models"), LEGACY_DIR)
 
-    /** Downloaded and verified. */
-    fun isInstalled(context: Context): Boolean =
+    private fun currentInstalled(context: Context): Boolean =
         File(dir(context), READY).isFile && PARTS.all { File(dir(context), it.name).length() == it.bytes }
 
-    fun sizeBytes(context: Context): Long = dir(context).listFiles().orEmpty().sumOf { it.length() }
+    private fun legacyInstalled(context: Context): Boolean =
+        File(legacyDir(context), READY).isFile && LEGACY_PARTS.all { (n, b) -> File(legacyDir(context), n).length() == b }
+
+    /** Some version is downloaded and verified (the AI can check messages). */
+    fun isInstalled(context: Context): Boolean = currentInstalled(context) || legacyInstalled(context)
+
+    /** Only v1 is here: messages are checked, calls are not, until the update is downloaded. */
+    fun updateAvailable(context: Context): Boolean = !currentInstalled(context) && legacyInstalled(context)
+
+    fun sizeBytes(context: Context): Long =
+        listOf(dir(context), legacyDir(context)).sumOf { d -> d.listFiles().orEmpty().sumOf { it.length() } }
 
     /** What the AI checker is doing on this phone, shown in Settings. */
     sealed interface Status {
@@ -105,12 +122,13 @@ object MessageAi {
         synchronized(lock) {
             loaded?.let { return it }
             if (failed) return null
-            val marker = File(dir(context), LOADING)
+            val d = if (currentInstalled(context)) dir(context) else legacyDir(context)
+            val marker = File(d, LOADING)
             if (marker.exists()) return fail(PAUSED, "app closed while loading last time")
             marker.writeText("1")
             val t0 = android.os.SystemClock.elapsedRealtime()
             val model = try {
-                OnnxMessageModel(File(dir(context), MODEL), File(dir(context), VOCAB), threads = 2)
+                OnnxMessageModel(File(d, MODEL), File(d, VOCAB), threads = 2)
             } catch (t: Throwable) {
                 marker.delete()
                 return fail(UNAVAILABLE, "load: $t")
@@ -125,16 +143,18 @@ object MessageAi {
             marker.delete()
             val ms = android.os.SystemClock.elapsedRealtime() - t0
             _status.value = Status.Ready(probe, ms)
-            log("AI message model ready in ${ms}ms, self-test score %.3f".format(probe))
+            log("AI message model ${d.name} ready in ${ms}ms, call head ${model.hasCallHead}, self-test score %.3f".format(probe))
             val checked = object : MessageModel {
+                // Each use holds the model's lock, so closing it (delete, update) waits instead of
+                // freeing native memory under a running check.
                 override fun scamProbability(text: String): Float? =
-                    try { model.score(text) } catch (t: Throwable) {
+                    try { synchronized(model) { model.score(text) } } catch (t: Throwable) {
                         log("AI message model error: ${t.javaClass.simpleName}: ${t.message}")
                         null
                     }
 
                 override fun callScamProbability(window: String): Float? =
-                    if (!model.hasCallHead) null else try { model.callScore(window) } catch (t: Throwable) {
+                    if (!model.hasCallHead) null else try { synchronized(model) { model.callScore(window) } } catch (t: Throwable) {
                         log("AI call model error: ${t.javaClass.simpleName}: ${t.message}")
                         null
                     }
@@ -170,13 +190,14 @@ object MessageAi {
             session?.let { model ->
                 val t0 = android.os.SystemClock.elapsedRealtime()
                 try {
-                    _status.value = Status.Ready(model.score(PROBE), android.os.SystemClock.elapsedRealtime() - t0)
+                    _status.value = Status.Ready(synchronized(model) { model.score(PROBE) }, android.os.SystemClock.elapsedRealtime() - t0)
                 } catch (t: Throwable) {
                     fail(UNAVAILABLE, "self-test: $t")
                 }
                 return _status.value
             }
             File(dir(context), LOADING).delete()
+            File(legacyDir(context), LOADING).delete()
             failed = false
             _status.value = Status.NotLoaded
         }
@@ -194,13 +215,19 @@ object MessageAi {
 
     fun delete(context: Context) {
         synchronized(lock) {
-            runCatching { session?.close() }
-            session = null
-            loaded = null
+            unload()
             failed = false
             _status.value = Status.NotLoaded
         }
         dir(context).deleteRecursively()
+        legacyDir(context).deleteRecursively()
+    }
+
+    /** Call with [lock] held. Waits for a check that is using the model, then frees it. */
+    private fun unload() {
+        session?.let { m -> synchronized(m) { runCatching { m.close() } } }
+        session = null
+        loaded = null
     }
 
     /** Downloads both files to .part, checks size and SHA-256, then marks the folder ready. */
@@ -211,8 +238,8 @@ object MessageAi {
             File(d, READY).delete()
             @Suppress("UsableSpace")
             val free = d.usableSpace
-            if (free < 250_000_000L) throw ModelDownloadException(
-                "พื้นที่ในเครื่องไม่พอ ต้องว่างอย่างน้อย 250 MB (ตอนนี้ว่าง ${free / 1_000_000} MB)")
+            if (free < 300_000_000L) throw ModelDownloadException(
+                "พื้นที่ในเครื่องไม่พอ ต้องว่างอย่างน้อย 300 MB (ตอนนี้ว่าง ${free / 1_000_000} MB)")
             val total = PARTS.sumOf { it.bytes }.toFloat()
             var done = 0L
             for (p in PARTS) {
@@ -229,7 +256,13 @@ object MessageAi {
                 if (!part.renameTo(target)) throw IOException("could not save model")
             }
             File(d, READY).writeText("1")
-            synchronized(lock) { failed = false }
+            synchronized(lock) {
+                // v1 is replaced: unload it (the next check loads v2) and free its space.
+                unload()
+                failed = false
+                _status.value = Status.NotLoaded
+                legacyDir(context).deleteRecursively()
+            }
             onProgress(1f)
         }.onFailure {
             d.listFiles { f -> f.name.endsWith(".part") }?.forEach(File::delete)

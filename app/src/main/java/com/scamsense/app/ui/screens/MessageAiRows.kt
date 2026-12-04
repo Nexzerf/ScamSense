@@ -29,7 +29,7 @@ import com.scamsense.app.data.AppSettings
 import com.scamsense.app.ui.components.BigOutlinedButton
 
 /**
- * Settings rows for the optional AI message checker (a ~107 MB model downloaded once).
+ * Settings rows for the optional AI checker (a ~164 MB model downloaded once).
  * Kept short: one switch with its state, test / delete, or one download button.
  * The licence credit lives under Settings → About.
  * [supportedOverride] is for screenshots and tests (the emulator has no ARM runtime).
@@ -42,6 +42,8 @@ fun MessageAiRows(
     onDownload: () -> Unit,
     onDelete: () -> Unit,
     installed: Boolean,
+    /** Only the older model (messages only) is here; offer the one that also listens to calls. */
+    updateAvailable: Boolean = false,
     status: MessageAi.Status = MessageAi.Status.NotLoaded,
     testing: Boolean = false,
     onTest: () -> Unit = {},
@@ -53,6 +55,12 @@ fun MessageAiRows(
 
     when {
         !supported -> StatusRow(Icons.Rounded.AutoAwesome, "AI ตรวจข้อความ", false, "เครื่องนี้ไม่รองรับ")
+
+        downloadProgress != null -> {
+            LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)))
+            Text("กำลังดาวน์โหลด ${(downloadProgress * 100).toInt()}%", style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 4.dp))
+        }
 
         installed -> {
             val failed = status as? MessageAi.Status.Failed
@@ -78,16 +86,16 @@ fun MessageAiRows(
                     Text("ลบ (${MessageAi.sizeBytes(context) / 1_000_000} MB)", style = MaterialTheme.typography.labelLarge)
                 }
             }
-        }
-
-        downloadProgress != null -> {
-            LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)))
-            Text("กำลังดาวน์โหลด ${(downloadProgress * 100).toInt()}%", style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(top = 4.dp))
+            if (updateAvailable) {
+                Text("รุ่นใหม่ช่วยฟังบทสนทนาระหว่างโทรด้วย",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.height(8.dp))
+                BigOutlinedButton("อัปเดต AI (${MessageAi.TOTAL_MB} MB)", icon = Icons.Rounded.Download, onClick = onDownload)
+            }
         }
 
         else -> {
-            Text("จับ SMS หลอกลวงได้แม่นขึ้น ทำงานในเครื่อง ไม่ส่งข้อความออกไป",
+            Text("จับ SMS และสายหลอกลวงได้แม่นขึ้น ทำงานในเครื่อง ไม่ส่งข้อมูลออกไป",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(12.dp))
             BigOutlinedButton("ดาวน์โหลด (${MessageAi.TOTAL_MB} MB)", icon = Icons.Rounded.Download, onClick = onDownload)

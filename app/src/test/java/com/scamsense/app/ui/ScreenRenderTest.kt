@@ -429,6 +429,29 @@ class ScreenRenderTest {
         compose.onNodeWithText("ทดสอบ").assertIsDisplayed()
     }
 
+    @Test fun messageAiOffersUpdateFromV1() {
+        var downloads = 0
+        shoot("52h_message_ai_update") {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(20.dp)) {
+                com.scamsense.app.ui.screens.MessageAiRows(AppSettings(), {}, null, { downloads++ }, {}, installed = true,
+                    updateAvailable = true, supportedOverride = true)
+            }
+        }
+        compose.onNodeWithText("ใช้ AI ช่วยตรวจข้อความ").assertIsDisplayed()
+        compose.onNodeWithText("อัปเดต AI (", substring = true).performClick()
+        assertTrue(downloads == 1)
+    }
+
+    @Test fun messageAiUpdateShowsProgress() {
+        shoot("52i_message_ai_update_progress") {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(20.dp)) {
+                com.scamsense.app.ui.screens.MessageAiRows(AppSettings(), {}, 0.3f, {}, {}, installed = true,
+                    updateAvailable = true, supportedOverride = true)
+            }
+        }
+        compose.onNodeWithText("กำลังดาวน์โหลด 30%").assertIsDisplayed()
+    }
+
     @Test fun messageAiUnsupported() {
         shoot("52d_message_ai_unsupported") { aiRows(installed = false, supported = false) }
         compose.onNodeWithText("เครื่องนี้ไม่รองรับ", substring = true).assertIsDisplayed()

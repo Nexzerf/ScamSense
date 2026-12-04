@@ -103,6 +103,7 @@ fun SettingsScreen(
     onDownloadAi: () -> Unit = {},
     onDeleteAi: () -> Unit = {},
     aiInstalled: Boolean = false,
+    aiUpdateAvailable: Boolean = false,
     aiStatus: com.scamsense.app.ai.MessageAi.Status = com.scamsense.app.ai.MessageAi.Status.NotLoaded,
     aiTesting: Boolean = false,
     onTestAi: () -> Unit = {},
@@ -296,7 +297,7 @@ fun SettingsScreen(
 
         Group("AI ตรวจข้อความ", index = 2) {
             MessageAiRows(settings, onUpdate, aiDownload, onDownloadAi, onDeleteAi,
-                installed = aiInstalled, status = aiStatus, testing = aiTesting, onTest = onTestAi, supportedOverride = aiSupportedOverride)
+                installed = aiInstalled, updateAvailable = aiUpdateAvailable, status = aiStatus, testing = aiTesting, onTest = onTestAi, supportedOverride = aiSupportedOverride)
         }
 
         Group("ขนาดตัวอักษร", index = 3) {

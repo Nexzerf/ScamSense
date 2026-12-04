@@ -97,6 +97,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     val aiDownload: StateFlow<Float?> = _aiDownload.asStateFlow()
     private val _aiInstalled = MutableStateFlow(com.scamsense.app.ai.MessageAi.isInstalled(container.appContext))
     val aiInstalled: StateFlow<Boolean> = _aiInstalled.asStateFlow()
+    private val _aiUpdate = MutableStateFlow(com.scamsense.app.ai.MessageAi.updateAvailable(container.appContext))
+    val aiUpdateAvailable: StateFlow<Boolean> = _aiUpdate.asStateFlow()
 
     fun downloadMessageAi() {
         if (_aiDownload.value != null) return
@@ -110,8 +112,9 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
                 }
             }
             _aiInstalled.value = com.scamsense.app.ai.MessageAi.isInstalled(container.appContext)
+            _aiUpdate.value = com.scamsense.app.ai.MessageAi.updateAvailable(container.appContext)
             _aiDownload.value = null
-            _assistantMessage.value = if (r.isSuccess) "ดาวน์โหลด AI ตรวจข้อความเสร็จแล้ว"
+            _assistantMessage.value = if (r.isSuccess) "ดาวน์โหลด AI เสร็จแล้ว"
             else (r.exceptionOrNull() as? com.scamsense.app.livecall.ModelDownloadException)?.message
                 ?: "ดาวน์โหลดไม่สำเร็จ ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่"
         }
@@ -142,6 +145,7 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch(Dispatchers.IO) {
             com.scamsense.app.ai.MessageAi.delete(container.appContext)
             _aiInstalled.value = false
+            _aiUpdate.value = false
             _assistantMessage.value = "ลบโมเดล AI แล้ว"
         }
     }
