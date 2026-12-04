@@ -29,8 +29,15 @@ class ScamAnalyzer(
         analyze(CheckType.LINK, "บัญชีของคุณถูกระงับ กรุณากรอกรหัส OTP ที่ https://example.xyz ด่วน 0812345678")
     }
 
-    /** @param speech true for speech-recognition transcripts: enables sound-alike matching. */
-    fun analyze(type: CheckType, rawInput: String, rules: UserRules = UserRules(), speech: Boolean = false): AnalysisOutcome {
+    /**
+     * @param speech true for speech-recognition transcripts: enables sound-alike matching.
+     * @param conversation the recent lines of a phone call (with [speech]): also asks the
+     *   model's call head, when the downloaded model has one.
+     */
+    fun analyze(
+        type: CheckType, rawInput: String, rules: UserRules = UserRules(), speech: Boolean = false,
+        conversation: Boolean = false,
+    ): AnalysisOutcome {
         val input = TextNormalizer.sanitizeInput(rawInput)
         val started = System.nanoTime()
         return when (type) {
@@ -38,7 +45,7 @@ class ScamAnalyzer(
                 if (TextNormalizer.compact(TextNormalizer.normalize(input)).length < 2) {
                     AnalysisOutcome.Invalid("กรุณาพิมพ์ วาง หรือพูดข้อความที่ต้องการตรวจ")
                 } else {
-                    AnalysisOutcome.Success(analyzeText(type, input, rules, started, speech))
+                    AnalysisOutcome.Success(analyzeText(type, input, rules, started, speech, conversation))
                 }
             }
             CheckType.LINK -> {
@@ -63,7 +70,9 @@ class ScamAnalyzer(
 
     // ------------------------------------------------------------------ text / links
 
-    private fun analyzeText(type: CheckType, input: String, rules: UserRules, started: Long, speech: Boolean = false): RiskResult {
+    private fun analyzeText(
+        type: CheckType, input: String, rules: UserRules, started: Long, speech: Boolean = false, conversation: Boolean = false,
+    ): RiskResult {
         val ctx = TextContext(input, speech)
         val signals = mutableListOf<RiskSignal>()
         var block = false
@@ -237,6 +246,19 @@ class ScamAnalyzer(
                 val rulesQuiet = signals.sumOf { it.weight } < SUSPICIOUS_THRESHOLD
                 signals += RiskSignal(SignalCategory.SIMILAR_SCAM, AI_TITLE,
                     "ความมั่นใจ$sure" + (if (rulesQuiet) " แม้ไม่พบคำอันตรายชัดเจน" else "") + " อย่าเพิ่งกดลิงก์หรือโอนเงิน",
+                    AI_WEIGHT)
+                floor = SUSPICIOUS_THRESHOLD
+            }
+        }
+
+        // The call head (model v2): trained on call transcripts, where the SMS head misses most
+        // scripts. It can only raise a call to "suspicious" (a gentle caution); a warning or a
+        // hang-up still needs the rules.
+        if (type == CheckType.MESSAGE && speech && conversation) {
+            val p = runCatching { messageModel()?.callScamProbability(input) }.getOrNull()
+            if (p != null && p >= CALL_AI_THRESHOLD) {
+                signals += RiskSignal(SignalCategory.SIMILAR_SCAM, CALL_AI_TITLE,
+                    "บทสนทนาคล้ายสคริปต์ของแก๊งคอลเซ็นเตอร์ ยังไม่ต้องทำตามที่ขอ ถ้าไม่แน่ใจให้วางสายแล้วโทรกลับเบอร์ทางการเอง",
                     AI_WEIGHT)
                 floor = SUSPICIOUS_THRESHOLD
             }
@@ -472,6 +494,9 @@ class ScamAnalyzer(
         const val AI_SURE = 0.90f
         const val AI_WEIGHT = 10
         const val AI_TITLE = "AI ประเมินว่าคล้าย SMS หลอกลวง"
+        const val CALL_AI_TITLE = "AI ประเมินว่าบทสนทนาคล้ายมิจฉาชีพ"
+        /** Chosen on the development calls; see docs/LIVE_CALL.md. */
+        const val CALL_AI_THRESHOLD = 0.90f
         const val SIM_HIGH = 0.45
         const val SIM_MEDIUM = 0.32
         const val SIM_LOW = 0.22

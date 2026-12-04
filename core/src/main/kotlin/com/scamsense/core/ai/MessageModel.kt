@@ -12,6 +12,12 @@ import kotlin.math.exp
 fun interface MessageModel {
     /** Probability (0..1) that [text] is a scam message, or null if it could not be scored. */
     fun scamProbability(text: String): Float?
+
+    /**
+     * Probability (0..1) that the recent lines of a phone call ([window], speech-to-text, the
+     * caller's side) are a scam script; null when the model has no call head or failed.
+     */
+    fun callScamProbability(window: String): Float? = null
 }
 
 /**
@@ -32,17 +38,37 @@ class OnnxMessageModel(modelFile: File, vocabFile: File, threads: Int = 2) : Mes
         env.createSession(modelFile.absolutePath, opts)
     }
 
+    /** True when the file also has the call-transcript head (model v2, output "call_logits"). */
+    val hasCallHead: Boolean = CALL_OUTPUT in session.outputNames
+
     override fun scamProbability(text: String): Float? = runCatching { score(text) }.getOrNull()
 
+    override fun callScamProbability(window: String): Float? =
+        if (!hasCallHead) null else runCatching { callScore(window) }.getOrNull()
+
+    /**
+     * Scores the end of a call transcript. Past 128 tokens the newest words are kept (after
+     * "<s>Sender: SMS | "), as the call head was trained.
+     */
+    fun callScore(window: String): Float {
+        val all = tokenizer.encode("$PREFIX$window", maxLength = Int.MAX_VALUE)
+        val ids = if (all.size <= UnigramTokenizer.MAX_LENGTH) all else {
+            val head = tokenizer.encode(PREFIX).let { it.copyOf(it.size - 1) }
+            head + all.copyOfRange(all.size - (UnigramTokenizer.MAX_LENGTH - head.size), all.size)
+        }
+        return run(ids, CALL_OUTPUT)
+    }
+
     /** Like [scamProbability], but a failure is thrown, so callers can report why. */
-    fun score(text: String): Float {
-        val ids = tokenizer.encode("$PREFIX$text")
+    fun score(text: String): Float = run(tokenizer.encode("$PREFIX$text"), SMS_OUTPUT)
+
+    private fun run(ids: LongArray, output: String): Float {
         val shape = longArrayOf(1, ids.size.toLong())
         OnnxTensor.createTensor(env, LongBuffer.wrap(ids), shape).use { input ->
             OnnxTensor.createTensor(env, LongBuffer.wrap(LongArray(ids.size) { 1L }), shape).use { mask ->
-                session.run(mapOf("input_ids" to input, "attention_mask" to mask)).use { out ->
+                session.run(mapOf("input_ids" to input, "attention_mask" to mask), setOf(output)).use { out ->
                     @Suppress("UNCHECKED_CAST")
-                    val logits = (out[0].value as Array<FloatArray>)[0]
+                    val logits = (out[output].get().value as Array<FloatArray>)[0]
                     return softmaxScam(logits)
                 }
             }
@@ -53,6 +79,8 @@ class OnnxMessageModel(modelFile: File, vocabFile: File, threads: Int = 2) : Mes
 
     companion object {
         private const val PREFIX = "Sender: SMS | "
+        private const val SMS_OUTPUT = "logits"
+        private const val CALL_OUTPUT = "call_logits"
 
         fun softmaxScam(logits: FloatArray): Float {
             val m = maxOf(logits[0], logits[1])

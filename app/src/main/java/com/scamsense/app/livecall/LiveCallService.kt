@@ -144,6 +144,11 @@ class LiveCallService : Service() {
             if (!SpeechEngines.isAvailable(model) || !WhisperModels.isInstalled(this@LiveCallService, model)) null
             else SpeechEngines.load(this@LiveCallService, model)
         }
+        // The AI model (its call head reads the conversation) also loads while it rings, if downloaded.
+        scope.launch(Dispatchers.IO) {
+            val settings = (application as ScamSenseApplication).container.settingsRepository.ensureLoaded()
+            runCatching { com.scamsense.app.ai.MessageAi.current(this@LiveCallService, settings.messageAi) }
+        }
         // Ringing that is never answered: give up after a while.
         timeoutJob = scope.launch { delay(RING_TIMEOUT_MS); if (!answered) finish() }
     }
@@ -159,7 +164,7 @@ class LiveCallService : Service() {
     private fun beginCapture() {
         scope.launch {
             val settings = (application as ScamSenseApplication).container.settingsRepository.ensureLoaded()
-            monitor = LiveCallMonitor(autoHangUp = settings.liveAutoHangUp)
+            monitor = LiveCallMonitor(analyzer = (application as ScamSenseApplication).container.analyzer, autoHangUp = settings.liveAutoHangUp)
             val model = WhisperModel.byId(settings.liveModel)
             if (!WhisperModels.isInstalled(this@LiveCallService, model) || !SpeechEngines.isAvailable(model)) {
                 notifyStatus("ยังฟังไม่ได้: ไม่มีโมเดลแปลงเสียง", RiskLevel.SUSPICIOUS, false); return@launch

@@ -126,11 +126,18 @@ object MessageAi {
             val ms = android.os.SystemClock.elapsedRealtime() - t0
             _status.value = Status.Ready(probe, ms)
             log("AI message model ready in ${ms}ms, self-test score %.3f".format(probe))
-            val checked = MessageModel { text ->
-                try { model.score(text) } catch (t: Throwable) {
-                    log("AI message model error: ${t.javaClass.simpleName}: ${t.message}")
-                    null
-                }
+            val checked = object : MessageModel {
+                override fun scamProbability(text: String): Float? =
+                    try { model.score(text) } catch (t: Throwable) {
+                        log("AI message model error: ${t.javaClass.simpleName}: ${t.message}")
+                        null
+                    }
+
+                override fun callScamProbability(window: String): Float? =
+                    if (!model.hasCallHead) null else try { model.callScore(window) } catch (t: Throwable) {
+                        log("AI call model error: ${t.javaClass.simpleName}: ${t.message}")
+                        null
+                    }
             }
             session = model
             loaded = checked
