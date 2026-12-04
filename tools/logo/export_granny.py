@@ -64,8 +64,12 @@ def fit(view, size_of_100, cx=56, cy=53):
 # Adaptive icon (108 grid, safe circle r=33): the figure spans ~66 design units.
 vector('ic_launcher_foreground.xml', SHAPES, *fit(108, 64), comment='App icon: ยายแว่นดำ.')
 vector('ic_launcher_monochrome.xml', MONO, *fit(108, 64), comment='Themed (Android 13+) icon.')
-vector('ic_splash.xml', SHAPES, *fit(108, 62), comment='Splash screen icon.')
 vector('ic_brand_mark.xml', SHAPES, 1, 0, 0, view=100, size=100, comment='Logo for in-app use (drawn on the blue tile).')
+# Without the blue tile (loading screen): the white hair gets a soft outline so it shows on a light page.
+HAIR_LINE = '#B9C2D3'
+FACE_ONLY = [(d, fill, HAIR_LINE, 1.6) if fill == HAIR else (d, fill, stroke, sw) for d, fill, stroke, sw in SHAPES]
+vector('ic_splash.xml', FACE_ONLY, *fit(108, 62), comment='Splash screen icon (on the page colour, no tile).')
+vector('ic_brand_face.xml', FACE_ONLY, *fit(100, 94, cx=57, cy=54), view=100, size=100, comment='Logo without its tile (loading screen).')
 vector('ic_stat_logo.xml', MONO, *fit(24, 25), view=24, size=24, comment='Notification icon.')
 
 # ---- SVG (docs, store icon, PNG rendering, Figma)

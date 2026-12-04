@@ -47,13 +47,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.scamsense.app.StartupState
-import com.scamsense.app.ui.components.BrandMark
 import com.scamsense.app.ui.components.glowBackdrop
 import com.scamsense.app.ui.theme.Lime
 
 /**
  * Branded loading screen shown while encrypted data is opened and the detection engine
- * warms up. Continues seamlessly from the system splash (same colour + mark).
+ * warms up. Continues from the system splash: the same page colour and the face without its tile.
  */
 @Composable
 fun LoadingScreen(state: StartupState, modifier: Modifier = Modifier) {
@@ -83,7 +82,12 @@ fun LoadingScreen(state: StartupState, modifier: Modifier = Modifier) {
                         style = Stroke(3.dp.toPx(), cap = StrokeCap.Round),
                     )
                 }
-                BrandMark(size = 150.dp, pulse = breathe)
+                // Just the face, without the icon's blue tile.
+                androidx.compose.foundation.Image(
+                    androidx.compose.ui.res.painterResource(com.scamsense.app.R.drawable.ic_brand_face),
+                    contentDescription = "OnTumMai",
+                    modifier = Modifier.size(168.dp).scale(breathe),
+                )
             }
             Spacer(Modifier.height(28.dp))
             Text("OnTumMai", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.Bold)

@@ -13,5 +13,7 @@
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
         <item name="windowSplashScreenAnimationDuration">300</item>
         <item name="postSplashScreenTheme">@style/Theme.ScamSense</item>
+        <!-- Light page behind the splash: dark status-bar icons. -->
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

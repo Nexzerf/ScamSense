@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- BackgroundDark (Navy950), like the loading screen in dark mode. -->
+    <color name="splash_background">#060D22</color>
+</resources>
