@@ -20,6 +20,7 @@ import com.scamsense.app.R
 import com.scamsense.app.ScamSenseApplication
 import com.scamsense.app.calls.CallNotifications
 import com.scamsense.app.data.withBlocked
+import com.scamsense.app.ui.alert.MessageWarningActivity
 import com.scamsense.core.engine.AnalysisOutcome
 import com.scamsense.core.engine.CheckType
 import com.scamsense.core.engine.RiskLevel
@@ -34,8 +35,11 @@ import kotlinx.coroutines.launch
 /**
  * Checks new SMS / LINE / Messenger / WhatsApp messages as they arrive (from their
  * notifications), on the phone, with the same engine as the manual check. A scam-like
- * message gets a warning notification that opens the full result. Message text is never
- * sent anywhere; only flagged messages are kept, in the encrypted history (if enabled).
+ * message gets a warning notification that opens the full result. A dangerous one (strict
+ * mode, the default) also brings up a full-screen warning, and the messaging app's own
+ * notification is removed so its link cannot be tapped from there; its links are remembered
+ * so [LinkGuard] stops them later. Message text is never sent anywhere; only flagged
+ * messages are kept, in the encrypted history (if enabled).
  */
 class MessageWatchService : NotificationListenerService() {
 
@@ -58,10 +62,10 @@ class MessageWatchService : NotificationListenerService() {
         val from = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val now = System.currentTimeMillis()
         if (!dedupe.firstTime(sbn.packageName, text, now)) return
-        lastCheck = scope.launch { check(app, from, text, now) }
+        lastCheck = scope.launch { check(app, from, text, now, sbn.key) }
     }
 
-    private suspend fun check(app: String, from: String, text: String, now: Long) {
+    private suspend fun check(app: String, from: String, text: String, now: Long, key: String? = null) {
         val container = (application as ScamSenseApplication).container
         val settings = container.settingsRepository.ensureLoaded()
         if (!settings.messageGuard) return
@@ -74,6 +78,10 @@ class MessageWatchService : NotificationListenerService() {
         val saved = r.copy(summary = "ข้อความจาก $who: ${r.summary}", analyzedAt = now)
         if (settings.saveHistory) container.historyRepository.add(saved)
         val dangerous = r.level == RiskLevel.DANGEROUS
+        FlaggedLinks.add(this, r.extractedUrls, dangerous, who, now)
+        val strict = dangerous && settings.strictMessageGuard
+        // The messaging app's own notification would let the link be tapped: take it away.
+        val hidden = strict && key != null && runCatching { cancelNotification(key); true }.getOrDefault(false)
         if (dangerous) {
             ProtectionStats.record(this, ProtectionStats.Event.DANGEROUS_MESSAGE, now)
             // "Call us back on 08x…": block calling those numbers (official numbers are kept out).
@@ -84,10 +92,16 @@ class MessageWatchService : NotificationListenerService() {
             TransferGuard.onRisk(this, RiskWindow(now, now + RiskWindow.DANGEROUS_MS, who, true, RiskWindow.Source.MESSAGE, r.matchedScamType),
                 settings.transferGuard)
         }
-        warn(saved, who, text, settings.saveHistory)
+        val fullScreen = if (strict) {
+            MessageWarningActivity.intent(this, MessageWarningActivity.Mode.MESSAGE, who, r.matchedScamType, now, hidden, settings.saveHistory)
+        } else null
+        val shown = fullScreen != null && com.scamsense.app.livecall.ScamAlert.canShowOnTop(this) &&
+            runCatching { startActivity(fullScreen); true }.getOrDefault(false)
+        warn(saved, who, text, settings.saveHistory, if (shown) null else fullScreen)
     }
 
-    private fun warn(r: RiskResult, who: String, text: String, inHistory: Boolean) {
+    /** [fullScreen]: shown from the notification when it could not be opened directly. */
+    private fun warn(r: RiskResult, who: String, text: String, inHistory: Boolean, fullScreen: Intent? = null) {
         if (!CallNotifications.canPost(this)) return
         ensureChannel(this)
         val dangerous = r.level == RiskLevel.DANGEROUS
@@ -112,6 +126,10 @@ class MessageWatchService : NotificationListenerService() {
             .setColor(if (dangerous) 0xFFC81E1E.toInt() else 0xFFB45309.toInt())
             .setContentIntent(pi)
             .setAutoCancel(true)
+            .apply {
+                if (fullScreen != null) setFullScreenIntent(PendingIntent.getActivity(this@MessageWatchService, 7000 + (r.analyzedAt % 1000).toInt(),
+                    fullScreen, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), true)
+            }
             .build()
         runCatching { getSystemService(NotificationManager::class.java)?.notify(6000 + (r.analyzedAt % 1000).toInt(), notification) }
     }

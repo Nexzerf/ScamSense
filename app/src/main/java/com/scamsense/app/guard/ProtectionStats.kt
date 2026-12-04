@@ -19,6 +19,7 @@ object ProtectionStats {
         TRANSFER_WARNING("เตือนก่อนเปิดแอปธนาคาร"),
         RISKY_APP("แอปเสี่ยงในเครื่อง"),
         MANUAL_DANGER("ตรวจแล้วพบอันตราย"),
+        LINK_BLOCKED("ขวางลิงก์อันตรายก่อนเปิด"),
     }
 
     private const val PREFS = "protection_stats"

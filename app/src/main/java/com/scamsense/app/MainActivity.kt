@@ -49,6 +49,8 @@ class MainActivity : ComponentActivity() {
             Thread { runCatching { com.scamsense.app.livecall.SpeechModel.removeLegacy(applicationContext) } }.start()
             // A scam-like call ended while the transfer guard could not start from the background.
             com.scamsense.app.guard.TransferGuard.resumeIfNeeded(this, viewModel.settings.value.transferGuard)
+            // Another browser was chosen as default: link checking is off, hide the link opener again.
+            com.scamsense.app.guard.LinkGuard.disableIfNotDefault(this)
             // Background check for risky apps (and the weekly caregiver summary).
             com.scamsense.app.guard.DailyCheckJob.schedule(this)
         }

@@ -19,6 +19,7 @@ import com.scamsense.app.R
 import com.scamsense.app.ScamSenseApplication
 import com.scamsense.app.livecall.CaregiverAlert
 import com.scamsense.app.livecall.ScamAlert
+import com.scamsense.app.ui.alert.MessageWarningActivity
 import com.scamsense.app.ui.alert.TransferWarningActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -35,7 +36,8 @@ import java.util.Locale
 /**
  * Runs only while a [RiskWindow] is open (at most ~30 minutes after a suspicious call),
  * with a visible notification. Every 1.5 s it asks Usage stats which app came to the front;
- * a banking app brings up [TransferWarningActivity]. Nothing is recorded or sent anywhere.
+ * a banking app brings up [TransferWarningActivity], a browser soon after a dangerous message
+ * with a link brings up [MessageWarningActivity]. Nothing is recorded or sent anywhere.
  */
 class TransferGuardService : Service() {
 
@@ -134,12 +136,45 @@ class TransferGuardService : Service() {
         val pkg = front ?: return
         lastSeen = frontAt
         if (pkg == packageName) return
+        if (pkg in browsers) { checkBrowser(now, frontAt); return }
         val label = label(pkg)
         if (!BankApps.isBankApp(pkg, label)) return
         val w = RiskWindows.current(this, now)
         if (!TransferGuardPolicy.shouldWarn(now, w, RiskWindows.snoozedUntil(this), lastWarnAt, lastWarnPackage, pkg)) return
         lastWarnAt = now; lastWarnPackage = pkg
         warn(w!!, label.ifBlank { pkg }, now)
+    }
+
+    private val browsers by lazy { runCatching { LinkGuard.browsers(this).toSet() }.getOrDefault(emptySet()) }
+    private var lastBrowserWarnAt = 0L
+
+    /**
+     * A browser came to the front after a dangerous message with a link: the link may just have
+     * been tapped. Not needed when link checking is on (every link was checked on the way in).
+     */
+    private fun checkBrowser(now: Long, frontAt: Long) {
+        val msg = FlaggedLinks.latestDangerous(this, LinkGuardPolicy.BROWSER_WINDOW_MS, now) ?: return
+        if (frontAt < msg.at) return
+        if (!LinkGuardPolicy.shouldWarnBrowser(now, msg.at, MessageWarningActivity.browserSnoozedUntil(this), lastBrowserWarnAt,
+                LinkGuard.isActive(this))) return
+        lastBrowserWarnAt = now
+        val intent = MessageWarningActivity.intent(this, MessageWarningActivity.Mode.BROWSER, msg.from,
+            RiskWindows.current(this, now)?.scamType, msg.at, hidden = false, inHistory = false)
+        val shown = ScamAlert.canShowOnTop(this) && runCatching { startActivity(intent); true }.getOrDefault(false)
+        if (!shown) {
+            val pi = PendingIntent.getActivity(this, 33, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            notify(NotificationCompat.Builder(this, ALERT_CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_logo)
+                .setContentTitle("ระวัง! อย่ากรอกข้อมูลบนหน้าเว็บ")
+                .setContentText("คุณเพิ่งได้รับข้อความหลอกลวง ถ้ากดลิงก์จากข้อความนั้น อย่ากรอกรหัสหรือ OTP")
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setColor(0xFFC81E1E.toInt())
+                .setContentIntent(pi)
+                .setFullScreenIntent(pi, true)
+                .setAutoCancel(true)
+                .build(), BROWSER_ALERT_ID)
+        }
     }
 
     private suspend fun warn(w: RiskWindow, appLabel: String, now: Long) {
@@ -215,6 +250,7 @@ class TransferGuardService : Service() {
         private const val ALERT_CHANNEL = "transfer_alert"
         private const val NOTIFICATION_ID = 4201
         private const val ALERT_ID = 4202
+        private const val BROWSER_ALERT_ID = 4203
         private const val POLL_MS = 1_500L
         private const val LOOK_BACK_MS = 5 * 60_000L
 

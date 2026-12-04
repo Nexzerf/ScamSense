@@ -58,6 +58,8 @@ data class AppSettings(
     val transferGuard: Boolean = true,
     /** Check incoming SMS / chat messages from their notifications (needs notification access). */
     val messageGuard: Boolean = true,
+    /** Dangerous message: full-screen warning, and the messaging app's own notification is hidden. */
+    val strictMessageGuard: Boolean = true,
     /** One SMS a week to the caregiver: what OnTumMai caught. */
     val weeklySummary: Boolean = true,
     /** Stop the user calling back a number OnTumMai knows is a scammer (call-redirection role). */
@@ -127,6 +129,7 @@ class SettingsRepository(private val store: BlobStore) {
         .put("liveModel", s.liveModel)
         .put("transferGuard", s.transferGuard)
         .put("messageGuard", s.messageGuard)
+        .put("strictMessageGuard", s.strictMessageGuard)
         .put("weeklySummary", s.weeklySummary)
         .put("blockCallBack", s.blockCallBack)
         .put("autoBlockScamNumbers", s.autoBlockScamNumbers)
@@ -159,6 +162,7 @@ class SettingsRepository(private val store: BlobStore) {
             liveModel = o.optString("liveModel", "thai").take(20),
             transferGuard = o.optBoolean("transferGuard", true),
             messageGuard = o.optBoolean("messageGuard", true),
+            strictMessageGuard = o.optBoolean("strictMessageGuard", true),
             weeklySummary = o.optBoolean("weeklySummary", true),
             blockCallBack = o.optBoolean("blockCallBack", true),
             autoBlockScamNumbers = o.optBoolean("autoBlockScamNumbers", true),

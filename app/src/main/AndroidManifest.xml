@@ -140,6 +140,38 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:theme="@style/Theme.ScamSense" />
 
+        <!-- Full-screen warning for a scam message (or a browser opened right after one). -->
+        <activity
+            android:name=".ui.alert.MessageWarningActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.scamsense.app.message"
+            android:excludeFromRecents="true"
+            android:showWhenLocked="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:theme="@style/Theme.ScamSense" />
+
+        <!-- Link checking: the phone's link opener once the family turns it on (disabled until
+             then, so OnTumMai never shows up in an "open with" chooser). Safe links go straight
+             on to the real browser; the window is transparent so nothing flashes. -->
+        <activity
+            android:name=".ui.alert.LinkCheckActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:label="@string/link_check_label"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:theme="@style/Theme.ScamSense.Translucent">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".guard.TransferGuardService"
             android:exported="false"

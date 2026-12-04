@@ -28,6 +28,7 @@ object WeeklySummary {
         ProtectionStats.Event.TRANSFER_WARNING to "เตือนก่อนโอนเงิน",
         ProtectionStats.Event.RISKY_APP to "แอปเสี่ยง",
         ProtectionStats.Event.MANUAL_DANGER to "ตรวจเองแล้วพบอันตราย",
+        ProtectionStats.Event.LINK_BLOCKED to "ขวางลิงก์อันตราย",
     )
 
     /** The SMS text. Pure. */

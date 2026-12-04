@@ -55,6 +55,7 @@ class MessageGuardTest {
 
     @Test fun scamSmsNotificationIsCheckedAndSavedToHistory() {
         val app = ApplicationProvider.getApplicationContext<ScamSenseApplication>()
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val service = Robolectric.setupService(MessageWatchService::class.java)
         val text = "แจ้งเตือน! บัญชีของท่านถูกระงับ กรุณายืนยันตัวตนภายใน 24 ชม. ที่ http://kbank-verify.xyz/login พร้อมกรอกรหัส OTP"
         val n = NotificationCompat.Builder(app, "x")
@@ -71,6 +72,13 @@ class MessageGuardTest {
         val saved = history.value.firstOrNull { it.summary.startsWith("ข้อความจาก ข้อความ · KBank") }
         assertTrue("not saved: ${history.value.map { it.summary }}", saved != null)
         assertEquals(com.scamsense.core.engine.RiskLevel.DANGEROUS, saved!!.level)
+        // Its link is remembered, so link checking stops it whatever it looks like.
+        val flagged = FlaggedLinks.find(app, "https://kbank-verify.xyz/login")
+        assertTrue("flagged: $flagged urls=${saved.extractedUrls}", flagged != null && flagged.dangerous)
+        // Strict mode: no "draw over apps" here, so the warning notification carries a full-screen intent.
+        val nm = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        val warning = nm.allNotifications.firstOrNull { it.extras.getCharSequence(Notification.EXTRA_TITLE)?.startsWith("อันตราย!") == true }
+        assertTrue("notifications: ${nm.allNotifications.map { it.extras.getCharSequence(Notification.EXTRA_TITLE) }}", warning != null && warning.fullScreenIntent != null)
     }
 
     @Test fun ordinaryChatIsNotSaved() {

@@ -3,4 +3,5 @@
     <string name="app_name" translatable="false">OnTumMai</string>
     <string name="share_label">ตรวจด้วย OnTumMai</string>
     <string name="process_text_label">ตรวจด้วย OnTumMai</string>
+    <string name="link_check_label">OnTumMai ตรวจลิงก์</string>
 </resources>
