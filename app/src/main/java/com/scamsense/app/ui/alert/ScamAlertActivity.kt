@@ -135,6 +135,16 @@ class ScamAlertActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        ScamAlert.setOnScreen(true)
+    }
+
+    override fun onPause() {
+        ScamAlert.setOnScreen(false)
+        super.onPause()
+    }
+
     @Deprecated("Back closes the warning, like the close button")
     @Suppress("DEPRECATION")
     override fun onBackPressed() {

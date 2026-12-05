@@ -95,6 +95,8 @@ class LiveCallService : Service() {
     /** Timing of this call, written to the diagnostics log when it ends. */
     private var stats: LiveCallStats? = null
     private var statsModel = ""
+    /** What the caller says, floating over the call screen (null when turned off or not allowed). */
+    @Volatile private var caption: CaptionOverlay? = null
 
     /** A finished utterance and when the speaker stopped (for the "behind the caller" timing). */
     private class Utterance(val pcm: FloatArray, val endedAt: Long)
@@ -160,6 +162,12 @@ class LiveCallService : Service() {
         scope.launch {
             val settings = (application as ScamSenseApplication).container.settingsRepository.ensureLoaded()
             monitor = LiveCallMonitor(analyzer = (application as ScamSenseApplication).container.analyzer, autoHangUp = settings.liveAutoHangUp)
+            if (settings.liveCaptions && ScamAlert.canShowOnTop(this@LiveCallService) && !finished) {
+                val c = CaptionOverlay(this@LiveCallService)
+                caption = c
+                launch { ScamAlert.onScreen.collect { c.alertOnScreen(it) } }
+                if (finished) { c.remove(); caption = null } // the call ended meanwhile
+            }
             if (!SpeechModel.isInstalled(this@LiveCallService) || !SpeechModel.isAvailable) {
                 notifyStatus("ยังฟังไม่ได้: ไม่มีโมเดลแปลงเสียง", RiskLevel.SUSPICIOUS, false); return@launch
             }
@@ -260,12 +268,12 @@ class LiveCallService : Service() {
                             val text = w.transcribe(com.scamsense.core.live.AudioLevel.normalize(pcm))
                             val now = System.currentTimeMillis()
                             callStats.decoded(batch.size, now - t0, now - got.endedAt)
-                            if (text.isNotBlank()) handle(monitor.onTranscript(text), text, callStats)
+                            if (text.isNotBlank()) { caption?.line(text); handle(monitor.onTranscript(text), text, callStats) }
                         }
                         is FloatArray -> {
                             val text = w.transcribe(com.scamsense.core.live.AudioLevel.normalize(got))
                             callStats.partial()
-                            if (text.isNotBlank()) handle(monitor.onPartial(text), text, callStats)
+                            if (text.isNotBlank()) { caption?.partial(text); handle(monitor.onPartial(text), text, callStats) }
                         }
                         else -> break // no more speech: the call ended
                     }
@@ -339,11 +347,13 @@ class LiveCallService : Service() {
         when (u.action) {
             LiveCallMonitor.Action.NONE -> Unit
             LiveCallMonitor.Action.CAUTION -> {
+                caption?.level(RiskLevel.SUSPICIOUS)
                 openRiskWindow(r, dangerous = false)
                 vibrate(longArrayOf(0, 200, 150, 200))
                 notifyStatus("ระวัง สายนี้น่าสงสัย: $why", RiskLevel.SUSPICIOUS, withActions = true)
             }
             LiveCallMonitor.Action.WARN -> {
+                caption?.level(RiskLevel.DANGEROUS)
                 openRiskWindow(r, dangerous = true)
                 vibrate(longArrayOf(0, 500, 200, 500, 200, 500))
                 speak("คำเตือนจากแอป โอนทำไม สายนี้อาจเป็นมิจฉาชีพ อย่าโอนเงิน และอย่าบอกรหัสใด ๆ")
@@ -352,6 +362,7 @@ class LiveCallService : Service() {
             }
             LiveCallMonitor.Action.HANG_UP -> {
                 if (hangUpJob != null) return // already counting down
+                caption?.level(RiskLevel.DANGEROUS)
                 openRiskWindow(r, dangerous = true)
                 vibrate(longArrayOf(0, 800, 200, 800))
                 speak("แอป โอนทำไม พบมิจฉาชีพ กำลังวางสายให้")
@@ -440,6 +451,7 @@ class LiveCallService : Service() {
             finished = true
             audio
         }
+        caption?.remove(); caption = null
         // The warning stays up after the call (with "call your family" buttons) until closed.
         ScamAlert.update {
             if (it.phase == ScamAlert.Phase.WARNING || it.phase == ScamAlert.Phase.COUNTDOWN) it.copy(phase = ScamAlert.Phase.CALL_ENDED) else it
@@ -593,6 +605,7 @@ class LiveCallService : Service() {
     override fun onDestroy() {
         preload?.let { p -> if (p.isCompleted && !p.isCancelled) runCatching { p.getCompleted()?.close() } else p.cancel() }
         preload = null
+        caption?.remove(); caption = null
         unregisterCallState()
         tts?.shutdown()
         runCatching { audio?.close() }

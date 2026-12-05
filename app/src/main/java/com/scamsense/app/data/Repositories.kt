@@ -52,6 +52,8 @@ data class AppSettings(
     // ---- Live in-call listening (Shizuku + on-device speech recognition) ----
     val liveGuardEnabled: Boolean = false,
     val liveAutoHangUp: Boolean = true,
+    /** Floating caption of what the caller says, over the call screen (memory only, never saved). */
+    val liveCaptions: Boolean = true,
     /** Always the Thai Zipformer ([com.scamsense.app.livecall.SpeechModel]); kept so older settings files still load. */
     val liveModel: String = "zipformer",
     // ---- After a scam-like call: warn when a banking app is opened (needs Usage access)
@@ -126,6 +128,7 @@ class SettingsRepository(private val store: BlobStore) {
         .put("sendUnknownToAssistant", s.sendUnknownToAssistant)
         .put("liveGuardEnabled", s.liveGuardEnabled)
         .put("liveAutoHangUp", s.liveAutoHangUp)
+        .put("liveCaptions", s.liveCaptions)
         .put("liveModel", s.liveModel)
         .put("transferGuard", s.transferGuard)
         .put("messageGuard", s.messageGuard)
@@ -159,6 +162,7 @@ class SettingsRepository(private val store: BlobStore) {
             sendUnknownToAssistant = o.optBoolean("sendUnknownToAssistant", true),
             liveGuardEnabled = o.optBoolean("liveGuardEnabled", false),
             liveAutoHangUp = o.optBoolean("liveAutoHangUp", true),
+            liveCaptions = o.optBoolean("liveCaptions", true),
             liveModel = o.optString("liveModel", "thai").take(20),
             transferGuard = o.optBoolean("transferGuard", true),
             messageGuard = o.optBoolean("messageGuard", true),

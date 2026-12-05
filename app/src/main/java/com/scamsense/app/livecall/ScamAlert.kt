@@ -57,6 +57,12 @@ object ScamAlert {
 
     fun dismiss() { _state.value = null }
 
+    private val _onScreen = MutableStateFlow(false)
+    /** True while [ScamAlertActivity] is in front (the in-call caption steps aside meanwhile). */
+    val onScreen: StateFlow<Boolean> = _onScreen.asStateFlow()
+
+    fun setOnScreen(showing: Boolean) { _onScreen.value = showing }
+
     /** "Display over other apps": lets the warning open on top of the call screen. */
     fun canShowOnTop(context: Context): Boolean =
         Settings.canDrawOverlays(context)

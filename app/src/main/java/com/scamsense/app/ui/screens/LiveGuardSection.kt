@@ -271,6 +271,8 @@ fun LiveGuardSection(
             ) { v -> onUpdate { it.copy(liveGuardEnabled = v) } }
             Toggle("วางสายอัตโนมัติ", "เมื่อแน่ใจว่าเป็นมิจฉาชีพ (แตะยกเลิกได้)",
                 settings.liveAutoHangUp, enabled = true) { v -> onUpdate { it.copy(liveAutoHangUp = v) } }
+            Toggle("แสดงคำพูดปลายสายบนจอ", "ข้อความลอยบนหน้าจอโทร ถอดจากเสียงจึงอาจผิดบ้าง ไม่บันทึกเก็บ",
+                settings.liveCaptions, enabled = true) { v -> onUpdate { it.copy(liveCaptions = v) } }
         }
     }
 }
