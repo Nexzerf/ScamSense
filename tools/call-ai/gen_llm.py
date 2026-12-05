@@ -1,7 +1,9 @@
-"""Write Thai phone-call dialogues with a local LLM (Pathumma ThaiLLM 8B, Apache-2.0, through a
-llama.cpp server) for each scenario in llm_families.py. The scammer's first request for money,
+"""Write Thai phone-call dialogues with a local LLM (Pathumma ThaiLLM 8B or Qwen3-8B, both Apache-2.0,
+through a llama.cpp server) for each scenario in llm_families.py. The scammer's first request for money,
 codes, an app or personal data is marked with [!] so windows before it count as not-yet-scam.
-usage: gen_llm.py out.jsonl n_rounds [server_url] [parallel]"""
+usage: gen_llm.py out.jsonl n_rounds [server_url] [parallel]
+env: EXTRA_SCENARIOS=file.json (see main), ONLY_EXTRA=1 to write only those, LLM_SOURCE=name for the
+'source' field (default pathumma-8b)."""
 import json, random, re, sys, threading, urllib.request, os
 from concurrent.futures import ThreadPoolExecutor
 from llm_families import SCAM, NORMAL, WEIGHT
@@ -62,15 +64,17 @@ def main(out, rounds):
     lock = threading.Lock(); f = open(out, 'a', encoding='utf-8')
     done = sum(1 for _ in open(out, encoding='utf-8')) if os.path.exists(out) else 0
     # Optional extra scenarios, JSON {key: description} (scam, every other round) or
-    # {key: {"desc": ..., "label": "scam"|"normal", "rounds": "even"|"first"}}.
+    # {key: {"desc": ..., "label": "scam"|"normal", "rounds": "all"|"even"|"first"}}.
     extra = json.load(open(os.environ['EXTRA_SCENARIOS'], encoding='utf-8')) if os.environ.get('EXTRA_SCENARIOS') else {}
     extra = {k: v if isinstance(v, dict) else {'desc': v, 'label': 'scam', 'rounds': 'even'} for k, v in extra.items()}
+    only_extra = os.environ.get('ONLY_EXTRA') == '1'
+    source = os.environ.get('LLM_SOURCE', 'pathumma-8b')
     jobs = []
     for k in range(rounds):  # round by round, so a partial run still covers every scenario
-        rj = [(k, j, label, fam, desc) for label, fams in (('scam', SCAM), ('normal', NORMAL))
-              for fam, desc in fams.items() for j in range(WEIGHT.get(fam, 1))]
+        rj = [] if only_extra else [(k, j, label, fam, desc) for label, fams in (('scam', SCAM), ('normal', NORMAL))
+                                    for fam, desc in fams.items() for j in range(WEIGHT.get(fam, 1))]
         rj += [(k, 0, v['label'], fam, v['desc']) for fam, v in extra.items()
-               if (v['rounds'] == 'even' and k % 2 == 0) or (v['rounds'] == 'first' and k == 0)]
+               if v['rounds'] == 'all' or (v['rounds'] == 'even' and k % 2 == 0) or (v['rounds'] == 'first' and k == 0)]
         random.Random(k).shuffle(rj); jobs += rj
     def run(i):
         k, j, label, fam, desc = jobs[i]
@@ -82,7 +86,7 @@ def main(out, rounds):
         lines, spk, tags = p
         with lock:
             f.write(json.dumps(dict(family=fam, label=label, round=k, lines=lines, speakers=spk, tags=tags,
-                                    source='pathumma-8b'), ensure_ascii=False) + '\n'); f.flush()
+                                    source=source), ensure_ascii=False) + '\n'); f.flush()
             print(i, fam, label, len(lines), flush=True)
     with ThreadPoolExecutor(PAR) as ex: list(ex.map(run, range(done, len(jobs))))
 
