@@ -194,6 +194,7 @@ def rewrite_problem(orig, new):
     if len(new) != len(orig): return 'line_count'
     if any(thai_ratio(t) < 0.5 for t in new): return 'not_thai'
     if len(set(new)) < len(new): return 'repeated'
+    if any(BAD_TEXT.search(b) and not BAD_TEXT.search(a) for a, b in zip(orig, new)): return 'markup'
     # the rewrite must keep every request (or its absence) where it was: the label depends on it
     if any(asks(a) != asks(b) or asks(a, ASK_MONEY) != asks(b, ASK_MONEY) for a, b in zip(orig, new)): return 'changed_requests'
     sim = [SequenceMatcher(None, a, b).ratio() for a, b in zip(orig, new)]
@@ -222,8 +223,11 @@ def check(d):
     rv = d.get('review')
     if rv is None: flags.append('review:missing')
     elif rv['verdict'] == 'reject': reasons.append('review:reject')
-    elif not rv['plausible'] or not rv['context_ok']: reasons.append('review:implausible')
+    elif not rv['context_ok']: reasons.append('review:context')
+    elif not rv['plausible'] and rv['issues']: reasons.append('review:implausible')
     elif rv['naturalness'] <= 2: reasons.append('review:unnatural')
+    if rv and not rv['plausible'] and not rv['issues'] and rv['verdict'] != 'reject':
+        flags.append('review:implausible_no_reason')  # Pathumma often says this with no issue named
     orig = [norm(l['text']) for l in lines]
     texts = orig
     if rv:
@@ -253,7 +257,10 @@ def check(d):
         if first >= 0: reasons.append('label:normal_with_request_line')
         if any(s == 'A' and asks(t) for s, t in zip(spk, texts)): reasons.append('label:normal_caller_asks')
         if a_asks: flags.append('label:normal_asks_transfer')
-        if req & SCAM_REQUESTS - {'money_transfer'}: reasons.append('label:normal_scam_request_annotated')
+        if req & SCAM_REQUESTS - {'money_transfer'}:
+            # the text was checked above; a request named only in the annotation is an annotation slip
+            d['annotation']['requests'] = sorted(req - (SCAM_REQUESTS - {'money_transfer'})) or ['none']
+            flags.append('label:normal_requests_cleared')
         if set(d['annotation']['tactics']) - {'none', 'trust_building'}: flags.append('label:normal_with_tactics')
     else:
         if not 0 <= first < len(texts) or spk[first] != 'A':
