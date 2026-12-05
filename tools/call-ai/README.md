@@ -26,3 +26,25 @@ Face), and for `asr.py` also `sherpa/model/sherpa-onnx-zipformer-thai-2024-06-20
    scores for the Kotlin parity test (`AiModelParityTest`, run with `-PaiModel=<dir>`).
 
 `baseline.py`: the original SMS model on call windows, for comparison.
+
+## Round 3 tools
+
+* `gen_llm.py out.jsonl rounds [url] [parallel]`: dialogues from a local LLM (llama.cpp server) for
+  each scenario in `llm_families.py`. `ONLY_EXTRA=1 EXTRA_SCENARIOS=hard_negatives.json` writes only
+  the given scenarios.
+* `llm_pipeline.py`: three stages for new synthetic calls.
+  1. `gen`: Qwen3-8B writes the scenario, the dialogue, the first line where the caller asks for
+     money, codes, an app or data, and an annotation (tactics, requests, summary). The output is
+     JSON, constrained by a schema.
+  2. `review`: Pathumma 8B scores naturalness, context and plausibility, then rewrites each line
+     into spoken Thai. It answers one key per line (`1A`, `2B`, ...), so lines cannot be merged.
+  3. `validate`: Python rules.
+     * Schema and format: line count, first speaker, markup, Thai text, repeated lines.
+     * Label consistency: a normal call never asks for OTP, a link or an app, and the scam part
+       starts at the first caller line that asks.
+     * Exact and near-duplicates, also against older files.
+     * PII masking: phone, ID card, account, email and LINE ID.
+     * `stats.json`.
+     A rewrite is used only if it keeps every request where it was. Otherwise the stage-1 lines
+     stay. In tests, 2 of 4 rewrites were dropped because lines collapsed or a request vanished.
+* `hard_negatives.json`: normal calls that sound like scams. None of them copy a held-out family.
