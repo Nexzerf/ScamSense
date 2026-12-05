@@ -45,6 +45,11 @@ class CaptionOverlay(context: Context) {
     private var level = RiskLevel.SAFE
     private var collapsed = false
     private var closed = false
+    /** The user pressed "ปิด" on this call; the notification then offers to bring the card back. */
+    @Volatile var closedByUser = false
+        private set
+    /** Called on the main thread after the user closes the card. */
+    var onUserClosed: (() -> Unit)? = null
     private var alertOnScreen = false
 
     fun line(text: String) = main.post { caption.onLine(text); render() }
@@ -57,6 +62,11 @@ class CaptionOverlay(context: Context) {
     fun alertOnScreen(showing: Boolean) = main.post { alertOnScreen = showing; render() }
 
     fun remove() = main.post { closed = true; detach() }
+
+    /** Brings back a card the user closed during this call (from the notification). */
+    fun reopen() = main.post {
+        if (closedByUser) { closedByUser = false; closed = false; collapsed = false; render() }
+    }
 
     // ------------------------------------------------------------------ view
 
@@ -106,7 +116,7 @@ class CaptionOverlay(context: Context) {
         head.addView(t, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         val small = button("ย่อ") { collapsed = !collapsed; render() }
         head.addView(small)
-        head.addView(button("ปิด") { closed = true; detach() })
+        head.addView(button("ปิด") { closed = true; closedByUser = true; detach(); onUserClosed?.invoke() })
         val b = TextView(context).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
             setTextColor(TEXT)
