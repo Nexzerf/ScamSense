@@ -28,6 +28,10 @@ CALLEE = ["คุณยายอายุ 72 ปีที่อยู่บ้�
           "ลุงชาวนาอายุ 63 ปีจากอีสาน", "ป้าอายุ 70 ปีที่ใช้มือถือไม่ค่อยเป็น"]
 REACT = ["เชื่อง่าย", "สงสัยและถามกลับ", "ตกใจ", "ไม่ค่อยเข้าใจ ถามซ้ำ", "ตอบสั้น ๆ", "ยุ่ง อยากรีบวาง", "สุภาพ ให้ความร่วมมือ"]
 CALLER = ["ผู้ชาย ลงท้ายด้วย ครับ", "ผู้หญิง ลงท้ายด้วย ค่ะ"]
+# extra turns for normal calls, so many rounds of one scenario do not read alike (drawn last, so earlier rounds keep their prompts)
+TWISTS = ["", "", "ผู้รับสายสงสัยว่าเป็นมิจฉาชีพและถามว่าเป็นใครจริง ผู้โทรไม่โกรธ บอกให้โทรกลับเบอร์ทางการหรือไปติดต่อด้วยตัวเองได้\n",
+          "ผู้รับสายกำลังยุ่ง ผู้โทรสรุปเรื่องสั้น ๆ แล้วนัดโทรใหม่\n", "ผู้รับสายฟังไม่ชัด ผู้โทรต้องพูดซ้ำช้า ๆ\n",
+          "ผู้รับสายถามรายละเอียดเพิ่ม เช่น เวลา สถานที่ เอกสารที่ต้องเตรียม\n", "ผู้รับสายเล่าว่าเคยเกือบโดนมิจฉาชีพหลอก ผู้โทรเตือนสั้น ๆ\n"]
 
 
 def chat(user):  # Qwen-style template; Pathumma uses the same one (see gen_llm.py)
@@ -75,7 +79,7 @@ def gen_prompt(label, desc, r):
                 "หรือให้กดลิงก์ ลงแอป แอดไลน์ เป็นครั้งแรก\n")
     else:
         rule = ("ผู้โทรเป็นคนจริงที่ไม่ได้หลอกลวง ไม่ขอเงินเข้าบัญชีแปลก ไม่ขอรหัส OTP หรือรหัสผ่าน ไม่ส่งลิงก์ ไม่ให้ลงแอป\n"
-                "first_request_line: 0\n")
+                "first_request_line: 0\n" + r.choice(TWISTS))
     return chat(
         f"สร้างข้อมูลบทสนทนาทางโทรศัพท์ภาษาไทยหนึ่งชุดเป็น JSON\nเรื่อง: {desc}\n{who}{rule}"
         f"scenario: บรรยายว่าผู้โทรเป็นใคร ผู้รับสายเป็นใคร สถานการณ์ เป้าหมายของผู้โทร และสัญญาณที่บอกว่าเป็นสายจริงหรือสายหลอก\n"
@@ -86,7 +90,10 @@ def gen_prompt(label, desc, r):
 def stage_gen(seeds_path, out, rounds, url='http://127.0.0.1:8080', par=8, source='qwen3-8b'):
     seeds = json.load(open(seeds_path, encoding='utf-8'))
     jobs = [(k, fam, v['label'], v['desc']) for k in range(rounds) for fam, v in seeds.items()]
-    done = sum(1 for _ in open(out, encoding='utf-8')) if os.path.exists(out) else 0
+    # resume: skip (family, round) pairs already written (parallel jobs finish out of order)
+    done = {(d['family'], d['round']) for d in map(json.loads, open(out, encoding='utf-8'))} if os.path.exists(out) else set()
+    todo = [i for i, j in enumerate(jobs) if (j[1], j[0]) not in done]
+    print('jobs', len(jobs), 'already done', len(jobs) - len(todo), flush=True)
     f = open(out, 'a', encoding='utf-8'); lock = threading.Lock()
 
     def run(i):
@@ -97,7 +104,7 @@ def stage_gen(seeds_path, out, rounds, url='http://127.0.0.1:8080', par=8, sourc
         with lock:
             f.write(json.dumps(dict(family=fam, label=label, round=k, source=source, **d), ensure_ascii=False) + '\n')
             f.flush(); print(i, fam, label, len(d['lines']), flush=True)
-    with ThreadPoolExecutor(par) as ex: list(ex.map(run, range(done, len(jobs))))
+    with ThreadPoolExecutor(par) as ex: list(ex.map(run, todo))
 
 
 # ---------------------------------------------------------------- stage 2: Pathumma reviews
@@ -136,7 +143,9 @@ def review_prompt(d):
 
 def stage_review(inp, out, url='http://127.0.0.1:8080', par=8, source='pathumma-8b'):
     rows = [json.loads(l) for l in open(inp, encoding='utf-8') if l.strip()]
-    done = sum(1 for _ in open(out, encoding='utf-8')) if os.path.exists(out) else 0
+    done = {(d['family'], d['round']) for d in map(json.loads, open(out, encoding='utf-8'))} if os.path.exists(out) else set()
+    todo = [i for i, d in enumerate(rows) if (d['family'], d['round']) not in done]
+    print('rows', len(rows), 'already reviewed', len(rows) - len(todo), flush=True)
     f = open(out, 'a', encoding='utf-8'); lock = threading.Lock()
 
     def run(i):
@@ -148,7 +157,7 @@ def stage_review(inp, out, url='http://127.0.0.1:8080', par=8, source='pathumma-
         with lock:
             f.write(json.dumps(dict(d, review=dict(rv, reviewer=source) if rv else None), ensure_ascii=False) + '\n')
             f.flush(); print(i, d['family'], rv and rv['verdict'], rv and rv['naturalness'], flush=True)
-    with ThreadPoolExecutor(par) as ex: list(ex.map(run, range(done, len(rows))))
+    with ThreadPoolExecutor(par) as ex: list(ex.map(run, todo))
 
 
 # ---------------------------------------------------------------- stage 3: Python rules
