@@ -29,6 +29,8 @@ class LiveCallMonitor(
     private val confirmations: Int = 2,
     /** Caution as soon as the caller claims to be an official body (calls from unknown numbers). */
     private val earlyCaution: Boolean = true,
+    /** A score this high hangs up without waiting for the next utterance (null: always wait). */
+    private val instantHangUpScore: Int? = null,
 ) {
     enum class Action { NONE, CAUTION, WARN, HANG_UP }
 
@@ -51,7 +53,8 @@ class LiveCallMonitor(
         lastResult = result
         val dangerous = result.level == RiskLevel.DANGEROUS
         dangerStreak = if (dangerous) dangerStreak + 1 else 0
-        return escalate(decide(result, dangerStreak >= confirmations), result)
+        val sure = instantHangUpScore != null && dangerous && result.score >= instantHangUpScore
+        return escalate(decide(result, dangerStreak >= confirmations || sure), result)
     }
 
     /**
