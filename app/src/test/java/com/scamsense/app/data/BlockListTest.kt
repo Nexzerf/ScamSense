@@ -62,4 +62,49 @@ class BlockListTest {
         assertEquals(calls, BlockedCallLog.decode(BlockedCallLog.encode(calls)))
         assertEquals(2, BlockedCallLog.countFor(calls, "081-234-5678"))
     }
+
+    // ---------------------------------------------------------------- blocked message senders
+
+    @Test fun senderKeyIgnoresSpellingButNotTheApp() {
+        assertEquals(SenderBlock.key("ข้อความ", "081-234-5678"), SenderBlock.key("ข้อความ", "+66 81 234 5678"))
+        assertEquals(SenderBlock.key("ข้อความ", "KBank"), SenderBlock.key("ข้อความ", " k bank "))
+        assertTrue(SenderBlock.key("LINE", "KBank") != SenderBlock.key("ข้อความ", "KBank"))
+        assertNull(SenderBlock.key("ข้อความ", "  "))
+        assertTrue(SenderBlock.isPhone("+66 81 234 5678"))
+        assertTrue(!SenderBlock.isPhone("4545") && !SenderBlock.isPhone("TH-POST"))
+    }
+
+    @Test fun blockingAPhoneSenderAlsoBlocksItsCalls() {
+        val s = AppSettings().withBlockedSender("ข้อความ", "081-234-5678", now = 1_000)
+        assertNotNull(SenderBlock.find(s.blockedSenders, "ข้อความ", "0812345678"))
+        assertEquals(BlockMeta(1_000, BlockSource.MESSAGE), s.blockMeta[BlockList.key("0812345678")])
+        // A name is only hidden as a message sender; twice is still once.
+        val t = s.withBlockedSender("ข้อความ", "TH-POST", now = 2_000).withBlockedSender("ข้อความ", "th-post", now = 3_000)
+        assertEquals(2, t.blockedSenders.size)
+        assertEquals(listOf("081-234-5678"), t.blockedNumbers)
+    }
+
+    @Test fun officialNumbersAreHiddenButNeverBlockedForCalls() {
+        val s = AppSettings().withBlockedSender("ข้อความ", "1441")
+        assertEquals(1, s.blockedSenders.size)
+        assertTrue(s.blockedNumbers.isEmpty())
+    }
+
+    @Test fun hiddenCountUnblockAndUndo() {
+        val s = AppSettings().withBlockedSender("ข้อความ", "TH-POST", now = 1_000)
+        val k = s.blockedSenders.single().key!!
+        val hid = s.withSenderHidden(k, now = 5_000).withSenderHidden(k, now = 6_000)
+        assertEquals(2, hid.blockedSenders.single().hidden)
+        assertEquals(6_000L, hid.blockedSenders.single().lastHiddenAt)
+        val sender = hid.blockedSenders.single()
+        val off = hid.withoutBlockedSender(sender)
+        assertTrue(off.blockedSenders.isEmpty())
+        assertEquals(listOf(sender), off.restoreBlockedSender(sender).blockedSenders)
+    }
+
+    @Test fun blockedSendersSurviveSaving() {
+        val list = listOf(BlockedSender("ข้อความ", "TH-POST", 1_000, 3, 4_000), BlockedSender("LINE", "Kerry Express", 2_000))
+        assertEquals(list, SenderBlock.decode(org.json.JSONArray(SenderBlock.encode(list).toString()), 200))
+        assertTrue(SenderBlock.decode(null, 200).isEmpty())
+    }
 }

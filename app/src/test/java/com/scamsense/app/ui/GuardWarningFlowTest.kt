@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.scamsense.app.guard.LinkGuardPolicy.Verdict
 import com.scamsense.app.ui.alert.LinkWarningContent
@@ -82,6 +83,35 @@ class GuardWarningFlowTest {
         compose.onNodeWithText("ดูว่าทำไมจึงอันตราย").performClick()
         compose.onNodeWithText("รับทราบ จะไม่ทำตาม").performClick()
         assertEquals(1, reasons); assertEquals(1, safe)
+    }
+
+    @Test fun scamMessageWarningBlocksTheSenderAfterConfirming() {
+        var blocked = 0; var linkGuard = 0
+        show {
+            MessageWarningContent(Mode.MESSAGE, "ข้อความ · TH-POST", null, 0, true, "", "",
+                {}, {}, {}, null, {}, sender = "TH-POST", onBlockSender = { blocked++ },
+                linkGuardOff = true, onLinkGuard = { linkGuard++ })
+        }
+        compose.onNodeWithText("บล็อกผู้ส่งนี้").performScrollTo().performClick()
+        tick(1)
+        // A name, not a number: the dialog warns that real messages under that name are hidden too.
+        compose.onNodeWithText("บล็อก TH-POST?").assertIsDisplayed()
+        compose.onNodeWithText("บล็อก").performClick()
+        tick(1)
+        assertEquals(1, blocked)
+        compose.onNodeWithText("เปิดการตรวจลิงก์").performScrollTo().performClick()
+        assertEquals(1, linkGuard)
+    }
+
+    @Test fun blockedPhoneSenderOffersThePhonesOwnBlockList() {
+        var system = 0
+        show {
+            MessageWarningContent(Mode.MESSAGE, "ข้อความ · 081-234-5678", null, 0, true, "", "",
+                {}, {}, {}, null, {}, sender = "081-234-5678", senderBlocked = true, onSystemBlock = { system++ })
+        }
+        compose.onNodeWithText("บล็อก 081-234-5678 แล้ว ข้อความใหม่จากผู้ส่งนี้จะถูกซ่อนทุกครั้ง").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("บล็อก SMS ในเครื่องด้วย").performScrollTo().performClick()
+        assertEquals(1, system)
     }
 
     @Test fun browserWarningSendsHomeAndLetsThemContinueOnlyAfterAPause() {

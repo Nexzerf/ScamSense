@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.PhoneDisabled
+import androidx.compose.material.icons.rounded.SpeakerNotesOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,6 +53,7 @@ import com.scamsense.app.data.BlockList
 import com.scamsense.app.data.BlockedCall
 import com.scamsense.app.data.BlockedCallLog
 import com.scamsense.app.data.BlockedEntry
+import com.scamsense.app.data.BlockedSender
 import com.scamsense.app.data.blockEntries
 import com.scamsense.app.ui.components.BigOutlinedButton
 import com.scamsense.app.ui.components.GlowHeader
@@ -77,9 +79,13 @@ fun BlockedNumbersScreen(
     onAdd: (String) -> Unit,
     onClearCalls: () -> Unit,
     onBack: () -> Unit,
+    onUnblockSender: (BlockedSender) -> Unit = {},
+    onRestoreSender: (BlockedSender) -> Unit = {},
 ) {
     val entries = remember(settings.blockedNumbers, settings.blockMeta) { settings.blockEntries() }
     var confirmUnblock by remember { mutableStateOf<BlockedEntry?>(null) }
+    var confirmSender by remember { mutableStateOf<BlockedSender?>(null) }
+    val senders = remember(settings.blockedSenders) { settings.blockedSenders.sortedByDescending { it.addedAt } }
     var adding by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
@@ -120,6 +126,15 @@ fun BlockedNumbersScreen(
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
+            if (senders.isNotEmpty()) {
+                item { Heading("ผู้ส่งข้อความที่บล็อก (${senders.size})") }
+                item {
+                    Text("ข้อความใหม่จากผู้ส่งเหล่านี้จะถูกซ่อนการแจ้งเตือน ตัวข้อความยังอยู่ในแอปข้อความ",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                items(senders, key = { "s" + it.key }) { s -> SenderCard(s) { confirmSender = s } }
+            }
+
             item { Heading("สายที่ถูกบล็อก (${calls.size})") }
             if (!settings.saveHistory) item {
                 Text("ปิดการเก็บประวัติอยู่ (ยังบล็อกให้ตามปกติ)",
@@ -155,6 +170,29 @@ fun BlockedNumbersScreen(
                 }) { Text("ปลดบล็อก", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirmUnblock = null }) { Text("ไม่ปลด เก็บไว้") } },
+        )
+    }
+
+    confirmSender?.let { s ->
+        AlertDialog(
+            onDismissRequest = { confirmSender = null },
+            title = { Text("ปลดบล็อก ${s.name}?") },
+            text = {
+                Text("ข้อความจากผู้ส่งนี้จะแจ้งเตือนตามปกติอีกครั้ง ถ้าไม่แน่ใจว่าเป็นผู้ส่งที่รู้จักจริง อย่าปลดบล็อก",
+                    style = MaterialTheme.typography.bodyLarge)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSender = null
+                    onUnblockSender(s)
+                    scope.launch {
+                        snackbar.currentSnackbarData?.dismiss()
+                        val r = snackbar.showSnackbar("ปลดบล็อก ${s.name} แล้ว", actionLabel = "เลิกทำ", duration = SnackbarDuration.Long)
+                        if (r == SnackbarResult.ActionPerformed) onRestoreSender(s)
+                    }
+                }) { Text("ปลดบล็อก", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmSender = null }) { Text("ไม่ปลด เก็บไว้") } },
         )
     }
 
@@ -199,6 +237,34 @@ private fun NumberCard(e: BlockedEntry, timesCalled: Int, onUnblock: () -> Unit)
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (timesCalled > 0) Text("แอปกันสายเบอร์นี้ไปแล้ว $timesCalled ครั้ง",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                }
+            }
+            Spacer(Modifier.size(8.dp))
+            OutlinedButton(onClick = onUnblock, modifier = Modifier.align(Alignment.End).heightIn(min = 48.dp)) {
+                Text("ปลดบล็อก", style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SenderCard(s: BlockedSender, onUnblock: () -> Unit) {
+    Card(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                com.scamsense.app.ui.components.IconChip(Icons.Rounded.SpeakerNotesOff, MaterialTheme.colorScheme.error, size = 44.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(if (s.isPhone) PhoneAnalyzer.classify(s.name).display else s.name,
+                        style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("${s.app} · บล็อกเมื่อ ${thaiDate(s.addedAt)}",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (s.hidden > 0) Text("ซ่อนข้อความไปแล้ว ${s.hidden} ครั้ง ล่าสุด ${thaiDate(s.lastHiddenAt)}",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
             }

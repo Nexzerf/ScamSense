@@ -38,6 +38,8 @@ data class AppSettings(
     val blockedNumbers: List<String> = emptyList(),
     /** When and why each blocked number was added, by [BlockList.key]. */
     val blockMeta: Map<String, BlockMeta> = emptyMap(),
+    /** Message senders whose notifications are hidden ([BlockedSender]). */
+    val blockedSenders: List<BlockedSender> = emptyList(),
     // ---- Call protection (phase 1: on-device screening) ----
     val callWarnings: Boolean = true,
     val blockInternational: Boolean = false,
@@ -118,6 +120,7 @@ class SettingsRepository(private val store: BlobStore) {
         .put("customBlockWords", JSONArray(s.customBlockWords))
         .put("blockedNumbers", JSONArray(s.blockedNumbers))
         .put("blockMeta", BlockList.encodeMeta(s.blockMeta))
+        .put("blockedSenders", SenderBlock.encode(s.blockedSenders))
         .put("callWarnings", s.callWarnings)
         .put("blockInternational", s.blockInternational)
         .put("assistantServer", s.assistantServer)
@@ -152,6 +155,7 @@ class SettingsRepository(private val store: BlobStore) {
             customBlockWords = o.optJSONArray("customBlockWords").toStringList(MAX_LIST),
             blockedNumbers = o.optJSONArray("blockedNumbers").toStringList(MAX_LIST),
             blockMeta = BlockList.decodeMeta(o.optJSONObject("blockMeta")),
+            blockedSenders = SenderBlock.decode(o.optJSONArray("blockedSenders"), MAX_LIST),
             callWarnings = o.optBoolean("callWarnings", true),
             blockInternational = o.optBoolean("blockInternational", false),
             assistantServer = o.optString("assistantServer").take(200),

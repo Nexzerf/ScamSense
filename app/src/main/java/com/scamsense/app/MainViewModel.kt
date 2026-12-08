@@ -1,5 +1,8 @@
 package com.scamsense.app
 
+import com.scamsense.app.data.BlockedSender
+import com.scamsense.app.data.restoreBlockedSender
+import com.scamsense.app.data.withoutBlockedSender
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -270,6 +273,10 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
     fun unblockNumber(number: String) = updateSettings { it.withoutBlocked(number) }
 
     fun restoreBlockedNumber(entry: BlockedEntry) = updateSettings { it.restoreBlocked(entry) }
+
+    fun unblockSender(sender: BlockedSender) = updateSettings { it.withoutBlockedSender(sender) }
+
+    fun restoreBlockedSender(sender: BlockedSender) = updateSettings { it.restoreBlockedSender(sender) }
 
     fun clearBlockedCalls() {
         viewModelScope.launch { container.blockedCallLog.clear() }
