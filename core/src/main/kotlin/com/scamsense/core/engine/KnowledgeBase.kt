@@ -431,6 +431,9 @@ object KnowledgeBase {
         "bit.ly", "tinyurl.com", "cutt.ly", "t.co", "shorturl.at", "rb.gy", "is.gd", "s.id",
         "t.ly", "ow.ly", "goo.gl", "tiny.cc", "rebrand.ly", "shorturl.asia", "urlis.net",
         "lnkd.in", "buff.ly", "bl.ink", "v.gd", "qr.co",
+        // Thai: ps.in.th seen in loan-app and scam SMS (user report, "https://ps.in.th/6/1odyc").
+        "ps.in.th", "bit.do", "x.gd", "cutt.us", "short.gy", "tiny.one", "gg.gg", "u.to", "clck.ru",
+        "surl.li", "t2m.io",
     )
 
     val suspiciousTlds = setOf(
