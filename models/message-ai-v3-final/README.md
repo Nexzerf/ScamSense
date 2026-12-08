@@ -2,7 +2,7 @@
 
 This model has the same recipe as the round-3 candidate [message-ai-v3](../message-ai-v3/README.md),
 but it learns from **every** split: train, dev, test, and the held-out call types. It also learns
-from the 410 Pathumma dialogues. The app still downloads [message-ai-v2](../message-ai-v2/README.md).
+from the 410 Pathumma dialogues. The app downloads [message-ai-v3-mix](../message-ai-v3-mix/README.md) (from v1.37).
 
 Because it has seen every test set, **no unbiased score can be reported for this model.** Use the
 scores of message-ai-v3 as the estimate of how this recipe does on unseen data. Keep this file in

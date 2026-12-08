@@ -1,8 +1,8 @@
 # AI message model v3: candidate (not used by the app yet)
 
-Round-3 candidate for the call-conversation head. The app still downloads
-[message-ai-v2](../message-ai-v2/README.md). The model for the app will be chosen after the last
-round of training finishes. This candidate is kept here so it is not lost.
+Round-3 candidate for the call-conversation head. The app downloads
+[message-ai-v3-mix](../message-ai-v3-mix/README.md) from v1.37: the same recipe plus normal calls
+that sound like scams. This candidate is kept here so it is not lost.
 
 **Licence: CC BY-SA 4.0, for education and non-commercial research only** (see "Training data").
 

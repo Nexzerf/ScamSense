@@ -10,7 +10,7 @@ import java.io.File
 
 /**
  * Whole calls through [LiveCallMonitor], rules alone and rules + the AI model's call head
- * (model v2, `-PaiModel=<dir>`).
+ * (model v2 or later, `-PaiModel=<dir>`).
  *
  * - `thai_call_ai_heldout.tsv`: synthetic calls from 8 families (4 scam, 4 normal) the call
  *   head never saw in training, as written and as heard through TTS -> phone line -> Zipformer.

@@ -1,9 +1,10 @@
-# AI message model v3-mix: candidate with hard negatives (not used by the app yet)
+# AI message model v3-mix: with hard negatives (used by the app from v1.37)
 
 This model uses the recipe of the round-3 candidate [message-ai-v3](../message-ai-v3/README.md)
 and adds **normal calls that sound like scams** (hard negatives). Examples are a bank saying a new
 card is ready, a hospital confirming an appointment, or the electricity office calling about a meter.
-The app still downloads [message-ai-v2](../message-ai-v2/README.md).
+From v1.37 OnTumMai's optional "ตรวจข้อความด้วย AI" (Settings) downloads this model instead of
+[message-ai-v2](../message-ai-v2/README.md).
 
 The aim is fewer false alarms on these calls while catching as many scams as message-ai-v3.
 

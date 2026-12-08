@@ -1,6 +1,8 @@
 # AI message model v2 (CC BY-SA 4.0)
 
-Downloaded by OnTumMai's optional "ตรวจข้อความด้วย AI" (Settings). Not part of the app's code
+Downloaded by OnTumMai's optional "ตรวจข้อความด้วย AI" (Settings) up to v1.36. From v1.37 the app
+downloads [message-ai-v3-mix](../message-ai-v3-mix/README.md); phones that have v2 keep using it until they
+update. Not part of the app's code
 licence: these files are under **CC BY-SA 4.0** (https://creativecommons.org/licenses/by-sa/4.0/).
 
 * **Based on:** CyberSense Thai SMS scam classifier,
