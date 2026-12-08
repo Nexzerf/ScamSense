@@ -25,6 +25,10 @@ Face), and for `asr.py` also `sherpa/model/sherpa-onnx-zipformer-thai-2024-06-20
 7. `reref.py core/src/test/resources/eval/call_ai_reference.tsv model.int8.onnx`: reference
    scores for the Kotlin parity test (`AiModelParityTest`, run with `-PaiModel=<dir>`).
 
+`parity_v3.py <model_dir> model.int8.onnx [reference.int8.onnx]` compares the int8 file with the
+PyTorch weights. It reports the mean score difference and the number of windows that cross 0.5 and
+0.9. If a reference int8 file is given, it also checks that the SMS `logits` output matches it.
+
 `baseline.py`: the original SMS model on call windows, for comparison.
 
 ## Round 3 tools
