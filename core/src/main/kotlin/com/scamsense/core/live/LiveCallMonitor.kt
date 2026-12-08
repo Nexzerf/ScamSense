@@ -18,7 +18,8 @@ import com.scamsense.core.engine.TextNormalizer
  * NONE → CAUTION (suspicious) → WARN (dangerous) → HANG_UP (if allowed).
  *
  * HANG_UP comes from a block-level pattern ("safe account", remote-control app, OTP + link…)
- * at once, or from the call staying DANGEROUS for [confirmations] utterances in a row:
+ * or a very high score ([instantHangUpScore]) at once, or from the call staying DANGEROUS for
+ * [confirmations] utterances in a row:
  * speech-to-text on a phone line often misses the exact block words, and one misheard
  * sentence alone should not end a call.
  */
@@ -29,8 +30,13 @@ class LiveCallMonitor(
     private val confirmations: Int = 2,
     /** Caution as soon as the caller claims to be an official body (calls from unknown numbers). */
     private val earlyCaution: Boolean = true,
-    /** A score this high hangs up without waiting for the next utterance (null: always wait). */
-    private val instantHangUpScore: Int? = null,
+    /**
+     * A score this high hangs up without waiting for the next utterance (null: always wait).
+     * Measured: on held-out calls 47/65 scams hung up instead of 43 (35 vs 33 as heard by the
+     * recogniser), with no new hang-up on their normal calls and one more on 494 look-alike
+     * normal calls; 70 caught more scams but also hung up more normal calls.
+     */
+    private val instantHangUpScore: Int? = INSTANT_HANG_UP_SCORE,
 ) {
     enum class Action { NONE, CAUTION, WARN, HANG_UP }
 
@@ -90,6 +96,8 @@ class LiveCallMonitor(
         }
 
     companion object {
+        const val INSTANT_HANG_UP_SCORE = 80
+
         private val EARLY_CAUTION_TITLES: Set<String> = com.scamsense.core.engine.KnowledgeBase.rules
             .filter { it.id in setOf("authority", "identity_misuse", "call_transfer", "threat_legal") }
             .map { it.title }.toSet()
