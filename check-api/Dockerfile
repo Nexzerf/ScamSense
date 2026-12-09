@@ -3,21 +3,26 @@
 # of app v1.40.0, so the website and the phone give the same verdict, and joins the same AI model.
 # Build context: this folder (check-api/), which is also the Space repository's root.
 
-# ---------- build ----------
-FROM eclipse-temurin:17-jdk AS build
+# ---------- source: the engine at app v1.40.0 ----------
+# alpine/git already has git, so the build needs no package mirror.
+FROM alpine/git:2.47.2 AS src
 ARG REPO=https://github.com/nexzerf/scamsense.git
 # App v1.40.0
 ARG COMMIT=18b31f07a16ee52ff7f56cc83fb03d9d20d35a04
-ARG MODEL_SHA256=dbd5a3718e6f849b25ba2aafb66b0344bce9d940eb9f817052aa116482602a9f
-ARG VOCAB_SHA256=7f7b7e0709e5c928d22ddbde9d6e838220dff7f7f18d7582de572fe0fcda3384
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 RUN git init -q repo && cd repo \
  && git remote add origin "$REPO" \
  && git sparse-checkout set --cone core gradle models/message-ai-v3-mix \
  && git fetch -q --depth 1 --filter=blob:none origin "$COMMIT" \
  && git checkout -q FETCH_HEAD \
- && test "$(git rev-parse HEAD)" = "$COMMIT"
+ && test "$(git rev-parse HEAD)" = "$COMMIT" \
+ && rm -rf .git
+
+# ---------- build ----------
+FROM eclipse-temurin:17-jdk AS build
+ARG MODEL_SHA256=dbd5a3718e6f849b25ba2aafb66b0344bce9d940eb9f817052aa116482602a9f
+ARG VOCAB_SHA256=7f7b7e0709e5c928d22ddbde9d6e838220dff7f7f18d7582de572fe0fcda3384
+COPY --from=src /src/repo /src/repo
 WORKDIR /src/repo
 COPY build.gradle.kts check-api/build.gradle.kts
 COPY src check-api/src
