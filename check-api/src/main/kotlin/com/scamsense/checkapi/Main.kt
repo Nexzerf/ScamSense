@@ -185,9 +185,13 @@ private fun send(ex: HttpExchange, status: Int, body: JsonElement) {
     ex.responseBody.use { it.write(bytes) }
 }
 
-/** The Space sits behind Hugging Face's proxy: the visitor is the first X-Forwarded-For entry. */
+/**
+ * The host's proxy is in front: Render's goes through Cloudflare, which sets CF-Connecting-IP itself
+ * (a visitor can't fake it); otherwise the visitor is the first X-Forwarded-For entry.
+ */
 private fun clientIp(ex: HttpExchange): String =
-    ex.requestHeaders.getFirst("X-Forwarded-For")?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }
+    ex.requestHeaders.getFirst("CF-Connecting-IP")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: ex.requestHeaders.getFirst("X-Forwarded-For")?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }
         ?: ex.remoteAddress.address.hostAddress
 
 private class Window(var start: Long, var count: Int)

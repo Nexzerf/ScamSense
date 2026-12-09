@@ -1,4 +1,4 @@
-# Hugging Face Docker Space for the website's message checker.
+# Container for the website's message checker (Render free web service; also runs as a Hugging Face Docker Space).
 # Builds the app's own detection engine (:core) from the public repository at the exact commit
 # of app v1.40.0, so the website and the phone give the same verdict, and joins the same AI model.
 # Build context: this folder (check-api/), which is also the Space repository's root.
@@ -38,10 +38,12 @@ RUN mkdir -p /out/model \
 
 # ---------- run ----------
 FROM eclipse-temurin:17-jre
-# Spaces run the container as uid 1000.
+# Hugging Face Spaces run the container as uid 1000; Render does not mind.
 RUN useradd -m -u 1000 user
 COPY --from=build --chown=user /out /app
 USER user
 ENV PORT=7860 MODEL_DIR=/app/model ALLOWED_ORIGINS=https://ontummai.pncs.space,https://ontummai.vercel.app
 EXPOSE 7860
-CMD ["java", "-XX:MaxRAMPercentage=75", "-jar", "/app/check-api.jar"]
+# Sized for 512 MB: most memory is ONNX Runtime's (native), so the Java heap stays small.
+# Measured with these flags: about 435 MB resident after checks.
+CMD ["java", "-Xmx160m", "-XX:+UseSerialGC", "-XX:MaxMetaspaceSize=64m", "-Xss512k", "-XX:TieredStopAtLevel=1", "-jar", "/app/check-api.jar"]
