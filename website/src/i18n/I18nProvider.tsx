@@ -35,10 +35,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    const t = dicts[lang];
     document.documentElement.lang = lang;
-    document.title = t.meta.title;
-    document.querySelector('meta[name="description"]')?.setAttribute("content", t.meta.description);
   }, [lang]);
 
   const setLang = useCallback((l: Lang) => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { ADVISORS, DEVELOPERS, type Person } from "@/data/team";
+import { ADVISORS, DEVELOPERS, MAJOR, type Person } from "@/data/team";
 import { useI18n } from "@/i18n/I18nProvider";
 import { Reveal, SectionHead } from "./Reveal";
 import { IconArrow } from "./Icons";
@@ -17,7 +17,7 @@ export function Team() {
           <a href={p.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-start gap-1 text-accent-ink underline decoration-2 underline-offset-4">
             <span><Words text={p[lang]} /></span>
             <IconArrow className="mt-1.5 size-4 shrink-0 -rotate-45" />
-            <span className="sr-only">({t.team.profile})</span>
+            <span className="sr-only">({p.kind === "portfolio" ? t.team.portfolio : t.team.profile})</span>
           </a>
         ) : (
           <Words text={p[lang]} />
@@ -36,6 +36,14 @@ export function Team() {
         <div className="grid gap-10">
           <Reveal>
             <h3 className="text-sm font-semibold text-muted">{t.team.devs}</h3>
+            <p className="mt-2">
+              <span lang={lang} className="block font-semibold">
+                <Words text={MAJOR[lang]} />
+              </span>
+              <span lang={other} className="block text-muted">
+                <Words text={MAJOR[other]} />
+              </span>
+            </p>
             <ul className="mt-4 grid gap-3 sm:grid-cols-3">
               {DEVELOPERS.map((p) => (
                 <li key={p.en} className="lift rounded-2xl bg-canvas p-5">

@@ -5,14 +5,16 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { DownloadButton, ReleaseFacts } from "./Download";
 import { Logo } from "./Logo";
 import { Reveal } from "./Reveal";
-import { IconPhone } from "./Icons";
+import { IconArrow, IconPhone } from "./Icons";
 
-export function Footer() {
-  const { t } = useI18n();
+/** `install` false: leave out the download + install guide (the /versions/ page has its own). */
+export function Footer({ install = true }: { install?: boolean }) {
+  const { t, lang } = useI18n();
   const f = t.footer;
   return (
     <footer className="px-3 pb-6 pt-20 sm:px-6 md:pt-28">
       {/* Final CTA + install guide */}
+      {install && (
       <section id="install" aria-labelledby="install-title" className="mx-auto max-w-[1200px] rounded-[var(--radius-panel)] bg-white px-5 py-14 ring-1 ring-line sm:px-10 md:py-16 lg:px-14">
         <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
           <Reveal>
@@ -29,11 +31,15 @@ export function Footer() {
                 {f.changelog} · v{RELEASE.version}
               </summary>
               <ul className="mt-3 grid list-disc gap-2 pl-6 text-muted">
-                {f.changelogItems.map((c) => (
+                {RELEASE.notes[lang].map((c) => (
                   <li key={c}>{c}</li>
                 ))}
               </ul>
             </details>
+            <a href="/versions/" className="group mt-2 inline-flex min-h-12 items-center gap-2 font-semibold text-accent-ink underline decoration-2 underline-offset-4">
+              {f.allVersions}
+              <IconArrow className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+            </a>
           </Reveal>
           <Reveal i={1}>
             <h3 className="text-xl font-bold">{t.download.guideTitle}</h3>
@@ -50,10 +56,16 @@ export function Footer() {
               ))}
             </ol>
             <p className="mt-6 border-t border-line pt-5 text-sm text-muted">{t.download.verify}</p>
-            <p className="mt-2 text-sm text-muted">{t.download.upgrade}</p>
+            <p className="mt-2 text-sm text-muted">
+              {t.download.upgrade}{" "}
+              <a href="/versions/#update" className="inline-flex min-h-12 items-center font-semibold text-accent-ink underline underline-offset-4 sm:min-h-0">
+                {t.download.upgradeLink}
+              </a>
+            </p>
           </Reveal>
         </div>
       </section>
+      )}
 
       {/* Footer meta */}
       <div className="mx-auto mt-10 grid max-w-[1200px] gap-8 px-2 text-sm text-muted md:grid-cols-[1fr_auto] md:items-end">
@@ -62,6 +74,9 @@ export function Footer() {
           <p className="max-w-xl">{f.disclaimer}</p>
           <p className="flex flex-wrap gap-x-6 gap-y-2">
             <span>{f.license}</span>
+            <a href="/versions/" className="font-semibold text-accent-ink underline underline-offset-4">
+              {t.versions.kicker}
+            </a>
             {RELEASE.contactEmail && (
               <span>
                 {f.contact}:{" "}

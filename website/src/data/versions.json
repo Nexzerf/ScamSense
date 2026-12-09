@@ -1,0 +1,97 @@
+[
+  {
+    "version": "1.40.0",
+    "date": "2026-12-08",
+    "file": "/downloads/ontummai-v1.40.0.apk",
+    "bytes": 22691892,
+    "sha256": "dab315d31c754d117156b5914df825b4e483dbed93ee8264682956d292e93b77",
+    "notes": {
+      "th": [
+        "วางสายให้ทันทีเมื่อคะแนนความเสี่ยงของสายสูงมาก (80 ขึ้นไป) ไม่ต้องรอฟังประโยคถัดไป",
+        "กฎใหม่จับสายที่อ้างว่าลูกหลานเดือดร้อน สายที่สอนให้เปิดแอปธนาคารทีละขั้น และสายที่ขู่ไม่ให้วางสาย"
+      ],
+      "en": [
+        "Hangs up at once when a call's risk score is very high (80 or more), without waiting for the next sentence",
+        "New rules for calls that claim a grandchild is in trouble, walk you through a bank app step by step, or threaten you not to hang up"
+      ]
+    }
+  },
+  {
+    "version": "1.39.0",
+    "date": "2026-12-08",
+    "file": "/downloads/ontummai-v1.39.0.apk",
+    "bytes": 22691741,
+    "sha256": "1bf24765ade00c85fa2f64ab811d1821715d0a402262d07b33622cadd09e5706",
+    "notes": {
+      "th": [
+        "รู้จักลิงก์ย่อของไทย เช่น ps.in.th ที่ SMS แอปเงินกู้และมิจฉาชีพใช้บ่อย",
+        "ลิงก์ที่ชื่อเว็บสั้นมากแล้วตามด้วยรหัสมั่ว ๆ (เช่น 6g.cx/Ab12x) ถือเป็นลิงก์ย่อและเตือนเมื่อแตะ"
+      ],
+      "en": [
+        "Knows Thai short links such as ps.in.th, common in loan-app and scam SMS",
+        "A link with a tiny site name and a random code (like 6g.cx/Ab12x) counts as a short link and warns when tapped"
+      ]
+    }
+  },
+  {
+    "version": "1.38.0",
+    "date": "2026-12-08",
+    "file": "/downloads/ontummai-v1.38.0.apk",
+    "bytes": 22690801,
+    "sha256": "9dbb29a73a073d632534185a0455687eba76d064c1d924d0482322ff6dcf9ee9",
+    "notes": {
+      "th": [
+        "ปุ่ม “บล็อกผู้ส่งนี้” บนหน้าเตือนข้อความหลอกลวง",
+        "ข้อความใหม่จากผู้ส่งที่บล็อกไว้จะไม่เด้งแจ้งเตือน ถ้าเป็นเบอร์โทรจะบล็อกสายจากเบอร์นั้นด้วย",
+        "หน้ารายชื่อที่บล็อก บอกจำนวนข้อความที่ซ่อนไว้ และเลิกบล็อกได้",
+        "ถ้ายังไม่ได้เปิดการตรวจลิงก์ หน้าเตือนจะมีปุ่มให้เปิด"
+      ],
+      "en": [
+        "A “block this sender” button on the scam-message warning",
+        "New messages from a blocked sender no longer pop up; a phone-number sender is blocked for calls too",
+        "A blocked list that shows how many messages were hidden, with unblock",
+        "If link checking is off, the warning offers to turn it on"
+      ]
+    }
+  },
+  {
+    "version": "1.37.0",
+    "date": "2026-12-08",
+    "file": "/downloads/ontummai-v1.37.0.apk",
+    "bytes": 22678323,
+    "sha256": "27952ff28ae8c51800497aada80a4fd47f2a7180fdefd7f93eb3717d39e2ee60",
+    "notes": {
+      "th": [
+        "โมเดล AI รุ่นใหม่ (v3-mix) เตือนผิดในสายปกติน้อยลงมาก เครื่องที่มีโมเดลเดิมให้กด “อัปเดต” ในแอป",
+        "ระหว่างคุยสาย มีกล่องข้อความลอยบนจอบอกว่าปลายสายพูดอะไร คำเสี่ยง เช่น โอน บัญชี OTP ตำรวจ เป็นตัวหนา",
+        "ย่อหรือปิดกล่องข้อความได้ และเปิดกลับจากแถบแจ้งเตือนได้"
+      ],
+      "en": [
+        "New AI model (v3-mix) with far fewer false alarms on normal calls; phones with the old model tap “Update” in the app",
+        "During a call, a floating caption shows what the caller says, with risky words like transfer, account, OTP and police in bold",
+        "Shrink or close the caption, and bring it back from the notification"
+      ]
+    }
+  },
+  {
+    "version": "1.36.0",
+    "date": "2026-12-04",
+    "file": "/downloads/ontummai-v1.36.0.apk",
+    "bytes": 22671564,
+    "sha256": "359273cbd21cded749161c990c55480a2cdf735263f90adb1ccc45e8f85bf856",
+    "notes": {
+      "th": [
+        "ข้อความอันตรายขึ้นเตือนเต็มจอ และซ่อนการแจ้งเตือนของข้อความนั้นไว้ไม่ให้แตะพลาด",
+        "ตรวจลิงก์ก่อนเปิด (เลือกเปิดได้): ลิงก์อันตรายต้องรอ 10 วินาทีก่อนเปิด และส่ง SMS บอกผู้ดูแลถ้ายังเปิดต่อ",
+        "ถ้าไม่ได้เปิดตรวจลิงก์ จะเตือน “ระวัง! อย่ากรอกข้อมูล” เมื่อเปิดเว็บหลังได้ข้อความอันตราย",
+        "สรุปรายสัปดาห์นับจำนวนลิงก์ที่ถูกกันไว้ด้วย"
+      ],
+      "en": [
+        "Dangerous messages open a full-screen warning, and the message's notification is hidden so it can't be tapped by mistake",
+        "Optional link check: a dangerous link waits 10 seconds before it opens, and the caregiver gets an SMS if it's opened anyway",
+        "Without the link check, opening a browser after a dangerous message shows “Careful! Don't fill anything in”",
+        "The weekly summary counts blocked links too"
+      ]
+    }
+  }
+]

@@ -33,7 +33,8 @@ export function LangToggle() {
   );
 }
 
-export function Navbar() {
+/** `onHome` false: section links lead back to the home page (used on /versions/). */
+export function Navbar({ onHome = true }: { onHome?: boolean }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -74,12 +75,13 @@ export function Navbar() {
     };
   }, []);
 
+  const base = onHome ? "" : "/";
   const links = [
-    ["#features", t.nav.features],
-    ["#demo", t.nav.demo],
-    ["#connect", t.nav.connect],
-    ["#requirements", t.nav.requirements],
-    ["#team", t.nav.team],
+    [`${base}#features`, t.nav.features],
+    [`${base}#demo`, t.nav.demo],
+    [`${base}#connect`, t.nav.connect],
+    [`${base}#requirements`, t.nav.requirements],
+    [`${base}#team`, t.nav.team],
   ] as const;
 
   return (
@@ -88,7 +90,7 @@ export function Navbar() {
         {t.nav.skip}
       </a>
       <nav className="mx-auto flex h-[4.5rem] max-w-[1200px] items-center gap-4 px-4 sm:px-6">
-        <a href="#top" className="mr-auto rounded-xl">
+        <a href={onHome ? "#top" : "/"} className="mr-auto rounded-xl">
           <Logo />
         </a>
         <ul className="hidden items-center gap-1 lg:flex">

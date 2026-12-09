@@ -1,6 +1,6 @@
 # OnTumMai download site (โอนทำไม?)
 
-Single-page, bilingual (TH default / EN) download site for the OnTumMai Android app.
+Bilingual (TH default / EN) download site for the OnTumMai Android app.
 Next.js (static export) + Tailwind CSS v4 + Framer Motion.
 
 ```bash
@@ -14,20 +14,26 @@ Deployed on Vercel from this repository with Root Directory `website` (framework
 
 ## Publishing a new APK
 
-The page reads version, file path, size and SHA-256 from `src/data/release.json`.
+Every published version is listed in `src/data/versions.json`, newest first. The home
+page always offers the newest one; `/versions/` lists them all with their "what's new"
+notes and files, so people on an older build can see what changed and how to update.
 Never edit size or checksum by hand; run:
 
 ```bash
-npm run release -- ../dist/OnTumMai-v1.40.0.apk 1.40.0
+npm run release -- ../dist/OnTumMai-v1.41.0.apk 1.41.0
 ```
 
 This copies the APK to `public/downloads/ontummai-v<version>.apk` (committed, so the
-Vercel build serves it; git stores it once even with the copy in `dist/`) and records its
-real size and SHA-256. Remove the previous version's file from `public/downloads/`. Until it has been run, the page hides the size and
-checksum and shows "file coming soon". Then `npm run build`.
+Vercel build serves it) and adds or updates that version in `versions.json` with its real
+size and SHA-256. A new version starts with empty notes: write them in Thai and English
+(`notes.th`, `notes.en`) before you build. Older files stay, so they remain downloadable.
 
-`release.json` also holds `minAndroid` (shown in Requirements) and `contactEmail`
-(the footer shows it only when set).
+`release.json` holds site-wide facts: `minAndroid` (shown in Requirements),
+`contactEmail` (the footer shows it only when set) and `sameKeySince`, the first version
+signed with the current key. Versions from there on install over each other; the
+versions page tells people on anything older to uninstall first. When the signing key
+changes (for example, the first build signed with the release keystore), set it to
+that version.
 
 ## Where things are
 
@@ -35,7 +41,9 @@ checksum and shows "file coming soon". Then `npm run build`.
 |---|---|
 | All copy, Thai | `src/i18n/th.json` (source of truth) |
 | All copy, English | `src/i18n/en.json` (type-checked against the Thai keys) |
-| Team / advisors | `src/data/team.ts` |
+| Versions, release notes | `src/data/versions.json` |
+| Team / advisors / major | `src/data/team.ts` |
+| Version history page | `src/components/VersionsView.tsx` |
 | Hero illustration (inline SVG) | `src/components/Grandma.tsx` |
 | Colours, type scale, motion | `src/app/globals.css` |
 

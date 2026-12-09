@@ -9,10 +9,12 @@ import { Privacy } from "@/components/Privacy";
 import { Faq } from "@/components/Faq";
 import { Team } from "@/components/Team";
 import { Footer } from "@/components/Footer";
+import { PageMeta } from "@/components/PageMeta";
 
 export default function Page() {
   return (
     <>
+      <PageMeta page="home" />
       <Navbar />
       <main id="main">
         <Hero />
