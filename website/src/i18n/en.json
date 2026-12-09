@@ -478,8 +478,17 @@
   },
   "check": {
     "meta": {
-      "title": "Is this SMS a scam? Free message check — OnTumMai (โอนทำไม?)",
-      "description": "Paste a suspicious SMS, chat message, link or phone number and check it with the same engine as the OnTumMai app (scam rules plus Thai AI). Free, works on any device, nothing to install."
+      "title": "Free Thai scam SMS check: links and numbers — OnTumMai (โอนทำไม?)",
+      "description": "Paste a suspicious SMS, LINE message, link or phone number and check whether it's a scam, with Thai AI and the same engine as the OnTumMai app. Free, nothing to install, any device.",
+      "keywords": [
+        "scam SMS checker",
+        "Thai scam SMS",
+        "check scam link",
+        "check scam phone number",
+        "phishing SMS Thailand",
+        "OnTumMai"
+      ],
+      "imageAlt": "OnTumMai message check: a phone with a pasted “account suspended” SMS and a red result, Dangerous, risk 97 out of 100"
     },
     "back": "Back to home",
     "kicker": "Message check",

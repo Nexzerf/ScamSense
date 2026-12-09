@@ -156,10 +156,10 @@ export function CheckView() {
               <span aria-hidden="true" className="h-0.5 w-7 rounded-full bg-accent" />
               {c.kicker}
             </p>
-            <h1 className="enter mt-3 text-[2rem] font-bold leading-tight sm:text-5xl" style={{ "--d": "120ms" } as React.CSSProperties}>
+            <h1 className="enter mt-3 text-[1.6rem] font-bold leading-tight sm:text-4xl" style={{ "--d": "120ms" } as React.CSSProperties}>
               {c.title}
             </h1>
-            <p className="enter mt-4 max-w-2xl text-lg text-muted" style={{ "--d": "180ms" } as React.CSSProperties}>
+            <p className="enter mt-3 max-w-2xl text-muted" style={{ "--d": "180ms" } as React.CSSProperties}>
               {c.sub}
             </p>
           </header>
@@ -174,7 +174,7 @@ export function CheckView() {
                 }}
               >
                 <div className="flex items-end justify-between gap-3">
-                  <label htmlFor="msg" className="text-lg font-bold">
+                  <label htmlFor="msg" className="font-bold">
                     {c.label}
                   </label>
                   {canPaste && !text && (
@@ -203,7 +203,7 @@ export function CheckView() {
                     placeholder={c.placeholder}
                     aria-describedby="msg-help msg-error"
                     aria-invalid={state.k === "error" && state.msg === "empty"}
-                    className="block min-h-40 w-full resize-y rounded-2xl bg-canvas py-3.5 pl-4 pr-14 text-lg leading-relaxed ring-1 ring-line placeholder:text-muted/80 focus:bg-white focus:outline-none focus:ring-2 focus:ring-accent"
+                    className="block min-h-36 w-full resize-y rounded-xl bg-canvas py-3 pl-4 pr-14 leading-relaxed ring-1 ring-line placeholder:text-muted/80 focus:bg-white focus:outline-none focus:ring-2 focus:ring-accent"
                   />
                   {text && !checking && (
                     <button
@@ -224,7 +224,7 @@ export function CheckView() {
                 )}
                 {pasteNote && <p className="mt-2 text-sm font-semibold text-amber-ink">{c.errors.pasteDenied}</p>}
 
-                <button type="submit" disabled={checking} className="btn btn-primary mt-4 w-full !min-h-14 text-lg disabled:cursor-wait disabled:opacity-80">
+                <button type="submit" disabled={checking} className="btn btn-primary mt-4 w-full !min-h-[3.25rem] disabled:cursor-wait disabled:opacity-80">
                   {checking ? <Spinner /> : <IconCheck className="size-5" strokeWidth={2.4} />}
                   {checking ? c.checking : c.submit}
                 </button>
@@ -260,13 +260,13 @@ export function CheckView() {
               {/* Status: read out by screen readers as it changes */}
               <div aria-live="polite" className="empty:hidden">
                 {checking && state.slow && (
-                  <p className="mt-5 flex items-start gap-3 rounded-2xl bg-accent-soft p-4 font-semibold text-accent-ink">
+                  <p className="mt-5 flex items-start gap-3 rounded-xl bg-accent-soft p-4 font-semibold text-accent-ink">
                     <Spinner className="mt-1" />
                     {c.waking}
                   </p>
                 )}
                 {errorText && (
-                  <div id="msg-error" role="alert" className="mt-5 rounded-2xl bg-amber-soft p-4 text-amber-ink ring-1 ring-amber/40">
+                  <div id="msg-error" role="alert" className="mt-5 rounded-xl bg-amber-soft p-4 text-amber-ink ring-1 ring-amber/40">
                     <p className="font-semibold">{errorText}</p>
                     {state.k === "error" && state.msg !== "empty" && (
                       <button type="button" onClick={check} className="btn btn-ghost mt-3 !min-h-12">
@@ -287,7 +287,7 @@ export function CheckView() {
             <aside className="grid gap-6">
               <Reveal>
                 <section aria-labelledby="how-title" className="rounded-[var(--radius-panel)] bg-white px-5 py-7 ring-1 ring-line sm:px-8">
-                  <h2 id="how-title" className="text-xl font-bold">
+                  <h2 id="how-title" className="text-lg font-bold">
                     {c.how.title}
                   </h2>
                   <ul className="mt-4 grid gap-3.5">
@@ -302,7 +302,7 @@ export function CheckView() {
               </Reveal>
               <Reveal i={1}>
                 <section aria-labelledby="app-title" className="rounded-[var(--radius-panel)] bg-ink px-5 py-7 text-white sm:px-8">
-                  <h2 id="app-title" className="text-xl font-bold">
+                  <h2 id="app-title" className="text-lg font-bold">
                     {c.app.title}
                   </h2>
                   <p className="mt-3 text-white/80">{c.app.body}</p>
@@ -352,16 +352,16 @@ function ResultCard({ r, headRef, onAgain }: { r: Result; headRef: React.RefObje
       className="mt-6 scroll-mt-24"
     >
       {/* Verdict */}
-      <div className={`rounded-3xl p-5 sm:p-6 ${tone.box}`}>
+      <div className={`rounded-xl p-5 sm:p-6 ${tone.box}`}>
         <div className="flex items-center gap-4">
-          <span aria-hidden="true" className={`grid size-12 shrink-0 place-items-center rounded-full text-2xl font-bold sm:size-14 sm:text-3xl ${tone.icon}`}>
-            {risky ? "!" : <IconCheck className="size-7" strokeWidth={2.4} />}
+          <span aria-hidden="true" className={`grid size-11 shrink-0 place-items-center rounded-full text-xl font-bold sm:size-12 sm:text-2xl ${tone.icon}`}>
+            {risky ? "!" : <IconCheck className="size-6" strokeWidth={2.4} />}
           </span>
-          <h2 ref={headRef} tabIndex={-1} className="text-2xl font-bold leading-tight focus:outline-none sm:text-3xl">
+          <h2 ref={headRef} tabIndex={-1} className="text-xl font-bold leading-tight focus:outline-none sm:text-2xl">
             {c[r.level].title}
           </h2>
         </div>
-        <p className="mt-3 text-lg font-semibold leading-snug">{c[r.level].lead}</p>
+        <p className="mt-3 font-semibold leading-snug">{c[r.level].lead}</p>
         <p className="mt-4 flex flex-wrap gap-2 text-sm font-semibold">
           <span className={`rounded-full px-3 py-1 ${tone.badge}`}>{fmt(c.score, { score: r.score })}</span>
           {aiPct != null && <span className={`rounded-full px-3 py-1 ${tone.badge}`}>{fmt(c.aiBadge, { p: aiPct })}</span>}
@@ -395,7 +395,7 @@ function ResultCard({ r, headRef, onAgain }: { r: Result; headRef: React.RefObje
 
       {/* What to do */}
       {risky && advice.length > 0 && (
-        <section className="mt-5 rounded-2xl bg-canvas p-4" aria-labelledby="advice-title">
+        <section className="mt-5 rounded-xl bg-canvas p-4" aria-labelledby="advice-title">
           <h3 id="advice-title" className="font-bold">
             {c.advice}
           </h3>

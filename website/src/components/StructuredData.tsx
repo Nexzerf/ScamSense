@@ -54,3 +54,38 @@ export function StructuredData() {
   const json = JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />;
 }
+
+/** schema.org data for /check/: the free web checker, and where it sits in the site. */
+export function CheckStructuredData() {
+  const url = `${SITE_URL}/check/`;
+  const graph = [
+    {
+      "@type": "WebApplication",
+      "@id": `${url}#checker`,
+      name: "ตรวจข้อความ SMS หลอกลวง — โอนทำไม?",
+      alternateName: "OnTumMai message check",
+      description: th.check.meta.description,
+      url,
+      applicationCategory: "SecurityApplication",
+      operatingSystem: "Any (web browser)",
+      browserRequirements: "Requires JavaScript",
+      inLanguage: ["th", "en"],
+      isAccessibleForFree: true,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "THB" },
+      featureList: th.check.how.items,
+      image: `${SITE_URL}/og/check.png`,
+      isPartOf: { "@id": `${SITE_URL}/#website` },
+      publisher: { "@id": `${SITE_URL}/#app` },
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": `${url}#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "โอนทำไม?", item: `${SITE_URL}/` },
+        { "@type": "ListItem", position: 2, name: th.check.kicker, item: url },
+      ],
+    },
+  ];
+  const json = JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />;
+}
