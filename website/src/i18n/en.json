@@ -484,17 +484,16 @@
     "back": "Back to home",
     "kicker": "Message check",
     "title": "Is this message a scam?",
-    "sub": "Paste a suspicious SMS, a LINE or Facebook message, a link or a phone number and press Check. It uses the same checks as the OnTumMai app, on any device, with nothing to install.",
-    "label": "Suspicious message, link or phone number",
-    "placeholder": "Paste it here, e.g. “Your account has been suspended. Verify your identity at the link…”",
+    "sub": "Paste a suspicious SMS, link or phone number and press Check. Same checks as the OnTumMai app.",
+    "label": "Suspicious message",
+    "placeholder": "Paste an SMS, chat message, link or phone number here",
     "paste": "Paste",
-    "clear": "Clear",
+    "clear": "Clear text",
     "submit": "Check message",
     "checking": "Checking…",
     "waking": "The server is starting up. After a quiet spell the first check can take about a minute.",
-    "count": "{n} / {max} characters",
     "tooLong": "Longer than {max} characters: only the first part is checked",
-    "examples": "Try an example:",
+    "examples": "Try an example",
     "exampleItems": [
       {
         "label": "“Account suspended” SMS",
@@ -509,7 +508,7 @@
         "text": "https://ktb-secure-login.xyz/verify"
       }
     ],
-    "privacy": "What you paste is sent to the project's server, checked and answered at once. It is not recorded or kept. Never paste an OTP code, a password or a card number.",
+    "privacy": "Messages aren't stored · Never paste an OTP or a password",
     "result": {
       "dangerous": {
         "title": "Dangerous",
@@ -521,19 +520,17 @@
       },
       "safe": {
         "title": "No danger signs found",
-        "lead": "That isn't a 100% guarantee. If a message asks for money or your details, be careful anyway"
+        "lead": "Not a 100% guarantee. If it asks for money or your details, be careful"
       },
       "score": "Risk {score}/100",
-      "as": {
-        "message": "Checked as a message",
-        "link": "Checked as a link",
-        "phone": "Checked as a phone number"
-      },
-      "reasons": "What the check found",
+      "reasons": "What we found",
       "advice": "What to do",
-      "ai": "The app's AI rates it {p}% like a scam message",
       "engineNote": "Reasons and advice come from the app's engine, which writes them in Thai.",
-      "again": "Check another message"
+      "again": "Check another message",
+      "aiBadge": "AI {p}%",
+      "showAll": "Show all details ({n})",
+      "showLess": "Show less",
+      "call": "Call 1441"
     },
     "errors": {
       "network": "Can't check right now: the connection or the server may be down. Please try again.",
@@ -546,14 +543,14 @@
     "how": {
       "title": "How it checks",
       "items": [
-        "The same checks as the OnTumMai app v1.40: words scammers use, known scam patterns, fake links and phone numbers",
-        "Together with the app's Thai AI, trained on real scam SMS (as with “Check messages with AI” turned on in the app)",
-        "The result is advice, not a verdict. If in doubt, call your bank on the number on your card, or the 1441 hotline (Thailand)"
+        "Words, scam patterns, links and numbers, the same checks as app v1.40",
+        "A Thai AI, trained on real scam SMS, takes a look too",
+        "It's advice, not a verdict. If unsure, call your bank or 1441"
       ]
     },
     "app": {
-      "title": "Want warnings without copying and pasting?",
-      "body": "The OnTumMai app checks incoming SMS for you and shows a warning when the banking app is opened after a suspicious call. For Android."
+      "title": "Let the app warn you",
+      "body": "The app checks incoming SMS for you and warns before you transfer money. For Android."
     }
   }
 }

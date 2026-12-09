@@ -6,7 +6,7 @@ import checkApi from "@/data/check-api.json";
 import { fmt, useI18n } from "@/i18n/I18nProvider";
 import { DownloadButton } from "./Download";
 import { Footer } from "./Footer";
-import { IconArrow, IconCheck, IconClose, IconCopy, IconInfo, IconLock, IconPhone, IconRestart } from "./Icons";
+import { IconArrow, IconCheck, IconClose, IconCopy, IconLock, IconPhone, IconRestart } from "./Icons";
 import { Navbar } from "./Navbar";
 import { PageMeta } from "./PageMeta";
 import { Reveal } from "./Reveal";
@@ -173,77 +173,89 @@ export function CheckView() {
                   check();
                 }}
               >
-                <label htmlFor="msg" className="text-lg font-bold">
-                  {c.label}
-                </label>
-                <textarea
-                  id="msg"
-                  ref={box}
-                  value={text}
-                  onChange={(e) => {
-                    setText(e.target.value);
-                    if (state.k === "error") setState({ k: "idle" });
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                      e.preventDefault();
-                      check();
-                    }
-                  }}
-                  rows={6}
-                  placeholder={c.placeholder}
-                  aria-describedby="msg-help msg-error"
-                  aria-invalid={state.k === "error" && state.msg === "empty"}
-                  className="mt-3 block min-h-44 w-full resize-y rounded-2xl bg-canvas px-4 py-3.5 text-lg leading-relaxed ring-1 ring-line placeholder:text-muted/80 focus:bg-white focus:outline-none focus:ring-2 focus:ring-accent"
-                />
-                <div id="msg-help" className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm text-muted">
-                  <span>{text.length > MAX ? fmt(c.tooLong, { max: MAX.toLocaleString() }) : text ? fmt(c.count, { n: text.length.toLocaleString(), max: MAX.toLocaleString() }) : ""}</span>
-                </div>
-                {pasteNote && <p className="mt-2 text-sm font-semibold text-amber-ink">{c.errors.pasteDenied}</p>}
-
-                <div className="mt-5 flex flex-wrap gap-3">
-                  <button type="submit" disabled={checking} className="btn btn-primary w-full !min-h-14 text-lg disabled:cursor-wait disabled:opacity-80 sm:w-auto">
-                    {checking ? <Spinner /> : <IconCheck className="size-5" strokeWidth={2.4} />}
-                    {checking ? c.checking : c.submit}
-                  </button>
-                  {canPaste && (
-                    <button type="button" onClick={paste} className="btn btn-ghost !min-h-14 flex-1 sm:flex-none">
+                <div className="flex items-end justify-between gap-3">
+                  <label htmlFor="msg" className="text-lg font-bold">
+                    {c.label}
+                  </label>
+                  {canPaste && !text && (
+                    <button type="button" onClick={paste} className="inline-flex min-h-12 items-center gap-2 rounded-full px-3 font-semibold text-accent-ink hover:bg-accent-soft">
                       <IconCopy className="size-5" />
                       {c.paste}
                     </button>
                   )}
+                </div>
+                <div className="relative mt-2">
+                  <textarea
+                    id="msg"
+                    ref={box}
+                    value={text}
+                    onChange={(e) => {
+                      setText(e.target.value);
+                      if (state.k === "error") setState({ k: "idle" });
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                        e.preventDefault();
+                        check();
+                      }
+                    }}
+                    rows={5}
+                    placeholder={c.placeholder}
+                    aria-describedby="msg-help msg-error"
+                    aria-invalid={state.k === "error" && state.msg === "empty"}
+                    className="block min-h-40 w-full resize-y rounded-2xl bg-canvas py-3.5 pl-4 pr-14 text-lg leading-relaxed ring-1 ring-line placeholder:text-muted/80 focus:bg-white focus:outline-none focus:ring-2 focus:ring-accent"
+                  />
                   {text && !checking && (
-                    <button type="button" onClick={reset} className="btn btn-ghost !min-h-14">
+                    <button
+                      type="button"
+                      onClick={reset}
+                      aria-label={c.clear}
+                      title={c.clear}
+                      className="absolute right-1.5 top-1.5 grid size-12 place-items-center rounded-full text-muted hover:bg-line/60 hover:text-ink"
+                    >
                       <IconClose className="size-5" />
-                      {c.clear}
                     </button>
                   )}
                 </div>
+                {text.length > MAX && (
+                  <p id="msg-help" className="mt-2 text-sm text-muted">
+                    {fmt(c.tooLong, { max: MAX.toLocaleString() })}
+                  </p>
+                )}
+                {pasteNote && <p className="mt-2 text-sm font-semibold text-amber-ink">{c.errors.pasteDenied}</p>}
+
+                <button type="submit" disabled={checking} className="btn btn-primary mt-4 w-full !min-h-14 text-lg disabled:cursor-wait disabled:opacity-80">
+                  {checking ? <Spinner /> : <IconCheck className="size-5" strokeWidth={2.4} />}
+                  {checking ? c.checking : c.submit}
+                </button>
+                <p className="mt-3 flex items-start gap-2 text-sm text-muted">
+                  <IconLock className="mt-0.5 size-4 shrink-0" />
+                  {c.privacy}
+                </p>
               </form>
 
-              {/* Examples */}
-              <div className="mt-6 flex flex-wrap items-center gap-2 text-sm">
-                <span className="text-muted">{c.examples}</span>
-                {c.exampleItems.map((x) => (
-                  <button
-                    key={x.label}
-                    type="button"
-                    onClick={() => {
-                      setText(x.text);
-                      setState({ k: "idle" });
-                      box.current?.focus();
-                    }}
-                    className="min-h-11 rounded-full bg-canvas px-4 font-semibold text-ink ring-1 ring-line transition-colors hover:bg-accent-soft hover:text-accent-ink"
-                  >
-                    {x.label}
-                  </button>
-                ))}
-              </div>
-
-              <p className="mt-6 flex gap-3 rounded-2xl bg-canvas p-4 text-sm text-muted">
-                <IconLock className="mt-0.5 size-5 shrink-0 text-accent-ink" />
-                <span>{c.privacy}</span>
-              </p>
+              {/* Examples: only before there is a result, so the result sits right under the button */}
+              {state.k !== "done" && (
+                <div className="mt-6 border-t border-line pt-5">
+                  <p className="text-sm text-muted">{c.examples}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {c.exampleItems.map((x) => (
+                      <button
+                        key={x.label}
+                        type="button"
+                        onClick={() => {
+                          setText(x.text);
+                          setState({ k: "idle" });
+                          box.current?.focus();
+                        }}
+                        className="min-h-11 rounded-full bg-canvas px-4 text-sm font-semibold text-ink ring-1 ring-line transition-colors hover:bg-accent-soft hover:text-accent-ink"
+                      >
+                        {x.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Status: read out by screen readers as it changes */}
               <div aria-live="polite" className="empty:hidden">
@@ -286,10 +298,6 @@ export function CheckView() {
                       </li>
                     ))}
                   </ul>
-                  <a href="tel:1441" className="btn btn-ghost mt-6 w-full text-ink sm:w-auto">
-                    <IconPhone className="size-5" />
-                    {t.footer.hotline}
-                  </a>
                 </section>
               </Reveal>
               <Reveal i={1}>
@@ -317,13 +325,23 @@ const TONE: Record<Level, { box: string; badge: string; icon: string }> = {
   safe: { box: "bg-[linear-gradient(180deg,#0F7A4A_0%,#0A5636_100%)] text-white", badge: "bg-white/16", icon: "bg-white/16" },
 };
 
+/** Reasons shown before "show all": the strongest few, one line each. */
+const TOP_REASONS = 3;
+const TOP_ADVICE = 3;
+
 function ResultCard({ r, headRef, onAgain }: { r: Result; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }) {
   const { t, lang } = useI18n();
   const c = t.check.result;
+  const [all, setAll] = useState(false);
   const tone = TONE[r.level];
-  const reasons = r.signals.filter((s) => s.weight > 0);
-  const shown = reasons.length ? reasons : r.signals;
-  const aiPct = r.ai.used && r.ai.probability != null ? Math.round(r.ai.probability * 100) : null;
+  const risky = r.level !== "safe";
+  // Strongest first. A safe result lists the engine's notes instead (e.g. "looks like an OTP message").
+  const found = r.signals.filter((s) => s.weight > 0).sort((a, b) => b.weight - a.weight);
+  const reasons = found.length ? found : r.signals;
+  const shown = all ? reasons : reasons.slice(0, TOP_REASONS);
+  const hasMore = reasons.length > TOP_REASONS || (risky && reasons.some((s) => s.detail || s.evidence));
+  const advice = all ? r.advice : r.advice.slice(0, TOP_ADVICE);
+  const aiPct = r.type === "message" && r.ai.used && r.ai.probability != null ? Math.round(r.ai.probability * 100) : null;
   return (
     <m.div
       data-motion
@@ -333,83 +351,88 @@ function ResultCard({ r, headRef, onAgain }: { r: Result; headRef: React.RefObje
       transition={{ duration: 0.4, ease }}
       className="mt-6 scroll-mt-24"
     >
-      <div className={`rounded-3xl p-5 sm:p-7 ${tone.box}`}>
-        <div className="flex items-start gap-4">
-          <span aria-hidden="true" className={`grid size-14 shrink-0 place-items-center rounded-full text-3xl font-bold ${tone.icon}`}>
-            {r.level === "safe" ? <IconCheck className="size-8" strokeWidth={2.4} /> : "!"}
+      {/* Verdict */}
+      <div className={`rounded-3xl p-5 sm:p-6 ${tone.box}`}>
+        <div className="flex items-center gap-4">
+          <span aria-hidden="true" className={`grid size-12 shrink-0 place-items-center rounded-full text-2xl font-bold sm:size-14 sm:text-3xl ${tone.icon}`}>
+            {risky ? "!" : <IconCheck className="size-7" strokeWidth={2.4} />}
           </span>
-          <div className="min-w-0">
-            <h2 ref={headRef} tabIndex={-1} className="text-[1.75rem] font-bold leading-tight focus:outline-none sm:text-3xl">
-              {c[r.level].title}
-            </h2>
-            <p className="mt-1 text-lg font-semibold">{c[r.level].lead}</p>
-          </div>
+          <h2 ref={headRef} tabIndex={-1} className="text-2xl font-bold leading-tight focus:outline-none sm:text-3xl">
+            {c[r.level].title}
+          </h2>
         </div>
-        <div className="mt-4 flex flex-wrap gap-2 text-sm font-semibold">
+        <p className="mt-3 text-lg font-semibold leading-snug">{c[r.level].lead}</p>
+        <p className="mt-4 flex flex-wrap gap-2 text-sm font-semibold">
           <span className={`rounded-full px-3 py-1 ${tone.badge}`}>{fmt(c.score, { score: r.score })}</span>
-          <span className={`rounded-full px-3 py-1 ${tone.badge}`}>{c.as[r.type]}</span>
-        </div>
-        {r.summary && (
-          <p lang="th" className="mt-4 text-[1.05rem] leading-relaxed">
-            {r.summary}
-          </p>
-        )}
+          {aiPct != null && <span className={`rounded-full px-3 py-1 ${tone.badge}`}>{fmt(c.aiBadge, { p: aiPct })}</span>}
+        </p>
       </div>
 
+      {/* What was found: one line each until "show all" */}
       {shown.length > 0 && (
-        <div className="mt-5">
-          <h3 className="font-bold">{c.reasons}</h3>
-          <ul lang="th" className="mt-3 grid gap-2.5">
+        <section className="mt-6" aria-labelledby="reasons-title">
+          <h3 id="reasons-title" className="font-bold">
+            {c.reasons}
+          </h3>
+          <ul lang="th" className="mt-2 divide-y divide-line">
             {shown.map((s, i) => (
-              <li key={`${s.title}-${i}`} className={`rounded-2xl px-4 py-3 ${s.weight > 0 && r.level !== "safe" ? "bg-amber-soft text-amber-ink" : "bg-canvas"}`}>
-                <p className="flex items-start gap-2.5 font-semibold">
-                  <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${s.weight > 0 && r.level !== "safe" ? "bg-amber" : "bg-accent"}`} />
+              <li key={`${s.title}-${i}`} className="py-2.5">
+                <p className="flex items-start gap-3 font-semibold">
+                  <span aria-hidden="true" className={`mt-2.5 size-2 shrink-0 rounded-full ${risky && s.weight > 0 ? "bg-amber" : "bg-accent"}`} />
                   {s.title}
                 </p>
-                {s.detail && <p className="mt-1 pl-[1.125rem] text-[0.95rem] opacity-90">{s.detail}</p>}
-                {s.evidence && (
-                  <p className="mt-1.5 pl-[1.125rem]">
-                    <span className="inline-block max-w-full break-all rounded-md bg-white/80 px-2 py-0.5 font-mono text-sm ring-1 ring-black/5">{s.evidence}</span>
+                {all && s.detail && <p className="mt-1 pl-5 text-[0.95rem] text-muted">{s.detail}</p>}
+                {all && s.evidence && (
+                  <p className="mt-1.5 pl-5">
+                    <span className="inline-block max-w-full break-all rounded-md bg-canvas px-2 py-0.5 font-mono text-sm ring-1 ring-line">{s.evidence}</span>
                   </p>
                 )}
               </li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
 
-      {aiPct != null && r.type === "message" && (
-        <p className="mt-4 flex items-center gap-2 text-sm text-muted">
-          <IconInfo className="size-5 shrink-0" />
-          {fmt(c.ai, { p: aiPct })}
-        </p>
-      )}
-
-      {r.advice.length > 0 && (
-        <div className="mt-5">
-          <h3 className="font-bold">{c.advice}</h3>
-          <ul lang="th" className="mt-3 grid gap-2">
-            {r.advice.map((a) => (
+      {/* What to do */}
+      {risky && advice.length > 0 && (
+        <section className="mt-5 rounded-2xl bg-canvas p-4" aria-labelledby="advice-title">
+          <h3 id="advice-title" className="font-bold">
+            {c.advice}
+          </h3>
+          <ul lang="th" className="mt-2 grid gap-2">
+            {advice.map((a) => (
               <li key={a} className="flex gap-3">
                 <IconArrow className="mt-1 size-5 shrink-0 text-accent" />
                 <span>{a}</span>
               </li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
 
-      {lang === "en" && c.engineNote && <p className="mt-4 text-sm text-muted">{c.engineNote}</p>}
+      {(hasMore || r.advice.length > TOP_ADVICE) && (
+        <button
+          type="button"
+          onClick={() => setAll((v) => !v)}
+          aria-expanded={all}
+          className="mt-3 inline-flex min-h-12 items-center gap-2 font-semibold text-accent-ink underline decoration-2 underline-offset-4"
+        >
+          {all ? c.showLess : fmt(c.showAll, { n: reasons.length })}
+          <IconArrow className={`size-4 transition-transform ${all ? "-rotate-90" : "rotate-90"}`} />
+        </button>
+      )}
 
-      <div className="mt-6 flex flex-wrap gap-3">
+      {lang === "en" && c.engineNote && <p className="mt-2 text-sm text-muted">{c.engineNote}</p>}
+
+      <div className="mt-5 flex flex-wrap gap-3">
         <button type="button" onClick={onAgain} className="btn btn-primary !min-h-12">
           <IconRestart className="size-5" />
           {c.again}
         </button>
-        {r.level !== "safe" && (
+        {risky && (
           <a href="tel:1441" className="btn btn-ghost !min-h-12 text-ink">
             <IconPhone className="size-5" />
-            {t.footer.hotline}
+            {c.call}
           </a>
         )}
       </div>
