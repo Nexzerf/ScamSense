@@ -46,6 +46,12 @@ export function Hero() {
               <IconArrow className="size-4" />
             </a>
           </p>
+          <p style={{ "--d": "900ms" } as React.CSSProperties} className="enter mt-1">
+            <a href="/check/" className="inline-flex min-h-12 items-center gap-2 font-semibold text-accent-ink underline decoration-2 underline-offset-4">
+              {t.hero.checkLink}
+              <IconArrow className="size-4 shrink-0" />
+            </a>
+          </p>
         </div>
 
         <div className="mx-auto w-full max-w-[22rem] sm:max-w-[26rem] lg:max-w-[28rem]">

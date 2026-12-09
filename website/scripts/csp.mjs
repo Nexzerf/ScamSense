@@ -8,7 +8,12 @@
  */
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
+
+// The message checker page also talks to the checking server (check-api/), and only that page.
+const checkApi = JSON.parse(readFileSync(new URL("../src/data/check-api.json", import.meta.url), "utf8"));
+const CHECK_ORIGIN = new URL(checkApi.url).origin;
+const extraConnect = { [`check${sep}index.html`]: [CHECK_ORIGIN] };
 
 const OUT = new URL("../out/", import.meta.url).pathname;
 const pages = readdirSync(OUT, { recursive: true }).filter((f) => f.endsWith(".html"));
@@ -30,7 +35,7 @@ for (const page of pages) {
     "style-src 'self' 'unsafe-inline'", // style="" attributes from animations
     "img-src 'self' data:",
     "font-src 'self'",
-    "connect-src 'self'",
+    `connect-src 'self'${(extraConnect[page] ?? []).map((o) => ` ${o}`).join("")}`,
     "frame-src 'none'",
     "worker-src 'none'",
     "manifest-src 'self'",

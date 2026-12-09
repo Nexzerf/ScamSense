@@ -22,7 +22,8 @@
     "download": "Download APK",
     "menu": "Menu",
     "close": "Close menu",
-    "switchLang": "เปลี่ยนเป็นภาษาไทย"
+    "switchLang": "เปลี่ยนเป็นภาษาไทย",
+    "check": "Check a message"
   },
   "hero": {
     "eyebrow": "A scam-protection app for older adults",
@@ -36,7 +37,8 @@
     "howToInstall": "How to install",
     "qrTitle": "Scan to download",
     "qrSub": "Android only",
-    "illustrationAlt": "Line drawing of a grandmother with grey hair in a bun and glasses, holding a phone and raising one hand as if to say: wait, why am I transferring?"
+    "illustrationAlt": "Line drawing of a grandmother with grey hair in a bun and glasses, holding a phone and raising one hand as if to say: wait, why am I transferring?",
+    "checkLink": "Or check a suspicious message now, nothing to install"
   },
   "download": {
     "button": "Download APK",
@@ -473,5 +475,85 @@
     "overBody": "Download the latest file and install it over the old one. Settings and the caregiver's number stay.",
     "reinstallHead": "{old} or earlier",
     "reinstallBody": "That file was signed with a different key. If Android says “App not installed”, uninstall the old app first, install the latest file, then set up the caregiver again."
+  },
+  "check": {
+    "meta": {
+      "title": "Is this SMS a scam? Free message check — OnTumMai (โอนทำไม?)",
+      "description": "Paste a suspicious SMS, chat message, link or phone number and check it with the same engine as the OnTumMai app (scam rules plus Thai AI). Free, works on any device, nothing to install."
+    },
+    "back": "Back to home",
+    "kicker": "Message check",
+    "title": "Is this message a scam?",
+    "sub": "Paste a suspicious SMS, a LINE or Facebook message, a link or a phone number and press Check. It uses the same checks as the OnTumMai app, on any device, with nothing to install.",
+    "label": "Suspicious message, link or phone number",
+    "placeholder": "Paste it here, e.g. “Your account has been suspended. Verify your identity at the link…”",
+    "paste": "Paste",
+    "clear": "Clear",
+    "submit": "Check message",
+    "checking": "Checking…",
+    "waking": "The server is starting up. After a quiet spell the first check can take about a minute.",
+    "count": "{n} / {max} characters",
+    "tooLong": "Longer than {max} characters: only the first part is checked",
+    "examples": "Try an example:",
+    "exampleItems": [
+      {
+        "label": "“Account suspended” SMS",
+        "text": "[ธนาคาร] บัญชีของท่านถูกระงับชั่วคราว กรุณายืนยันตัวตนภายใน 24 ชม. ที่ https://bit.ly/3kTbank มิฉะนั้นบัญชีจะถูกปิดถาวร"
+      },
+      {
+        "label": "A note from family",
+        "text": "แม่ วันนี้กลับบ้านช้านะ ไม่ต้องรอกินข้าว"
+      },
+      {
+        "label": "Fake bank link",
+        "text": "https://ktb-secure-login.xyz/verify"
+      }
+    ],
+    "privacy": "What you paste is sent to the project's server, checked and answered at once. It is not recorded or kept. Never paste an OTP code, a password or a card number.",
+    "result": {
+      "dangerous": {
+        "title": "Dangerous",
+        "lead": "Don't tap the link, don't call back, don't transfer money"
+      },
+      "suspicious": {
+        "title": "Suspicious",
+        "lead": "Don't act on it yet. Check with the organisation directly first"
+      },
+      "safe": {
+        "title": "No danger signs found",
+        "lead": "That isn't a 100% guarantee. If a message asks for money or your details, be careful anyway"
+      },
+      "score": "Risk {score}/100",
+      "as": {
+        "message": "Checked as a message",
+        "link": "Checked as a link",
+        "phone": "Checked as a phone number"
+      },
+      "reasons": "What the check found",
+      "advice": "What to do",
+      "ai": "The app's AI rates it {p}% like a scam message",
+      "engineNote": "Reasons and advice come from the app's engine, which writes them in Thai.",
+      "again": "Check another message"
+    },
+    "errors": {
+      "network": "Can't check right now: the connection or the server may be down. Please try again.",
+      "rate": "Too many checks. Please wait a minute and try again.",
+      "busy": "Many people are checking at once. Please try again.",
+      "empty": "Type or paste the message you want to check",
+      "pasteDenied": "Your browser didn't allow pasting. Long-press the box and choose “Paste”.",
+      "retry": "Try again"
+    },
+    "how": {
+      "title": "How it checks",
+      "items": [
+        "The same checks as the OnTumMai app v1.40: words scammers use, known scam patterns, fake links and phone numbers",
+        "Together with the app's Thai AI, trained on real scam SMS (as with “Check messages with AI” turned on in the app)",
+        "The result is advice, not a verdict. If in doubt, call your bank on the number on your card, or the 1441 hotline (Thailand)"
+      ]
+    },
+    "app": {
+      "title": "Want warnings without copying and pasting?",
+      "body": "The OnTumMai app checks incoming SMS for you and shows a warning when the banking app is opened after a suspicious call. For Android."
+    }
   }
 }

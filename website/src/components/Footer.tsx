@@ -74,6 +74,9 @@ export function Footer({ install = true }: { install?: boolean }) {
           <p className="max-w-xl">{f.disclaimer}</p>
           <p className="flex flex-wrap gap-x-6 gap-y-2">
             <span>{f.license}</span>
+            <a href="/check/" className="font-semibold text-accent-ink underline underline-offset-4">
+              {t.check.kicker}
+            </a>
             <a href="/versions/" className="font-semibold text-accent-ink underline underline-offset-4">
               {t.versions.kicker}
             </a>

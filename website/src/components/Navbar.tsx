@@ -33,12 +33,13 @@ export function LangToggle() {
   );
 }
 
-/** `onHome` false: section links lead back to the home page (used on /versions/). */
-export function Navbar({ onHome = true }: { onHome?: boolean }) {
+/** `onHome` false: section links lead back to the home page (used on /versions/, /check/). `current`: this page's own link. */
+export function Navbar({ onHome = true, current }: { onHome?: boolean; current?: string }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [active, setActive] = useState<string | null>(null);
+  const [scrollActive, setActive] = useState<string | null>(null);
+  const active = current ?? scrollActive;
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 220, damping: 40, restDelta: 0.001 });
   useEffect(() => {
@@ -77,6 +78,7 @@ export function Navbar({ onHome = true }: { onHome?: boolean }) {
 
   const base = onHome ? "" : "/";
   const links = [
+    ["/check/", t.nav.check],
     [`${base}#features`, t.nav.features],
     [`${base}#demo`, t.nav.demo],
     [`${base}#connect`, t.nav.connect],
@@ -93,7 +95,7 @@ export function Navbar({ onHome = true }: { onHome?: boolean }) {
         <a href={onHome ? "#top" : "/"} className="mr-auto rounded-xl">
           <Logo />
         </a>
-        <ul className="hidden items-center gap-1 lg:flex">
+        <ul className="hidden items-center gap-1 xl:flex">
           {links.map(([href, label]) => (
             <li key={href} className="relative">
               {active === href && (
@@ -106,8 +108,8 @@ export function Navbar({ onHome = true }: { onHome?: boolean }) {
               )}
               <a
                 href={href}
-                aria-current={active === href ? "true" : undefined}
-                className={`relative block rounded-full px-3 py-2 text-[0.95rem] transition-colors hover:text-ink ${active === href ? "text-ink" : "text-muted"}`}
+                aria-current={active === href ? (href === current ? "page" : "true") : undefined}
+                className={`relative block whitespace-nowrap rounded-full px-3 py-2 text-[0.95rem] transition-colors hover:text-ink ${active === href ? "text-ink" : "text-muted"}`}
               >
                 {label}
               </a>
@@ -118,7 +120,7 @@ export function Navbar({ onHome = true }: { onHome?: boolean }) {
         <DownloadButton compact className="hidden !min-h-11 !px-5 text-[0.95rem] sm:inline-flex" />
         <button
           type="button"
-          className="grid size-12 place-items-center rounded-full ring-1 ring-line lg:hidden"
+          className="grid size-12 place-items-center rounded-full ring-1 ring-line xl:hidden"
           aria-expanded={open}
           aria-controls="mobile-menu"
           aria-label={open ? t.nav.close : t.nav.menu}
@@ -129,7 +131,7 @@ export function Navbar({ onHome = true }: { onHome?: boolean }) {
       </nav>
       <m.div aria-hidden="true" style={{ scaleX: progress }} className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-accent" />
       {open && (
-        <div id="mobile-menu" className="border-t border-line bg-canvas px-4 pb-6 pt-2 lg:hidden">
+        <div id="mobile-menu" className="border-t border-line bg-canvas px-4 pb-6 pt-2 xl:hidden">
           <ul className="grid">
             {links.map(([href, label]) => (
               <li key={href}>
