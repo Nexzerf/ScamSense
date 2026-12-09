@@ -51,6 +51,7 @@ that version.
 | robots.txt, sitemap.xml | `src/app/robots.ts`, `src/app/sitemap.ts` |
 | Share preview image (1200×630) | `src/app/opengraph-image.png` |
 | Share image of the message check page (1200×630) | `public/og/check.png` |
+| Plain summary for AI assistants (`/llms.txt`), built from the page text | `src/app/llms.txt/route.ts` |
 | Structured data for Google (app, FAQ) | `src/components/StructuredData.tsx` |
 
 Design rules kept in code: 18px root (body never below 18px), tap targets ≥ 48px,
