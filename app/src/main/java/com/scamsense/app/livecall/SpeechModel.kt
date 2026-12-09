@@ -148,7 +148,7 @@ object SpeechModel {
                 val c = (URL(ZIPFORMER_URL).openConnection() as HttpsURLConnection).apply { connectTimeout = 15_000; readTimeout = 60_000 }
                 try {
                     if (c.responseCode !in 200..299) throw IOException("HTTP ${c.responseCode}")
-                    extractZipformer(c.inputStream, part) { ctx.ensureActive(); onProgress(it) }
+                    extractZipformer(c.inputStream, part, onProgress = { ctx.ensureActive(); onProgress(it) })
                 } finally {
                     c.disconnect() // stop the transfer: the rest of the archive is not needed
                 }
