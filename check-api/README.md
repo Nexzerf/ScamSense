@@ -11,8 +11,11 @@ short_description: Checks a pasted SMS with the OnTumMai app's scam engine
 
 # OnTumMai (โอนทำไม?) message check
 
-Runs on Render (free web service, `render.yaml` at the repository root) at
-<https://ontummai-check.onrender.com>. The same Dockerfile also runs as a Hugging Face Docker Space.
+Runs on Render at <https://ontummai-check.onrender.com>: free web service `ontummai-check`,
+Singapore, Docker (`./check-api/Dockerfile`, context `./check-api`), branch
+`claude/youthful-heisenberg-2futus`, env `ALLOWED_ORIGINS` and `RATE_PER_MINUTE`.
+Auto-deploy is off so website commits don't rebuild it: after changing `check-api/`, deploy it
+from the Render dashboard (Manual Deploy). The same Dockerfile also runs as a Hugging Face Docker Space.
 
 The server behind <https://ontummai.pncs.space/check/>. Paste a message there and it is checked
 here by the same engine as the Android app v1.40.0: the app's rules (keywords, known scam
