@@ -38,10 +38,9 @@ RUN mkdir -p /out/model \
 
 # ---------- run ----------
 FROM eclipse-temurin:17-jre
-# Hugging Face Spaces run the container as uid 1000; Render does not mind.
-RUN useradd -m -u 1000 user
-COPY --from=build --chown=user /out /app
-USER user
+# Run as a non-root user, uid 1000 (the image's own "ubuntu" user; Hugging Face Spaces expect 1000).
+COPY --from=build --chown=1000:1000 /out /app
+USER 1000:1000
 ENV PORT=7860 MODEL_DIR=/app/model ALLOWED_ORIGINS=https://ontummai.pncs.space,https://ontummai.vercel.app
 EXPOSE 7860
 # Sized for 512 MB: most memory is ONNX Runtime's (native), so the Java heap stays small.
