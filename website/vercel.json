@@ -56,7 +56,7 @@
       ]
     },
     {
-      "source": "/((?!opengraph-image|og/|icon).*)",
+      "source": "/((?!opengraph-image|og/|icon|apple-icon|favicon).*)",
       "headers": [
         {
           "key": "Cross-Origin-Resource-Policy",
