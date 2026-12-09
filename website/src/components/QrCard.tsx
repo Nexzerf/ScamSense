@@ -3,9 +3,10 @@
 import qrcode from "qrcode-generator";
 import { useEffect, useState } from "react";
 import { RELEASE } from "@/data/release";
+import { SITE_URL } from "@/data/site";
 import { useI18n } from "@/i18n/I18nProvider";
 
-/** QR of the absolute APK URL, built in the browser so it is right on whatever host serves the site. */
+/** QR of the APK on the official address (never the host the page happens to be viewed on, e.g. a mirror or proxy). */
 function useQrPath(text: string | null) {
   const [qr, setQr] = useState<{ d: string; n: number } | null>(null);
   useEffect(() => {
@@ -23,9 +24,7 @@ function useQrPath(text: string | null) {
 
 export function QrCard() {
   const { t } = useI18n();
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => setUrl(new URL(RELEASE.file, location.href).href), []);
-  const qr = useQrPath(url);
+  const qr = useQrPath(`${SITE_URL}${RELEASE.file}`);
 
   return (
     <div className="flex items-center gap-4 rounded-3xl bg-white p-3 pr-5 shadow-[0_1px_0_#e3e6eb,0_12px_32px_-18px_rgb(29_31_36/0.35)] ring-1 ring-line">
