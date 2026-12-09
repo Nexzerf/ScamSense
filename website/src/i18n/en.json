@@ -560,6 +560,32 @@
     "app": {
       "title": "Let the app warn you",
       "body": "The app checks incoming SMS for you and warns before you transfer money. For Android."
+    },
+    "faq": {
+      "kicker": "FAQ",
+      "title": "Scam SMS questions",
+      "items": [
+        {
+          "q": "How can I tell if an SMS is a scam?",
+          "a": "Look for four things: it rushes you, threatens that your account will be frozen or fined, has a link to tap, or asks for an OTP code. Thai banks no longer send links by SMS asking you to fill in details or log in, so a \"bank\" message with a link is most likely a scam. If unsure, paste it in the box above and check."
+        },
+        {
+          "q": "Can I check just a link or a phone number?",
+          "a": "Yes. Paste only the link or the number in the same box and check. It uses the same rules as the OnTumMai app."
+        },
+        {
+          "q": "Does this site keep the message I paste?",
+          "a": "No. The message is sent to the server, checked, and the result comes straight back. The text is not stored. Still, never paste an OTP code or a password."
+        },
+        {
+          "q": "How far can I trust the result?",
+          "a": "It uses the same rules and Thai AI as the app, but no system is 100% right. If the result finds no danger but the message asks you to send money or enter details, call your bank on the number on your card, or call 1441, first."
+        },
+        {
+          "q": "I tapped the link or sent money. What now?",
+          "a": "If you sent money, call the 1441 hotline at once to freeze the receiving account, then call your bank. If you typed a password after tapping a link, change it now. If you installed an app from a link, turn off the internet and contact your bank."
+        }
+      ]
     }
   }
 }

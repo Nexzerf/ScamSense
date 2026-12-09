@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import checkApi from "@/data/check-api.json";
 import { fmt, useI18n } from "@/i18n/I18nProvider";
 import { DownloadButton } from "./Download";
+import { Faq } from "./Faq";
 import { Footer } from "./Footer";
 import { IconArrow, IconCheck, IconClose, IconCopy, IconLock, IconPhone, IconRestart } from "./Icons";
 import { Navbar } from "./Navbar";
@@ -312,6 +313,7 @@ export function CheckView() {
             </aside>
           </div>
         </div>
+        <Faq id="check-faq" kicker={c.faq.kicker} title={c.faq.title} items={c.faq.items} className="mx-auto max-w-[1200px] px-1 pb-20 pt-16 sm:px-0 md:pb-28 md:pt-24" />
       </main>
       <Footer install={false} />
     </>

@@ -3,6 +3,16 @@ import { RELEASE, sizeLabel } from "@/data/release";
 import { SITE_URL } from "@/data/site";
 import { ADVISORS, DEVELOPERS } from "@/data/team";
 
+const CAMT = { "@type": "CollegeOrUniversity", name: th.team.org, url: "https://camt.cmu.ac.th/" };
+const person = (p: { th: string; en: string; url?: string }) => ({
+  "@type": "Person",
+  name: p.th,
+  alternateName: p.en,
+  ...(p.url ? { url: p.url } : {}),
+  affiliation: CAMT,
+});
+const ld = (graph: object[]) => JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
+
 /**
  * schema.org data for search engines (rendered into the static HTML, read by Google for rich results).
  * Only facts that are true on the page: no ratings, no download counts.
@@ -29,6 +39,7 @@ export function StructuredData() {
       applicationCategory: "SecurityApplication",
       softwareVersion: RELEASE.version,
       datePublished: RELEASE.date,
+      dateModified: RELEASE.date,
       downloadUrl: `${SITE_URL}${RELEASE.file}`,
       ...(sizeLabel ? { fileSize: sizeLabel } : {}),
       inLanguage: "th",
@@ -36,8 +47,10 @@ export function StructuredData() {
       license: "https://www.gnu.org/licenses/gpl-3.0.html",
       offers: { "@type": "Offer", price: "0", priceCurrency: "THB" },
       image: `${SITE_URL}/opengraph-image.png`,
-      author: DEVELOPERS.map((p) => ({ "@type": "Person", name: p.th, alternateName: p.en, ...(p.url ? { url: p.url } : {}) })),
-      contributor: ADVISORS.map((p) => ({ "@type": "Person", name: p.th, alternateName: p.en, ...(p.url ? { url: p.url } : {}) })),
+      author: DEVELOPERS.map(person),
+      contributor: ADVISORS.map(person),
+      sourceOrganization: CAMT,
+      sameAs: ["https://github.com/Nexzerf/ScamSense"],
     },
     {
       "@type": "FAQPage",
@@ -51,8 +64,7 @@ export function StructuredData() {
       })),
     },
   ];
-  const json = JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />;
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld(graph) }} />;
 }
 
 /** schema.org data for /check/: the free web checker, and where it sits in the site. */
@@ -75,7 +87,9 @@ export function CheckStructuredData() {
       featureList: th.check.how.items,
       image: `${SITE_URL}/og/check.png`,
       isPartOf: { "@id": `${SITE_URL}/#website` },
-      publisher: { "@id": `${SITE_URL}/#app` },
+      isBasedOn: { "@id": `${SITE_URL}/#app` },
+      author: DEVELOPERS.map(person),
+      sourceOrganization: CAMT,
     },
     {
       "@type": "BreadcrumbList",
@@ -85,7 +99,17 @@ export function CheckStructuredData() {
         { "@type": "ListItem", position: 2, name: th.check.kicker, item: url },
       ],
     },
+    {
+      "@type": "FAQPage",
+      "@id": `${url}#faq`,
+      inLanguage: "th",
+      about: { "@id": `${url}#checker` },
+      mainEntity: th.check.faq.items.map((item) => ({
+        "@type": "Question",
+        name: item.q,
+        acceptedAnswer: { "@type": "Answer", text: item.a },
+      })),
+    },
   ];
-  const json = JSON.stringify({ "@context": "https://schema.org", "@graph": graph }).replace(/</g, "\\u003c");
-  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: json }} />;
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld(graph) }} />;
 }
