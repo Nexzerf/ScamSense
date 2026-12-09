@@ -10,11 +10,13 @@ import { Faq } from "@/components/Faq";
 import { Team } from "@/components/Team";
 import { Footer } from "@/components/Footer";
 import { PageMeta } from "@/components/PageMeta";
+import { StructuredData } from "@/components/StructuredData";
 
 export default function Page() {
   return (
     <>
       <PageMeta page="home" />
+      <StructuredData />
       <Navbar />
       <main id="main">
         <Hero />

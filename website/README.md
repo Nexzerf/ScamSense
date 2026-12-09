@@ -46,6 +46,11 @@ that version.
 | Version history page | `src/components/VersionsView.tsx` |
 | Hero illustration (inline SVG) | `src/components/Grandma.tsx` |
 | Colours, type scale, motion | `src/app/globals.css` |
+| Site address (canonical, sitemap, share links) | `src/data/site.ts` or `NEXT_PUBLIC_SITE_URL` |
+| Page titles, descriptions, keywords (SEO) | `meta` in `src/i18n/th.json` / `en.json` |
+| robots.txt, sitemap.xml | `src/app/robots.ts`, `src/app/sitemap.ts` |
+| Share preview image (1200×630) | `src/app/opengraph-image.png` |
+| Structured data for Google (app, FAQ) | `src/components/StructuredData.tsx` |
 
 Design rules kept in code: 18px root (body never below 18px), tap targets ≥ 48px,
 amber `#F5A524` only on scam-alert UI, all motion off under `prefers-reduced-motion`.

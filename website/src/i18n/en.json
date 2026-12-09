@@ -1,7 +1,16 @@
 {
   "meta": {
-    "title": "OnTumMai (โอนทำไม?) — Pause before you pay",
-    "description": "A free Android app that helps older adults stop and think before a risky money transfer, and lets their family know. Download the APK."
+    "title": "OnTumMai (โอนทำไม?) — Scam protection app for older adults",
+    "description": "A free Android app that protects older adults from call-centre scams and scam SMS: it listens for suspicious calls, warns before a money transfer and texts their family right away. Download the APK.",
+    "keywords": [
+      "scam protection app",
+      "call centre scam",
+      "scam SMS",
+      "older adults",
+      "Thailand",
+      "OnTumMai",
+      "Android APK"
+    ]
   },
   "nav": {
     "skip": "Skip to content",
@@ -16,7 +25,7 @@
     "switchLang": "เปลี่ยนเป็นภาษาไทย"
   },
   "hero": {
-    "eyebrow": "A transfer safety check for older adults",
+    "eyebrow": "A scam-protection app for older adults",
     "title": "Pause before you pay.",
     "lines": [
       "Warns you when you open a banking app after a suspicious call",

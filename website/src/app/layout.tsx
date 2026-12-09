@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_Thai, Plus_Jakarta_Sans } from "next/font/google";
 import th from "@/i18n/th.json";
 import { Providers } from "@/components/Providers";
+import { SITE_URL } from "@/data/site";
 import "./globals.css";
 
 const plexThai = IBM_Plex_Sans_Thai({
@@ -19,9 +20,23 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: th.meta.title,
   description: th.meta.description,
-  openGraph: { title: th.meta.title, description: th.meta.description, type: "website", locale: "th_TH" },
+  applicationName: "OnTumMai (โอนทำไม?)",
+  keywords: th.meta.keywords,
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: th.meta.title,
+    description: th.meta.description,
+    url: "/",
+    siteName: "โอนทำไม? OnTumMai",
+    type: "website",
+    locale: "th_TH",
+    alternateLocale: ["en_US"],
+  },
+  twitter: { card: "summary_large_image", title: th.meta.title, description: th.meta.description },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = { themeColor: "#F6F7F9", width: "device-width", initialScale: 1 };
