@@ -52,6 +52,7 @@ that version.
 | Share preview image (1200×630) | `src/app/opengraph-image.png` |
 | Share image of the message check page (1200×630) | `public/og/check.png` |
 | Plain summary for AI assistants (`/llms.txt`), built from the page text | `src/app/llms.txt/route.ts` |
+| IndexNow key (Bing); `npm run indexnow` after a deploy asks Bing to recrawl the sitemap | `public/<key>.txt`, `scripts/indexnow.mjs` |
 | Structured data for Google (app, FAQ) | `src/components/StructuredData.tsx` |
 
 Design rules kept in code: 18px root (body never below 18px), tap targets ≥ 48px,
