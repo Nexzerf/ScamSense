@@ -1,0 +1,16 @@
+export type Person = { th: string; en: string; url?: string };
+
+export const DEVELOPERS: Person[] = [
+  { th: "ภานิชา ศรีกระจ่าง", en: "Panicha Srikrachang" },
+  { th: "ชัญญา สายวุฒิกุล", en: "Chanya Saiwoottikun" },
+  { th: "ฉันชนก ก้างออน", en: "Chanchanok Kang-on" },
+];
+
+export const ADVISORS: Person[] = [
+  { th: "รองศาสตราจารย์ ดร.ภาสิทธิ์ เจริญขวัญ", en: "Assoc.Prof.Phasit Charoenkwan, Ph.D." },
+  {
+    th: "ผู้ช่วยศาสตราจารย์ ดร.กฤตวยาน์ ทองคู่",
+    en: "Asst.Prof.Krittawaya Thongkoo, Ph.D.",
+    url: encodeURI("https://camt.cmu.ac.th/personals/อ-ดร-กฤตวยาน์-ทองคู่/"),
+  },
+];

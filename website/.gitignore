@@ -1,0 +1,7 @@
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+# The APK is copied in by `npm run release`; it is too large to keep in git twice.
+public/downloads/*.apk

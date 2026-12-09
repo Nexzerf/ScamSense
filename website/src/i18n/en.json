@@ -1,0 +1,297 @@
+{
+  "meta": {
+    "title": "OnTumMai (โอนทำไม?) — Pause before you pay",
+    "description": "A free Android app that helps older adults stop and think before a risky money transfer, and lets their family know. Download the APK."
+  },
+  "nav": {
+    "skip": "Skip to content",
+    "features": "Features",
+    "demo": "Demo",
+    "connect": "How to connect",
+    "requirements": "Requirements",
+    "team": "Team",
+    "download": "Download APK",
+    "menu": "Menu",
+    "close": "Close menu",
+    "switchLang": "เปลี่ยนเป็นภาษาไทย"
+  },
+  "hero": {
+    "eyebrow": "A transfer safety check for older adults",
+    "title": "Pause before you pay.",
+    "lines": [
+      "Checks risky transfers before you confirm",
+      "Tells your family right away when something looks wrong",
+      "Big text, big buttons — grandparents can use it on their own"
+    ],
+    "notOnStore": "Not on Play Store yet — install from APK",
+    "howToInstall": "How to install",
+    "qrTitle": "Scan to download",
+    "qrSub": "Android only",
+    "illustrationAlt": "Line drawing of a grandmother with grey hair in a bun and glasses, holding a phone and raising one hand as if to say: wait, why am I transferring?"
+  },
+  "download": {
+    "button": "Download APK",
+    "version": "Version",
+    "size": "Size",
+    "checksum": "SHA-256",
+    "copy": "Copy",
+    "copied": "Copied",
+    "pending": "File coming soon",
+    "guideTitle": "Install the APK in 3 steps",
+    "guideSub": "Android always asks before installing an app that isn't from Play Store. That's normal.",
+    "steps": [
+      {
+        "title": "Download, then open the file",
+        "body": "Tap Download and wait for it to finish. Then tap the ontummai file in your notifications, or in the Files app → Downloads."
+      },
+      {
+        "title": "Allow the install",
+        "body": "If you see “not allowed to install unknown apps”, tap Settings, turn on “Allow from this source”, then go back."
+      },
+      {
+        "title": "Tap “Install”",
+        "body": "If Play Protect says it doesn't recognise the developer, tap “More details” → “Install anyway”. Afterwards you can switch step 2 off again."
+      }
+    ],
+    "verify": "Want to be sure the file wasn't changed? Compare its SHA-256 with the code above."
+  },
+  "audience": {
+    "kicker": "Who it's for",
+    "title": "For grandparents, and the family who look out for them",
+    "elder": {
+      "title": "For grandparents",
+      "who": "Adults 60+ in Thailand who use an Android phone for mobile banking or PromptPay.",
+      "points": [
+        "Warnings in plain Thai, no technical words",
+        "Big buttons, with a call-family button on every warning",
+        "Little to set up — family can do it once for you"
+      ]
+    },
+    "family": {
+      "title": "For family guardians",
+      "who": "Children and grandchildren who want to know when a parent or grandparent runs into something suspicious.",
+      "points": [
+        "Get an SMS the moment an important warning appears",
+        "Get a short weekly summary of what was caught",
+        "No need to keep calling to check — you hear when it matters"
+      ]
+    }
+  },
+  "features": {
+    "kicker": "Features",
+    "title": "A moment to think, before money leaves the account",
+    "items": [
+      {
+        "title": "Risky-transfer warning",
+        "body": "Open a banking app right after a call from an unknown number, and a pause screen appears first."
+      },
+      {
+        "title": "Scam-call & keyword detection",
+        "body": "Checks SMS, LINE, links and phone numbers for scam tricks, like asking for an OTP or a “safe account”."
+      },
+      {
+        "title": "One tap to call family",
+        "body": "A big button on every warning calls someone you trust, or the 1441 scam hotline."
+      },
+      {
+        "title": "Family alerts",
+        "body": "Sends your family an SMS when an important warning appears, plus a weekly summary."
+      },
+      {
+        "title": "Large-text mode",
+        "body": "Three text sizes and strong contrast, easy on the eyes."
+      },
+      {
+        "title": "Thai voice guidance",
+        "body": "Hear results read aloud in Thai, and speak a message to check it instead of typing."
+      }
+    ]
+  },
+  "demo": {
+    "kicker": "Demo",
+    "title": "Tap through a warning",
+    "sub": "A pretend transfer right after a call from an unknown number. Tap the buttons on the phone to continue.",
+    "label": "Simulation — no real data",
+    "restart": "Start over",
+    "stepOf": "Step {n} of 4",
+    "stepNames": ["Home", "Enter transfer", "Pause & ask", "Result"],
+    "home": {
+      "hello": "Hello, Grandma Somjai",
+      "status": "Protection is on",
+      "recentCall": "Call 5 minutes ago",
+      "recentCallFrom": "Unknown number 02-xxx-x789",
+      "transfer": "Transfer",
+      "check": "Check a message"
+    },
+    "transfer": {
+      "title": "Transfer",
+      "to": "To",
+      "toName": "Mr. K's account (never paid before)",
+      "amount": "Amount",
+      "amountValue": "฿ 48,000",
+      "note": "Note",
+      "noteValue": "As the officer told me",
+      "next": "Next"
+    },
+    "ask": {
+      "badge": "Wait",
+      "title": "Why are you transferring?",
+      "sub": "Pick the closest answer",
+      "options": [
+        "Someone called and told me to",
+        "Buying something online",
+        "An investment with high returns",
+        "Family / paying a bill"
+      ]
+    },
+    "results": [
+      {
+        "level": "Very high risk",
+        "title": "Scammers call and tell you to pay",
+        "body": "Police, banks and government offices never ask you to move money to a “safe account”."
+      },
+      {
+        "level": "Check first",
+        "title": "Can you trust this shop?",
+        "body": "If the shop wants a personal account or the price is oddly low, ask your family first."
+      },
+      {
+        "level": "High risk",
+        "title": "Fast, sure profits are a common trick",
+        "body": "Investments that promise quick, guaranteed returns are one of the most common scams."
+      },
+      {
+        "level": "Looks normal",
+        "title": "Check the account name once more",
+        "body": "If the name matches someone you know, go ahead."
+      }
+    ],
+    "actions": {
+      "cancel": "Don't transfer",
+      "call": "Call grandchild",
+      "continue": "Continue",
+      "wait": "Continue in {s}s"
+    },
+    "done": {
+      "cancel": "Transfer cancelled. Your money is safe.",
+      "call": "Calling Mint (grandchild)…",
+      "continue": "Back to the transfer. Your family got an SMS.",
+      "note": "In the real app these buttons open your own phone or banking app."
+    }
+  },
+  "connect": {
+    "kicker": "How to connect",
+    "title": "Link a grandparent's phone with family",
+    "sub": "Do it once. Takes under 5 minutes.",
+    "steps": [
+      {
+        "title": "Install on the elder's phone",
+        "body": "Download the APK from this page, open the app and allow each permission as it asks."
+      },
+      {
+        "title": "Install on the family phone",
+        "body": "Use the same file. Open the app and choose that you are the guardian."
+      },
+      {
+        "title": "Pair with a 6-digit code or QR",
+        "body": "The elder's phone shows a 6-digit code and a QR. Scan it, or type the code."
+      },
+      {
+        "title": "Choose alert settings",
+        "body": "Pick what you want to hear about: every warning, only serious ones, or a weekly summary."
+      }
+    ]
+  },
+  "req": {
+    "kicker": "Requirements & limitations",
+    "title": "What phones it runs on, and what it can't do",
+    "specTitle": "Device requirements",
+    "specs": [
+      { "label": "System", "value": "Android {android} or newer" },
+      { "label": "Memory (RAM)", "value": "3 GB or more" },
+      { "label": "Free space", "value": "100 MB (about 300 MB more for the optional AI models)" },
+      { "label": "Internet", "value": "For downloading; checks run on the phone" },
+      { "label": "Voice", "value": "Uses the phone's speech recogniser for voice check or call check" }
+    ],
+    "limitTitle": "Honest limitations",
+    "limits": [
+      "Android only — no iPhone version yet",
+      "Cannot block a bank transfer itself, only warn",
+      "May miss new scam patterns",
+      "Needs the phone's language set to Thai",
+      "A research prototype, still being developed"
+    ]
+  },
+  "privacy": {
+    "kicker": "Privacy & permissions",
+    "title": "What it asks for, and what it keeps",
+    "sub": "Each permission is asked for when it's needed, with a reason, and you can say no.",
+    "permsTitle": "Permissions",
+    "perms": [
+      { "name": "Display over other apps", "why": "So the “pause before you pay” screen can appear over a banking app or a call." },
+      { "name": "Usage access", "why": "Only to notice that a banking app was just opened. App use is never stored or sent." },
+      { "name": "Send SMS", "why": "To text the family members you choose." },
+      { "name": "Phone", "why": "To know when a call starts or ends, and hang up confirmed scam calls (if turned on)." },
+      { "name": "Notification access (optional)", "why": "To check incoming SMS and LINE messages, on the phone only." },
+      { "name": "Installed apps", "why": "To find remote-control apps and fake bank apps." }
+    ],
+    "dataTitle": "Your data",
+    "data": [
+      "Messages, links and numbers are checked on the phone and never sent anywhere",
+      "History is encrypted on the phone, never backed up to the cloud, and can be wiped any time",
+      "Account and phone numbers in history are masked to the last 3 digits",
+      "The weekly summary keeps counts only — no numbers or messages",
+      "No ads, no sign-up"
+    ]
+  },
+  "faq": {
+    "kicker": "FAQ",
+    "title": "Questions people ask",
+    "items": [
+      {
+        "q": "Is it free?",
+        "a": "Yes, completely. No ads and no subscription. It's free software under the GNU GPL v3 licence."
+      },
+      {
+        "q": "Is it safe to install an APK?",
+        "a": "Yes, if you download it from this page. Never install an APK someone sends you on LINE or SMS — scammers do this a lot. You can compare the SHA-256 code to confirm the file wasn't changed."
+      },
+      {
+        "q": "Does it read my bank account?",
+        "a": "No. It can't see balances, passwords or transfers. It only notices that a banking app was opened, so the warning appears in time."
+      },
+      {
+        "q": "Does it work on iPhone?",
+        "a": "Not yet. Android only for now."
+      },
+      {
+        "q": "What if I already transferred?",
+        "a": "Call the 1441 hotline straight away to ask for the receiving account to be frozen, then call your bank. The app has a step-by-step guide."
+      }
+    ]
+  },
+  "team": {
+    "kicker": "Team",
+    "title": "The people behind OnTumMai",
+    "devs": "Developed by",
+    "advisors": "Advisors",
+    "org": "College of Arts, Media and Technology (CAMT), Chiang Mai University",
+    "profile": "Profile"
+  },
+  "footer": {
+    "ctaTitle": "Set it up for someone you love today",
+    "ctaSub": "Under 5 minutes. Free, with no ads.",
+    "changelog": "What's new",
+    "changelogItems": [
+      "Hangs up at once when a call's risk score is very high",
+      "New call rules for “your grandchild is in trouble” and bank-app coaching calls",
+      "Flags Thai short links such as ps.in.th",
+      "Block a scam message's sender right from the warning"
+    ],
+    "contact": "Contact",
+    "license": "Free software, GNU GPL v3",
+    "disclaimer": "OnTumMai is a first line of warning and cannot catch everything. If in doubt, ask someone you trust or call the 1441 hotline.",
+    "hotline": "Online scam hotline 1441",
+    "top": "Back to top"
+  }
+}
