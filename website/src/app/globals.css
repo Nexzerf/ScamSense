@@ -82,6 +82,10 @@ p, li { text-wrap: pretty; }
 .anim-ping { animation: ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes ring { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.07); opacity: 0.35; } }
 .anim-ring { animation: ring 1.6s ease-in-out infinite; }
+/* Demo phone: a light sweep while a message is checked, and a ringing handset. */
+@keyframes scan { from { transform: translateX(0); } to { transform: translateX(400%); } }
+.anim-scan { animation: scan 1.5s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+@keyframes wiggle { 0%, 60%, 100% { transform: rotate(0); } 10%, 30%, 50% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
 
 /* ---------- entrance (pure CSS: runs on first paint, before JavaScript) ---------- */
 @keyframes enter { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }

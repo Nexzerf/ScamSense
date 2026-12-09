@@ -74,7 +74,7 @@ export function Connect() {
                 )}
                 {i === 3 && (
                   <p aria-hidden="true" className="mt-4 max-w-64 rounded-2xl rounded-tl-md bg-white px-4 py-3 text-sm leading-relaxed ring-1 ring-line">
-                    <span className="font-bold">OnTumMai</span> · {t.demo.warn.title}
+                    <span className="font-bold">OnTumMai</span> · {t.demo.bank.warn.title}
                   </p>
                 )}
               </div>

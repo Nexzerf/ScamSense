@@ -110,61 +110,167 @@
     ]
   },
   "demo": {
-    "kicker": "Demo",
+    "kicker": "Try it",
     "title": "Tap through a warning",
-    "sub": "A real-life moment: a call from an unknown number, then opening a banking app. Tap the buttons on the phone to continue.",
-    "label": "Simulation — no real data",
+    "sub": "Pick a situation, then tap the phone to move on. The words on screen are the app's own.",
+    "label": "Simulation, no real data",
     "restart": "Start over",
-    "stepOf": "Step {n} of 4",
-    "stepNames": [
-      "Unknown caller",
-      "Open banking app",
-      "Stop before you transfer!",
-      "Result"
-    ],
+    "pick": "Pick a situation",
+    "behind": "What's happening behind the scenes",
+    "stepOf": "Step {n} of {total}",
+    "scenarios": {
+      "call": {
+        "name": "Scam call",
+        "hint": "Listens, hangs up"
+      },
+      "bank": {
+        "name": "Bank app",
+        "hint": "Pause before paying"
+      },
+      "sms": {
+        "name": "Scam SMS",
+        "hint": "Warns and blocks"
+      }
+    },
+    "family": {
+      "title": "The SMS family gets straight away",
+      "to": "To: Somjai (daughter)"
+    },
     "call": {
+      "steps": [
+        "Incoming call",
+        "Listening",
+        "Warn and hang up",
+        "Safe"
+      ],
+      "narr": [
+        "A number that isn't in the contacts is calling. OnTumMai gets ready to listen and starts checking once the call is answered.",
+        "The caller's voice is turned into text on the phone itself, never recorded, and every sentence gets a risk score. Risky words show in yellow.",
+        "The score is very high: a full-screen warning, a spoken alert on the speaker, an SMS to family, and a countdown to hang up.",
+        "The call is over. No money moved, and family knew from the moment the warning appeared."
+      ],
       "incoming": "Incoming call",
       "number": "02-xxx-x789",
       "unknown": "Unknown number",
-      "listening": "OnTumMai is listening to this call",
-      "heard": "Heard: “safe account”, “transfer now”",
-      "verdict": "Looks like a scam",
-      "hangup": "Hang up"
+      "ready": "OnTumMai is ready to listen",
+      "readySub": "Checks start once you answer",
+      "accept": "Answer",
+      "decline": "Decline",
+      "chips": [
+        "Listening",
+        "Suspicious",
+        "Dangerous · don't transfer"
+      ],
+      "lines": [
+        "Hello, I'm calling from the [police station].",
+        "Your [bank account] is linked to a money-laundering case.",
+        "You must [transfer] it to a [safe account] today. [Don't hang up]."
+      ],
+      "note": "Transcribed from voice · may contain errors",
+      "meter": "Call risk score",
+      "meterMark": "80+ hangs up at once",
+      "alertTitle": "Stop! This call is a scam",
+      "alertBody": "Don't transfer money. Don't give an OTP, account number or ID card number.",
+      "caller": "Number 02-xxx-x789",
+      "heard": "Heard: “transfer” “safe account” “don't hang up”",
+      "speak": "OnTumMai found a scammer. Hanging up for you.",
+      "sending": "Texting family…",
+      "sent": "Family has been texted",
+      "hangNow": "Hang up now ({s})",
+      "keep": "Cancel, I know this person",
+      "hungTitle": "Call ended for you",
+      "hungBody": "You're safe. Don't call this number back, and don't do anything they asked.",
+      "keptTitle": "Automatic hang-up cancelled",
+      "keptBody": "If the caller asks for money or a code, hang up straight away.",
+      "sms": "OnTumMai alert: this phone just had a call that looks like a scam, from 02-xxx-x789 at 14:05. It warned and hung up. Please call the owner soon to check they haven't transferred money or given any code."
     },
-    "phone": {
+    "bank": {
+      "steps": [
+        "Open the bank app",
+        "Pause before paying!",
+        "Result"
+      ],
+      "narr": [
+        "After a call that looked like a scam, OnTumMai keeps watch. If a bank app opens next, a warning comes first.",
+        "“Continue” unlocks after 10 seconds, to leave time to think, and family get an SMS as soon as the warning appears.",
+        "Whichever button you press, the app never blocks you. It only makes you stop and think first."
+      ],
+      "notif": "Last call: dangerous (86/100)",
+      "notifSub": "Number 02-xxx-x789",
       "apps": [
         "Phone",
         "Messages",
         "LINE",
         "Bank app"
       ],
-      "hint": "Tap “Bank app”"
-    },
-    "warn": {
-      "title": "Stop before you transfer!",
-      "reason": "You just talked to 02-xxx-x789, which OnTumMai heard as a likely scam, and now you're opening a banking app.",
-      "ifTitle": "If someone told you to transfer",
-      "bullets": [
-        "Police, courts, banks and government offices never ask you to transfer money to “check your account”.",
-        "Don't pay into an account the caller gives you, even if they call it a safe account."
-      ],
-      "cancel": "Don't transfer — leave the bank app",
-      "call": "Call my family first",
-      "hotline": "Call the 1441 hotline",
-      "continue": "I've checked, continue",
-      "wait": "I've checked, continue ({s})"
-    },
-    "done": {
-      "cancel": "Left the banking app. Your money is safe.",
-      "call": "Calling your family…",
-      "hotline": "Calling the 1441 online-scam hotline…",
-      "continue": "Back to the banking app. No repeat warning for 10 minutes.",
-      "note": "In the real app these buttons open your own phone app."
+      "hint": "Tap “Bank app”",
+      "warn": {
+        "title": "Stop before you transfer!",
+        "reason": "You just talked with 02-xxx-x789, which OnTumMai heard as a likely scam, and now a bank app is opening.",
+        "ifTitle": "If someone told you to transfer",
+        "bullets": [
+          "Police, courts, banks and government offices never ask you to transfer money to “check an account”.",
+          "Don't send money to an account the caller gives you, even if they call it a safe account."
+        ],
+        "cancel": "Don't transfer, leave the bank app",
+        "call": "Call family first",
+        "hotline": "Call the 1441 hotline",
+        "continue": "I've checked, continue",
+        "wait": "I've checked, continue ({s})"
+      },
+      "done": {
+        "cancel": "Bank app closed. The money is all still there.",
+        "call": "Calling family…",
+        "hotline": "Calling 1441, the online scam hotline…",
+        "continue": "Back to the bank app. No repeat warning for 10 minutes.",
+        "note": "In the real app, the call buttons open your own phone app."
+      },
+      "sms": "OnTumMai alert: the owner is opening a bank app after talking with 02-xxx-x789, which looks like a scam, at 14:05. They were warned to stop before transferring. Please call them soon."
     },
     "sms": {
-      "title": "The SMS your family gets right away",
-      "from": "To: Daughter, Somjai",
-      "text": "OnTumMai alert (sent in Thai): the phone's owner is opening a banking app after talking to 02-xxx-x789, which looks like a scam, at 14:05. They were told to stop before transferring. Please call them soon."
+      "steps": [
+        "Message arrives",
+        "Full-screen warning",
+        "Result"
+      ],
+      "narr": [
+        "A new message arrives. OnTumMai checks it on the phone straight away, before anyone opens it.",
+        "A dangerous message gets a full-screen warning, and its notification is hidden so the link can't be tapped by mistake.",
+        "The message stays in the messaging app, but a blocked sender's new messages no longer pop up."
+      ],
+      "found": "What OnTumMai found in this message",
+      "reasons": [
+        "A ps.in.th short link hides the real site",
+        "Claims the account is suspended",
+        "Rushes you: within 24 hours"
+      ],
+      "app": "Messages",
+      "sender": "SMS-Alert",
+      "text": "Your account has been temporarily suspended. Verify your identity within 24 hrs at ps.in.th/k8Xq2",
+      "now": "now",
+      "checking": "OnTumMai is checking this message…",
+      "title": "Scam message!",
+      "from": "The message from SMS-Alert looks like a scam",
+      "hidden": "Its notification has been hidden",
+      "adviceTitle": "Don't do what it says",
+      "advice": [
+        "Don't tap the link",
+        "Don't call the number back or add them on LINE",
+        "Don't transfer money, give an OTP or a password"
+      ],
+      "ok": "Got it, I won't",
+      "block": "Block this sender",
+      "why": "Why is it dangerous?",
+      "whyTitle": "Why it's dangerous",
+      "close": "Close",
+      "confirmTitle": "Block SMS-Alert?",
+      "confirmBody": "New messages from this name will always be hidden. Careful: if your bank really sends from this name, real messages such as OTP codes will be hidden too.",
+      "cancel": "Cancel",
+      "confirm": "Block",
+      "blockedTitle": "SMS-Alert blocked",
+      "blockedBody": "New messages from this sender will always be hidden.",
+      "okTitle": "Well done, the link wasn't tapped",
+      "okBody": "The message is still in the messaging app. To delete it, press and hold it, then choose “Delete” (don't tap the link)."
     }
   },
   "connect": {

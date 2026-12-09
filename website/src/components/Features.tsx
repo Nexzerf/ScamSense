@@ -50,7 +50,7 @@ function PauseChip() {
         <span className="grid size-8 place-items-center rounded-full bg-amber font-bold text-ink">!</span>
         <span className="text-sm font-bold text-amber-ink">OnTumMai</span>
       </div>
-      <p className="mt-3 font-bold leading-snug">{t.demo.warn.title}</p>
+      <p className="mt-3 font-bold leading-snug">{t.demo.bank.warn.title}</p>
       <div className="mt-3 grid gap-1.5">
         <span className="h-2.5 rounded-full bg-white" />
         <span className="h-2.5 w-3/4 rounded-full bg-white" />
