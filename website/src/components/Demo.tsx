@@ -6,73 +6,91 @@ import { fmt, useI18n } from "@/i18n/I18nProvider";
 import { Reveal, SectionHead } from "./Reveal";
 import { IconCheck, IconPhone, IconRestart, IconShieldPause } from "./Icons";
 
-type Outcome = "cancel" | "call" | "continue";
-const WAIT_SECONDS = 5;
-const SAFE_CHOICE = 3; // "family / paying a bill": no countdown before Continue
+type Outcome = "cancel" | "call" | "hotline" | "continue";
+/** Same hold as the app's TransferGuardPolicy.holdSeconds(dangerous = true). */
+const HOLD_SECONDS = 10;
+const ease = [0.22, 1, 0.36, 1] as const;
 
 export function Demo() {
   const { t } = useI18n();
   const d = t.demo;
   const [step, setStep] = useState(0);
-  const [choice, setChoice] = useState<number | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
-  const [wait, setWait] = useState(0);
+  const [hold, setHold] = useState(HOLD_SECONDS);
 
-  const risky = choice !== null && choice !== SAFE_CHOICE;
-
-  // Like the app: "Continue" unlocks only after a short countdown on risky answers.
+  // Like the app: "I've checked, continue" unlocks only after a countdown.
   useEffect(() => {
-    if (step !== 3 || !risky || outcome) return;
-    setWait(WAIT_SECONDS);
-    const id = setInterval(() => setWait((s) => (s > 0 ? s - 1 : 0)), 1000);
+    if (step !== 2 || outcome) return;
+    setHold(HOLD_SECONDS);
+    const id = setInterval(() => setHold((s) => (s > 0 ? s - 1 : 0)), 1000);
     return () => clearInterval(id);
-  }, [step, risky, outcome]);
+  }, [step, outcome]);
 
   const restart = () => {
     setStep(0);
-    setChoice(null);
     setOutcome(null);
+  };
+  const finish = (o: Outcome) => {
+    setOutcome(o);
+    setStep(3);
   };
 
   const screenKey = outcome ? `done-${outcome}` : `s${step}`;
   let screen: ReactNode;
   if (outcome) screen = <DoneScreen outcome={outcome} onRestart={restart} />;
-  else if (step === 0) screen = <HomeScreen onTransfer={() => setStep(1)} />;
-  else if (step === 1) screen = <TransferScreen onNext={() => setStep(2)} />;
-  else if (step === 2)
-    screen = (
-      <AskScreen
-        onPick={(i) => {
-          setChoice(i);
-          setStep(3);
-        }}
-      />
-    );
-  else screen = <ResultScreen choice={choice ?? 0} wait={risky ? wait : 0} onOutcome={setOutcome} />;
+  else if (step === 0) screen = <CallScreen onHangUp={() => setStep(1)} />;
+  else if (step === 1) screen = <AppsScreen onBank={() => setStep(2)} />;
+  else screen = <WarnScreen hold={hold} onOutcome={finish} />;
 
   return (
     <section id="demo" aria-labelledby="demo-title" className="px-3 sm:px-6">
-      <div className="mx-auto grid max-w-[1200px] items-center gap-10 rounded-[var(--radius-panel)] bg-white px-5 py-16 ring-1 ring-line sm:px-10 md:py-20 lg:grid-cols-[1fr_auto] lg:gap-16 lg:px-14">
+      <div className="mx-auto grid max-w-[1200px] grid-cols-[minmax(0,1fr)] items-center gap-10 rounded-[var(--radius-panel)] bg-white px-5 py-16 ring-1 ring-line sm:px-10 md:py-20 lg:grid-cols-[1fr_auto] lg:gap-16 lg:px-14">
         <div>
           <SectionHead id="demo-title" kicker={d.kicker} title={d.title} sub={d.sub} />
           <Reveal>
-            <ol className="grid gap-2">
+            <ol className="relative grid gap-2">
               {d.stepNames.map((name, i) => {
                 const state = i < step || (i === 3 && outcome) ? "done" : i === step ? "now" : "next";
                 return (
-                  <li key={name} className="flex items-center gap-4" aria-current={state === "now" ? "step" : undefined}>
-                    <span
-                      className={`grid size-10 shrink-0 place-items-center rounded-full text-base font-bold transition-colors ${
-                        state === "now" ? "bg-ink text-white" : state === "done" ? "bg-accent-soft text-accent-ink" : "bg-canvas text-muted ring-1 ring-line"
-                      }`}
-                    >
-                      {state === "done" ? <IconCheck className="size-5" strokeWidth={2.4} /> : i + 1}
+                  <li key={name} className="relative flex items-center gap-4" aria-current={state === "now" ? "step" : undefined}>
+                    <span className="relative grid size-10 shrink-0 place-items-center">
+                      {state === "now" && (
+                        <m.span layoutId="demo-step" data-motion className="absolute inset-0 rounded-full bg-ink" transition={{ duration: 0.45, ease }} />
+                      )}
+                      <span
+                        className={`relative grid size-10 place-items-center rounded-full text-base font-bold transition-colors duration-300 ${
+                          state === "now" ? "text-white" : state === "done" ? "bg-accent-soft text-accent-ink" : "bg-canvas text-muted ring-1 ring-line"
+                        }`}
+                      >
+                        {state === "done" ? <IconCheck className="size-5" strokeWidth={2.4} /> : i + 1}
+                      </span>
                     </span>
-                    <span className={`text-lg ${state === "now" ? "font-bold" : "text-muted"}`}>{name}</span>
+                    <span className={`text-lg transition-colors duration-300 ${state === "now" ? "font-bold text-ink" : "text-muted"}`}>{name}</span>
                   </li>
                 );
               })}
             </ol>
+
+            {/* What the family receives, the moment the warning appears. */}
+            <AnimatePresence>
+              {step >= 2 && (
+                <m.figure
+                  data-motion
+                  initial={{ opacity: 0, y: 16, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8 }}
+                  transition={{ duration: 0.5, ease, delay: 0.25 }}
+                  className="mt-8 max-w-md rounded-3xl bg-canvas p-5 ring-1 ring-line"
+                >
+                  <figcaption className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
+                    <span className="font-semibold">{d.sms.title}</span>
+                    <span className="text-muted">{d.sms.from}</span>
+                  </figcaption>
+                  <p className="mt-3 rounded-2xl rounded-tl-md bg-white px-4 py-3 text-[0.95rem] leading-relaxed shadow-sm ring-1 ring-line">{d.sms.text}</p>
+                </m.figure>
+              )}
+            </AnimatePresence>
+
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <button type="button" onClick={restart} className="btn btn-ghost">
                 <IconRestart className="size-5" />
@@ -83,26 +101,21 @@ export function Demo() {
           </Reveal>
         </div>
 
-        <Reveal i={1} className="mx-auto w-full max-w-[20.5rem]">
+        <Reveal i={1} className="mx-auto w-[20.5rem] max-w-full">
           <p className="sr-only" aria-live="polite">
-            {fmt(d.stepOf, { n: Math.min(step + 1, 4) })}: {d.stepNames[Math.min(step, 3)]}
+            {fmt(d.stepOf, { n: step + 1 })}: {d.stepNames[step]}
           </p>
-          <div className="relative w-full rounded-[3rem] bg-ink p-3 shadow-[0_30px_60px_-30px_rgb(29_31_36/0.55)]">
-            <div className="relative flex h-[38rem] flex-col sm:h-[40rem] overflow-hidden rounded-[2.4rem] bg-canvas">
-              <div className="flex items-center justify-between px-7 pb-1 pt-3 text-xs font-semibold" aria-hidden="true">
-                <span>9:41</span>
-                <span className="h-5 w-20 rounded-full bg-ink" />
-                <span>5G</span>
-              </div>
-              <AnimatePresence mode="wait" initial={false}>
+          <div className="relative w-full rounded-[3rem] bg-ink p-3 shadow-[0_40px_80px_-40px_rgb(29_31_36/0.6)]">
+            <div className="relative h-[40rem] overflow-hidden rounded-[2.4rem] bg-canvas">
+              <AnimatePresence initial={false}>
                 <m.div
                   key={screenKey}
                   data-motion
-                  className="flex flex-1 flex-col"
-                  initial={{ opacity: 0, x: 24 }}
+                  className="absolute inset-0 flex flex-col bg-canvas"
+                  initial={{ opacity: 0, x: 48 }}
                   animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -24 }}
-                  transition={{ duration: 0.22, ease: "easeOut" }}
+                  exit={{ opacity: 0, x: -48 }}
+                  transition={{ duration: 0.42, ease }}
                 >
                   {screen}
                 </m.div>
@@ -117,101 +130,149 @@ export function Demo() {
 
 /* ---------------- screens ---------------- */
 
-const tap = "transition-transform active:scale-[0.98]";
+const tap = "transition-transform duration-150 active:scale-[0.97]";
 
-function HomeScreen({ onTransfer }: { onTransfer: () => void }) {
-  const h = useI18n().t.demo.home;
+function StatusBar({ dark }: { dark?: boolean }) {
   return (
-    <div className="flex flex-1 flex-col gap-4 p-5">
-      <p className="text-2xl font-bold leading-snug">{h.hello}</p>
-      <p className="flex items-center gap-2 rounded-2xl bg-accent-soft px-4 py-3 font-semibold text-accent-ink">
-        <IconShieldPause className="size-6 shrink-0" />
-        {h.status}
-      </p>
-      <div className="rounded-2xl bg-white p-4 ring-1 ring-line">
-        <p className="text-sm text-muted">{h.recentCall}</p>
-        <p className="font-semibold">{h.recentCallFrom}</p>
-      </div>
-      <div className="mt-auto grid gap-3">
-        <button type="button" onClick={onTransfer} className={`${tap} relative min-h-16 rounded-2xl bg-accent-btn text-xl font-bold text-white ring-4 ring-accent/25`}>
-          {h.transfer}
+    <div className={`flex items-center justify-between px-7 pb-1 pt-3 text-xs font-semibold ${dark ? "text-white" : ""}`} aria-hidden="true">
+      <span>14:05</span>
+      <span className={`h-5 w-20 rounded-full ${dark ? "bg-black" : "bg-ink"}`} />
+      <span>5G</span>
+    </div>
+  );
+}
+
+function CallScreen({ onHangUp }: { onHangUp: () => void }) {
+  const c = useI18n().t.demo.call;
+  return (
+    <div className="flex flex-1 flex-col bg-ink text-white">
+      <StatusBar dark />
+      <div className="flex flex-1 flex-col items-center px-6 pt-8 text-center">
+        <p className="text-sm text-white/80">{c.incoming}</p>
+        <p className="mt-2 text-3xl font-bold tracking-wide">{c.number}</p>
+        <p className="mt-1 text-white/80">{c.unknown}</p>
+
+        <m.div
+          data-motion
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease, delay: 0.5 }}
+          className="mt-8 w-full rounded-3xl bg-amber p-4 text-left text-ink"
+        >
+          <p className="flex items-center gap-2 text-sm font-bold">
+            <span className="relative flex size-2.5">
+              <span className="anim-ping absolute inset-0 rounded-full bg-ink" />
+              <span className="relative size-2.5 rounded-full bg-ink" />
+            </span>
+            {c.listening}
+          </p>
+          <p className="mt-2 font-semibold leading-snug">{c.heard}</p>
+          <p className="mt-3 inline-block rounded-full bg-white/80 px-3 py-1 text-sm font-bold">{c.verdict}</p>
+        </m.div>
+
+        <button type="button" onClick={onHangUp} className={`${tap} mb-10 mt-auto flex min-h-16 w-full items-center justify-center gap-3 rounded-full bg-white text-xl font-bold text-ink`}>
+          <IconPhone className="size-6 rotate-[135deg]" />
+          {c.hangup}
         </button>
-        <div aria-hidden="true" className="grid min-h-16 place-items-center rounded-2xl bg-white text-xl font-bold text-muted ring-1 ring-line">
-          {h.check}
-        </div>
       </div>
     </div>
   );
 }
 
-function TransferScreen({ onNext }: { onNext: () => void }) {
-  const tr = useI18n().t.demo.transfer;
-  const Row = ({ label, value, big }: { label: string; value: string; big?: boolean }) => (
-    <div className="rounded-2xl bg-white px-4 py-3 ring-1 ring-line">
-      <p className="text-sm text-muted">{label}</p>
-      <p className={big ? "text-3xl font-bold" : "font-semibold"}>{value}</p>
-    </div>
-  );
-  return (
-    <div className="flex flex-1 flex-col gap-3 p-5">
-      <p className="text-2xl font-bold">{tr.title}</p>
-      <Row label={tr.to} value={tr.toName} />
-      <Row label={tr.amount} value={tr.amountValue} big />
-      <Row label={tr.note} value={tr.noteValue} />
-      <button type="button" onClick={onNext} className={`${tap} mt-auto min-h-16 rounded-2xl bg-accent-btn text-xl font-bold text-white ring-4 ring-accent/25`}>
-        {tr.next}
-      </button>
-    </div>
-  );
-}
-
-function AskScreen({ onPick }: { onPick: (i: number) => void }) {
-  const a = useI18n().t.demo.ask;
+function AppsScreen({ onBank }: { onBank: () => void }) {
+  const p = useI18n().t.demo.phone;
+  const glyphs = ["☏", "✉", "L", "฿"];
   return (
     <div className="flex flex-1 flex-col">
-      <div className="bg-amber px-5 pb-5 pt-4 text-ink">
-        <p className="inline-flex items-center gap-2 rounded-full bg-white/70 px-3 py-1 text-sm font-bold">
-          <span className="grid size-5 place-items-center rounded-full bg-ink text-xs text-amber">!</span>
-          {a.badge}
-        </p>
-        <p className="mt-3 text-[1.6rem] font-bold leading-tight">{a.title}</p>
-        <p className="mt-1">{a.sub}</p>
+      <StatusBar />
+      <div className="grid grid-cols-2 gap-5 px-8 pt-14">
+        {p.apps.map((name, i) => {
+          const bank = i === 3;
+          const tile = (
+            <>
+              <span
+                className={`relative grid size-20 place-items-center rounded-[1.4rem] text-3xl font-bold ${
+                  bank ? "bg-accent-btn text-white" : "bg-white text-muted ring-1 ring-line"
+                }`}
+              >
+                {bank && <span className="anim-ring absolute -inset-1.5 rounded-[1.7rem] ring-4 ring-accent/40" />}
+                {glyphs[i]}
+              </span>
+              <span className={`mt-2 text-sm ${bank ? "font-bold" : "text-muted"}`}>{name}</span>
+            </>
+          );
+          return bank ? (
+            <button key={name} type="button" onClick={onBank} className={`${tap} flex flex-col items-center rounded-3xl py-1`}>
+              {tile}
+            </button>
+          ) : (
+            <div key={name} aria-hidden="true" className="flex flex-col items-center py-1">
+              {tile}
+            </div>
+          );
+        })}
       </div>
-      <div className="grid gap-2.5 p-4">
-        {a.options.map((o, i) => (
-          <button key={o} type="button" onClick={() => onPick(i)} className={`${tap} min-h-14 rounded-2xl bg-white px-4 py-3 text-left text-[1.05rem] font-semibold ring-1 ring-line hover:ring-2 hover:ring-ink`}>
-            {o}
-          </button>
-        ))}
-      </div>
+      <p className="mb-10 mt-auto text-center font-semibold text-accent-ink">{p.hint}</p>
     </div>
   );
 }
 
-function ResultScreen({ choice, wait, onOutcome }: { choice: number; wait: number; onOutcome: (o: Outcome) => void }) {
-  const d = useI18n().t.demo;
-  const r = d.results[choice];
-  const risky = choice !== SAFE_CHOICE;
+function WarnScreen({ hold, onOutcome }: { hold: number; onOutcome: (o: Outcome) => void }) {
+  const w = useI18n().t.demo.warn;
   return (
-    <div className="flex flex-1 flex-col p-5">
-      <span className={`self-start rounded-full px-3 py-1 text-sm font-bold ${risky ? "bg-amber text-ink" : "bg-accent-soft text-accent-ink"}`}>{r.level}</span>
-      <p className="mt-3 text-2xl font-bold leading-snug">{r.title}</p>
-      <p className="mt-2 text-muted">{r.body}</p>
-      <div className="mt-auto grid gap-2.5">
-        <button type="button" onClick={() => onOutcome("cancel")} className={`${tap} min-h-16 rounded-2xl bg-accent-btn text-xl font-bold text-white`}>
-          {d.actions.cancel}
+    <div className="flex flex-1 flex-col overflow-y-auto">
+      <div className="bg-amber px-5 pb-4 text-ink">
+        <StatusBar />
+        <m.p
+          data-motion
+          initial={{ scale: 0.6, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 320, damping: 18, delay: 0.2 }}
+          className="mt-2 grid size-11 place-items-center rounded-full bg-ink text-xl font-bold text-amber"
+          aria-hidden="true"
+        >
+          !
+        </m.p>
+        <p className="mt-2 text-[1.6rem] font-bold leading-tight">{w.title}</p>
+        <p className="mt-2 text-[0.92rem] font-semibold leading-snug">{w.reason}</p>
+      </div>
+      <div className="px-5 pt-3">
+        <p className="text-[0.92rem] font-bold">{w.ifTitle}</p>
+        <ul className="mt-1 grid gap-1 text-[0.85rem] leading-snug text-muted">
+          {w.bullets.map((b) => (
+            <li key={b} className="flex gap-2">
+              <span aria-hidden="true">•</span>
+              {b}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="mt-auto grid gap-2 p-4">
+        <button type="button" onClick={() => onOutcome("cancel")} className={`${tap} min-h-14 rounded-2xl bg-accent-btn px-3 text-lg font-bold leading-tight text-white`}>
+          {w.cancel}
         </button>
-        <button type="button" onClick={() => onOutcome("call")} className={`${tap} flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-white text-lg font-bold ring-2 ring-ink`}>
-          <IconPhone className="size-5" />
-          {d.actions.call}
-        </button>
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => onOutcome("call")} className={`${tap} min-h-12 rounded-2xl bg-white px-2 text-[0.9rem] font-bold leading-tight ring-2 ring-ink`}>
+            {w.call}
+          </button>
+          <button type="button" onClick={() => onOutcome("hotline")} className={`${tap} min-h-12 rounded-2xl bg-white px-2 text-[0.9rem] font-bold leading-tight ring-2 ring-ink`}>
+            {w.hotline}
+          </button>
+        </div>
         <button
           type="button"
-          disabled={wait > 0}
+          disabled={hold > 0}
           onClick={() => onOutcome("continue")}
-          className="min-h-12 rounded-2xl font-semibold text-muted underline underline-offset-4 disabled:no-underline disabled:opacity-70"
+          className="relative min-h-12 overflow-hidden rounded-2xl text-[0.9rem] font-semibold text-muted underline underline-offset-4 disabled:no-underline"
         >
-          {wait > 0 ? fmt(d.actions.wait, { s: wait }) : d.actions.continue}
+          {hold > 0 && (
+            <span
+              aria-hidden="true"
+              className="absolute inset-y-0 left-0 bg-line/70 transition-[width] duration-1000 ease-linear"
+              style={{ width: `${(hold / HOLD_SECONDS) * 100}%` }}
+            />
+          )}
+          <span className="relative">{hold > 0 ? fmt(w.wait, { s: hold }) : w.continue}</span>
         </button>
       </div>
     </div>
@@ -220,17 +281,28 @@ function ResultScreen({ choice, wait, onOutcome }: { choice: number; wait: numbe
 
 function DoneScreen({ outcome, onRestart }: { outcome: Outcome; onRestart: () => void }) {
   const d = useI18n().t.demo;
+  const calling = outcome === "call" || outcome === "hotline";
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-5 p-6 text-center">
-      <span className={`grid size-20 place-items-center rounded-full ${outcome === "call" ? "bg-accent-btn text-white" : "bg-accent-soft text-accent-ink"}`}>
-        {outcome === "call" ? <IconPhone className="size-9" /> : <IconCheck className="size-10" strokeWidth={2.4} />}
-      </span>
-      <p className="text-2xl font-bold leading-snug">{d.done[outcome]}</p>
-      <p className="text-sm text-muted">{d.done.note}</p>
-      <button type="button" onClick={onRestart} className="btn btn-ghost mt-2">
-        <IconRestart className="size-5" />
-        {d.restart}
-      </button>
+    <div className="flex flex-1 flex-col">
+      <StatusBar />
+      <div className="flex flex-1 flex-col items-center justify-center gap-5 p-6 text-center">
+        <m.span
+          data-motion
+          initial={{ scale: 0.5, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.15 }}
+          className={`relative grid size-20 place-items-center rounded-full ${calling ? "bg-accent-btn text-white" : "bg-accent-soft text-accent-ink"}`}
+        >
+          {calling && <span className="anim-ping absolute inset-0 rounded-full bg-accent/40" />}
+          {calling ? <IconPhone className="relative size-9" /> : outcome === "cancel" ? <IconShieldPause className="size-10" /> : <IconCheck className="size-10" strokeWidth={2.4} />}
+        </m.span>
+        <p className="text-2xl font-bold leading-snug">{d.done[outcome]}</p>
+        <p className="text-sm text-muted">{d.done.note}</p>
+        <button type="button" onClick={onRestart} className="btn btn-ghost mt-2">
+          <IconRestart className="size-5" />
+          {d.restart}
+        </button>
+      </div>
     </div>
   );
 }

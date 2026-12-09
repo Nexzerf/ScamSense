@@ -1,6 +1,6 @@
 "use client";
 
-import { RELEASE } from "@/data/release";
+import { RELEASE, sizeLabel } from "@/data/release";
 import { fmt, useI18n } from "@/i18n/I18nProvider";
 import { Reveal, SectionHead } from "./Reveal";
 import { IconInfo } from "./Icons";
@@ -18,7 +18,7 @@ export function Requirements() {
               {t.req.specs.map((s) => (
                 <div key={s.label} className="grid gap-1 py-4 sm:grid-cols-[11rem_1fr] sm:gap-4">
                   <dt className="text-muted">{s.label}</dt>
-                  <dd className="font-semibold">{fmt(s.value, { android: RELEASE.minAndroid })}</dd>
+                  <dd className="font-semibold">{fmt(s.value, { android: RELEASE.minAndroid, size: sizeLabel ?? "~25 MB" })}</dd>
                 </div>
               ))}
             </dl>

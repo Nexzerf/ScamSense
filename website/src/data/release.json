@@ -1,9 +1,9 @@
 {
   "version": "1.40.0",
-  "date": "",
+  "date": "2026-12-09",
   "file": "/downloads/ontummai-v1.40.0.apk",
-  "bytes": null,
-  "sha256": "",
-  "minAndroid": "8.0",
+  "bytes": 22691892,
+  "sha256": "dab315d31c754d117156b5914df825b4e483dbed93ee8264682956d292e93b77",
+  "minAndroid": "6.0",
   "contactEmail": ""
 }

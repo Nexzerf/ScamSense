@@ -1,5 +1,6 @@
 "use client";
 
+import { m, useScroll, useSpring } from "framer-motion";
 import { useEffect, useState } from "react";
 import { useI18n, type Lang } from "@/i18n/I18nProvider";
 import { Logo } from "./Logo";
@@ -36,6 +37,9 @@ export function Navbar() {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [active, setActive] = useState<string | null>(null);
+  const { scrollYProgress } = useScroll();
+  const progress = useSpring(scrollYProgress, { stiffness: 220, damping: 40, restDelta: 0.001 });
   useEffect(() => {
     const on = () => setScrolled(window.scrollY > 8);
     on();
@@ -49,6 +53,27 @@ export function Navbar() {
     return () => window.removeEventListener("keydown", esc);
   }, [open]);
 
+  // Highlight the link of the section in the middle of the screen.
+  useEffect(() => {
+    const ids = ["features", "demo", "connect", "requirements", "team"];
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) if (e.isIntersecting) setActive(`#${e.target.id}`);
+      },
+      { rootMargin: "-45% 0px -50% 0px" },
+    );
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) io.observe(el);
+    });
+    const top = () => window.scrollY < 300 && setActive(null);
+    window.addEventListener("scroll", top, { passive: true });
+    return () => {
+      io.disconnect();
+      window.removeEventListener("scroll", top);
+    };
+  }, []);
+
   const links = [
     ["#features", t.nav.features],
     ["#demo", t.nav.demo],
@@ -58,7 +83,7 @@ export function Navbar() {
   ] as const;
 
   return (
-    <header className={`sticky top-0 z-40 bg-canvas/95 transition-shadow ${scrolled ? "shadow-[0_1px_0_#e3e6eb]" : ""}`}>
+    <header className={`sticky top-0 z-40 bg-canvas/95 [view-transition-name:header] transition-shadow ${scrolled ? "shadow-[0_1px_0_#e3e6eb]" : ""}`}>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-white">
         {t.nav.skip}
       </a>
@@ -68,8 +93,20 @@ export function Navbar() {
         </a>
         <ul className="hidden items-center gap-1 lg:flex">
           {links.map(([href, label]) => (
-            <li key={href}>
-              <a href={href} className="rounded-full px-3 py-2 text-[0.95rem] text-muted transition-colors hover:bg-white hover:text-ink">
+            <li key={href} className="relative">
+              {active === href && (
+                <m.span
+                  layoutId="nav-pill"
+                  data-motion
+                  className="absolute inset-0 rounded-full bg-white ring-1 ring-line"
+                  transition={{ type: "spring", stiffness: 380, damping: 34 }}
+                />
+              )}
+              <a
+                href={href}
+                aria-current={active === href ? "true" : undefined}
+                className={`relative block rounded-full px-3 py-2 text-[0.95rem] transition-colors hover:text-ink ${active === href ? "text-ink" : "text-muted"}`}
+              >
                 {label}
               </a>
             </li>
@@ -88,6 +125,7 @@ export function Navbar() {
           {open ? <IconClose /> : <IconMenu />}
         </button>
       </nav>
+      <m.div aria-hidden="true" style={{ scaleX: progress }} className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-accent" />
       {open && (
         <div id="mobile-menu" className="border-t border-line bg-canvas px-4 pb-6 pt-2 lg:hidden">
           <ul className="grid">

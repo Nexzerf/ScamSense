@@ -19,7 +19,7 @@
     "eyebrow": "A transfer safety check for older adults",
     "title": "Pause before you pay.",
     "lines": [
-      "Checks risky transfers before you confirm",
+      "Warns you when you open a banking app after a suspicious call",
       "Tells your family right away when something looks wrong",
       "Big text, big buttons — grandparents can use it on their own"
     ],
@@ -53,7 +53,8 @@
         "body": "If Play Protect says it doesn't recognise the developer, tap “More details” → “Install anyway”. Afterwards you can switch step 2 off again."
       }
     ],
-    "verify": "Want to be sure the file wasn't changed? Compare its SHA-256 with the code above."
+    "verify": "Want to be sure the file wasn't changed? Compare its SHA-256 with the code above.",
+    "upgrade": "Installed an earlier test build? If this one won't install over it, uninstall the old app first."
   },
   "audience": {
     "kicker": "Who it's for",
@@ -71,9 +72,9 @@
       "title": "For family guardians",
       "who": "Children and grandchildren who want to know when a parent or grandparent runs into something suspicious.",
       "points": [
-        "Get an SMS the moment an important warning appears",
+        "Get an SMS the moment a scam call is caught, or a banking app is opened after one",
         "Get a short weekly summary of what was caught",
-        "No need to keep calling to check — you hear when it matters"
+        "No app to install — any phone works, iPhone included"
       ]
     }
   },
@@ -83,11 +84,11 @@
     "items": [
       {
         "title": "Risky-transfer warning",
-        "body": "Open a banking app right after a call from an unknown number, and a pause screen appears first."
+        "body": "Open a banking app after a call from an unknown number or a scam message, and a “Stop before you transfer!” screen appears on top first."
       },
       {
         "title": "Scam-call & keyword detection",
-        "body": "Checks SMS, LINE, links and phone numbers for scam tricks, like asking for an OTP or a “safe account”."
+        "body": "Listens to the call (if you turn it on) and checks SMS, LINE, links and numbers for scam tricks, like asking for an OTP or a “safe account”."
       },
       {
         "title": "One tap to call family",
@@ -95,7 +96,7 @@
       },
       {
         "title": "Family alerts",
-        "body": "Sends your family an SMS when an important warning appears, plus a weekly summary."
+        "body": "Texts your family automatically when a scam call is caught or a banking app is opened after one, plus a weekly summary."
       },
       {
         "title": "Large-text mode",
@@ -110,96 +111,88 @@
   "demo": {
     "kicker": "Demo",
     "title": "Tap through a warning",
-    "sub": "A pretend transfer right after a call from an unknown number. Tap the buttons on the phone to continue.",
+    "sub": "A real-life moment: a call from an unknown number, then opening a banking app. Tap the buttons on the phone to continue.",
     "label": "Simulation — no real data",
     "restart": "Start over",
     "stepOf": "Step {n} of 4",
-    "stepNames": ["Home", "Enter transfer", "Pause & ask", "Result"],
-    "home": {
-      "hello": "Hello, Grandma Somjai",
-      "status": "Protection is on",
-      "recentCall": "Call 5 minutes ago",
-      "recentCallFrom": "Unknown number 02-xxx-x789",
-      "transfer": "Transfer",
-      "check": "Check a message"
-    },
-    "transfer": {
-      "title": "Transfer",
-      "to": "To",
-      "toName": "Mr. K's account (never paid before)",
-      "amount": "Amount",
-      "amountValue": "฿ 48,000",
-      "note": "Note",
-      "noteValue": "As the officer told me",
-      "next": "Next"
-    },
-    "ask": {
-      "badge": "Wait",
-      "title": "Why are you transferring?",
-      "sub": "Pick the closest answer",
-      "options": [
-        "Someone called and told me to",
-        "Buying something online",
-        "An investment with high returns",
-        "Family / paying a bill"
-      ]
-    },
-    "results": [
-      {
-        "level": "Very high risk",
-        "title": "Scammers call and tell you to pay",
-        "body": "Police, banks and government offices never ask you to move money to a “safe account”."
-      },
-      {
-        "level": "Check first",
-        "title": "Can you trust this shop?",
-        "body": "If the shop wants a personal account or the price is oddly low, ask your family first."
-      },
-      {
-        "level": "High risk",
-        "title": "Fast, sure profits are a common trick",
-        "body": "Investments that promise quick, guaranteed returns are one of the most common scams."
-      },
-      {
-        "level": "Looks normal",
-        "title": "Check the account name once more",
-        "body": "If the name matches someone you know, go ahead."
-      }
+    "stepNames": [
+      "Unknown caller",
+      "Open banking app",
+      "Stop before you transfer!",
+      "Result"
     ],
-    "actions": {
-      "cancel": "Don't transfer",
-      "call": "Call grandchild",
-      "continue": "Continue",
-      "wait": "Continue in {s}s"
+    "call": {
+      "incoming": "Incoming call",
+      "number": "02-xxx-x789",
+      "unknown": "Unknown number",
+      "listening": "OnTumMai is listening to this call",
+      "heard": "Heard: “safe account”, “transfer now”",
+      "verdict": "Looks like a scam",
+      "hangup": "Hang up"
+    },
+    "phone": {
+      "apps": [
+        "Phone",
+        "Messages",
+        "LINE",
+        "Bank app"
+      ],
+      "hint": "Tap “Bank app”"
+    },
+    "warn": {
+      "title": "Stop before you transfer!",
+      "reason": "You just talked to 02-xxx-x789, which OnTumMai heard as a likely scam, and now you're opening a banking app.",
+      "ifTitle": "If someone told you to transfer",
+      "bullets": [
+        "Police, courts, banks and government offices never ask you to transfer money to “check your account”.",
+        "Don't pay into an account the caller gives you, even if they call it a safe account."
+      ],
+      "cancel": "Don't transfer — leave the bank app",
+      "call": "Call my family first",
+      "hotline": "Call the 1441 hotline",
+      "continue": "I've checked, continue",
+      "wait": "I've checked, continue ({s})"
     },
     "done": {
-      "cancel": "Transfer cancelled. Your money is safe.",
-      "call": "Calling Mint (grandchild)…",
-      "continue": "Back to the transfer. Your family got an SMS.",
-      "note": "In the real app these buttons open your own phone or banking app."
+      "cancel": "Left the banking app. Your money is safe.",
+      "call": "Calling your family…",
+      "hotline": "Calling the 1441 online-scam hotline…",
+      "continue": "Back to the banking app. No repeat warning for 10 minutes.",
+      "note": "In the real app these buttons open your own phone app."
+    },
+    "sms": {
+      "title": "The SMS your family gets right away",
+      "from": "To: Daughter, Somjai",
+      "text": "OnTumMai alert (sent in Thai): the phone's owner is opening a banking app after talking to 02-xxx-x789, which looks like a scam, at 14:05. They were told to stop before transferring. Please call them soon."
     }
   },
   "connect": {
     "kicker": "How to connect",
-    "title": "Link a grandparent's phone with family",
-    "sub": "Do it once. Takes under 5 minutes.",
+    "title": "Let family know when something looks wrong",
+    "sub": "Set it up once on the grandparent's phone. Family don't need to install anything.",
     "steps": [
       {
         "title": "Install on the elder's phone",
         "body": "Download the APK from this page, open the app and allow each permission as it asks."
       },
       {
-        "title": "Install on the family phone",
-        "body": "Use the same file. Open the app and choose that you are the guardian."
+        "title": "Add a family number",
+        "body": "Go to Settings → “Guardian / family” (ผู้ดูแล / ลูกหลาน), enter a name and phone number, then tap Save."
       },
       {
-        "title": "Pair with a 6-digit code or QR",
-        "body": "The elder's phone shows a 6-digit code and a QR. Scan it, or type the code."
+        "title": "Turn on alerts",
+        "body": "Switch on “Send SMS automatically” and “Weekly summary”, then allow the app to send SMS."
       },
       {
-        "title": "Choose alert settings",
-        "body": "Pick what you want to hear about: every warning, only serious ones, or a weekly summary."
+        "title": "Family just receive SMS",
+        "body": "Nothing to install. The SMS reaches any phone, iPhone included."
       }
+    ],
+    "field": "Guardian phone",
+    "fieldValue": "08x-xxx-xx12",
+    "toggles": [
+      "Send SMS automatically",
+      "Weekly summary"
     ]
   },
   "req": {
@@ -207,18 +200,38 @@
     "title": "What phones it runs on, and what it can't do",
     "specTitle": "Device requirements",
     "specs": [
-      { "label": "System", "value": "Android {android} or newer" },
-      { "label": "Memory (RAM)", "value": "3 GB or more" },
-      { "label": "Free space", "value": "100 MB (about 300 MB more for the optional AI models)" },
-      { "label": "Internet", "value": "For downloading; checks run on the phone" },
-      { "label": "Voice", "value": "Uses the phone's speech recogniser for voice check or call check" }
+      {
+        "label": "System",
+        "value": "Android {android} or newer (call screening needs Android 10+, in-call listening Android 11+)"
+      },
+      {
+        "label": "Device",
+        "value": "Phone or tablet. AI checks and in-call listening need an ARM phone (almost all phones)"
+      },
+      {
+        "label": "Free space",
+        "value": "App {size}; AI message check adds ~164 MB and in-call listening ~135 MB (both optional)"
+      },
+      {
+        "label": "Internet",
+        "value": "Only to download the app and models once; every check runs on the phone"
+      },
+      {
+        "label": "SIM card",
+        "value": "Needed to text your family"
+      },
+      {
+        "label": "Wi‑Fi",
+        "value": "Needed once to turn on in-call listening (in-app wireless-debugging pairing)"
+      }
     ],
     "limitTitle": "Honest limitations",
     "limits": [
       "Android only — no iPhone version yet",
-      "Cannot block a bank transfer itself, only warn",
-      "May miss new scam patterns",
-      "Needs the phone's language set to Thai",
+      "Cannot block a bank transfer itself, only show a warning on top",
+      "It can miss things: on real Thai SMS it caught 44% of scams (69% with AI on), and still flags some normal messages",
+      "The app and its voice are Thai only",
+      "Browsers inside other apps, such as LINE's, skip the link check",
       "A research prototype, still being developed"
     ]
   },
@@ -228,19 +241,41 @@
     "sub": "Each permission is asked for when it's needed, with a reason, and you can say no.",
     "permsTitle": "Permissions",
     "perms": [
-      { "name": "Display over other apps", "why": "So the “pause before you pay” screen can appear over a banking app or a call." },
-      { "name": "Usage access", "why": "Only to notice that a banking app was just opened. App use is never stored or sent." },
-      { "name": "Send SMS", "why": "To text the family members you choose." },
-      { "name": "Phone", "why": "To know when a call starts or ends, and hang up confirmed scam calls (if turned on)." },
-      { "name": "Notification access (optional)", "why": "To check incoming SMS and LINE messages, on the phone only." },
-      { "name": "Installed apps", "why": "To find remote-control apps and fake bank apps." }
+      {
+        "name": "Display over other apps",
+        "why": "So the “pause before you pay” screen can appear over a banking app or a call."
+      },
+      {
+        "name": "Usage access",
+        "why": "Only to notice that a banking app was just opened. App use is never stored or sent."
+      },
+      {
+        "name": "Send SMS",
+        "why": "To text the family members you choose."
+      },
+      {
+        "name": "Phone",
+        "why": "To know when a call starts or ends, and hang up confirmed scam calls (if turned on). It doesn't read your call log."
+      },
+      {
+        "name": "Notification access (optional)",
+        "why": "To check incoming SMS and LINE messages, on the phone only."
+      },
+      {
+        "name": "Installed apps",
+        "why": "To find remote-control apps and fake bank apps."
+      },
+      {
+        "name": "Microphone: not requested",
+        "why": "“Speak to check” uses the phone's own speech recogniser."
+      }
     ],
     "dataTitle": "Your data",
     "data": [
-      "Messages, links and numbers are checked on the phone and never sent anywhere",
+      "Messages, links, numbers and call audio are checked on the phone; no message or conversation is sent anywhere",
+      "The SMS to your family holds only the caller's number or the website name, the scam type and the time",
       "History is encrypted on the phone, never backed up to the cloud, and can be wiped any time",
       "Account and phone numbers in history are masked to the last 3 digits",
-      "The weekly summary keeps counts only — no numbers or messages",
       "No ads, no sign-up"
     ]
   },
@@ -261,8 +296,12 @@
         "a": "No. It can't see balances, passwords or transfers. It only notices that a banking app was opened, so the warning appears in time."
       },
       {
+        "q": "Does the family need the app too?",
+        "a": "No. Add their number in the grandparent's app and they receive SMS on any phone, iPhone included."
+      },
+      {
         "q": "Does it work on iPhone?",
-        "a": "Not yet. Android only for now."
+        "a": "The grandparent's phone must be Android. Family can use an iPhone, since they only receive SMS."
       },
       {
         "q": "What if I already transferred?",

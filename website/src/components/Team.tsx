@@ -38,7 +38,7 @@ export function Team() {
             <h3 className="text-sm font-semibold text-muted">{t.team.devs}</h3>
             <ul className="mt-4 grid gap-3 sm:grid-cols-3">
               {DEVELOPERS.map((p) => (
-                <li key={p.en} className="rounded-2xl bg-canvas p-5">
+                <li key={p.en} className="lift rounded-2xl bg-canvas p-5">
                   <Name p={p} />
                 </li>
               ))}

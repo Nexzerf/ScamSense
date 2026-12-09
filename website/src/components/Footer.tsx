@@ -50,6 +50,7 @@ export function Footer() {
               ))}
             </ol>
             <p className="mt-6 border-t border-line pt-5 text-sm text-muted">{t.download.verify}</p>
+            <p className="mt-2 text-sm text-muted">{t.download.upgrade}</p>
           </Reveal>
         </div>
       </section>

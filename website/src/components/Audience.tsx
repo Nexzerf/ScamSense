@@ -15,7 +15,7 @@ export function Audience() {
       <SectionHead id="audience-title" kicker={t.audience.kicker} title={t.audience.title} />
       <div className="grid gap-5 md:grid-cols-2">
         {cards.map(({ title, who, points, Icon }, i) => (
-          <Reveal key={title} i={i} className="rounded-[1.75rem] bg-white p-7 ring-1 ring-line sm:p-9">
+          <Reveal key={title} i={i} className="lift rounded-[1.75rem] bg-white p-7 ring-1 ring-line sm:p-9">
             <span className="grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent-ink">
               <Icon className="size-7" />
             </span>

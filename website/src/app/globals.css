@@ -51,6 +51,8 @@ p, li { text-wrap: pretty; }
 }
 
 @layer components {
+.btn .btn-icon { transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1); }
+.btn:hover .btn-icon { transform: translateY(2px); }
 /* Buttons: lift 2px on hover, .98 on press. */
 .btn {
   display: inline-flex;
@@ -78,6 +80,37 @@ p, li { text-wrap: pretty; }
 .anim-float { animation: float 6s ease-in-out infinite; }
 .anim-breathe { animation: breathe 6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .anim-ping { animation: ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes ring { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.07); opacity: 0.35; } }
+.anim-ring { animation: ring 1.6s ease-in-out infinite; }
+
+/* ---------- entrance (pure CSS: runs on first paint, before JavaScript) ---------- */
+@keyframes enter { from { opacity: 0; transform: translateY(18px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+.enter { animation: enter 0.9s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: var(--d, 0ms); }
+
+/* The hero illustration draws itself like a pen: every stroke has pathLength="1". */
+/* Dash pattern "1 2" starting at 1.05: the whole dash sits before the path, so round caps leave no dots. */
+@keyframes draw { from { stroke-dashoffset: 1.05; } to { stroke-dashoffset: 0; } }
+@keyframes appear { from { opacity: 0; } to { opacity: 0; } }
+@keyframes fill-in { from { fill-opacity: 0; } to { fill-opacity: 1; } }
+.pen-draw :is(path, circle, rect):not(.anim-ping) {
+  stroke-dasharray: 1 2;
+  animation: draw 1.5s cubic-bezier(0.65, 0, 0.35, 1) both, fill-in 0.7s ease-out both;
+  animation-delay: var(--d, 0ms), calc(var(--d, 0ms) + 900ms);
+}
+
+.squiggle { stroke-dasharray: 1 2; animation: draw 1s cubic-bezier(0.65, 0, 0.35, 1) 450ms both; }
+
+/* The alert dot on her phone starts pulsing once the phone has been drawn. */
+.pen-draw .anim-ping { animation: appear 2.4s both, ping 1.8s cubic-bezier(0, 0, 0.2, 1) 2.4s infinite; }
+
+/* Cards: a quiet lift on hover. */
+.lift { transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 300ms; }
+@media (hover: hover) {
+  .lift:hover { transform: translateY(-4px); box-shadow: 0 18px 40px -24px rgb(29 31 36 / 0.35); }
+}
+
+/* Language switch: a short cross-fade (View Transitions API, where supported). */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 320ms; animation-timing-function: ease-out; }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -86,6 +119,7 @@ p, li { text-wrap: pretty; }
     transition: none !important;
   }
   /* Framer Motion writes inline styles; !important beats them, so nothing moves or fades. */
-  [data-motion] { opacity: 1 !important; transform: none !important; }
+  [data-motion] { opacity: 1 !important; transform: none !important; filter: none !important; }
+  .lift:hover { transform: none; }
   .btn:hover, .btn:active { transform: none; }
 }

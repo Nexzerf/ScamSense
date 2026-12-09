@@ -40,13 +40,41 @@ export function Connect() {
               <div className="min-w-0 lg:mt-6 lg:pr-4">
                 <h3 className="text-xl font-bold">{s.title}</h3>
                 <p className="mt-2 text-muted">{s.body}</p>
+                {i === 1 && (
+                  <div aria-hidden="true" className="mt-4 max-w-64 rounded-2xl bg-white px-4 py-3 ring-1 ring-line">
+                    <p className="text-sm text-muted">{t.connect.field}</p>
+                    <p className="font-semibold tracking-wide">{t.connect.fieldValue}</p>
+                  </div>
+                )}
                 {i === 2 && (
-                  <p aria-hidden="true" className="mt-4 inline-flex gap-1 font-mono text-xl font-bold sm:gap-1.5 sm:text-2xl">
-                    {"482913".split("").map((c, k) => (
-                      <span key={k} className="grid h-11 w-8 place-items-center rounded-lg bg-white ring-1 ring-line sm:h-12 sm:w-9">
-                        {c}
-                      </span>
+                  <ul aria-hidden="true" className="mt-4 grid max-w-64 gap-2">
+                    {t.connect.toggles.map((label, k) => (
+                      <li key={label} className="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-2.5 text-sm font-semibold ring-1 ring-line">
+                        {label}
+                        <m.span
+                          data-motion
+                          className="flex h-6 w-10 shrink-0 items-center rounded-full bg-accent-btn p-0.5"
+                          initial={{ backgroundColor: "#d5d9e0" }}
+                          whileInView={{ backgroundColor: "#2c66f8" }}
+                          viewport={{ once: true }}
+                          transition={{ delay: 0.9 + k * 0.25, duration: 0.3 }}
+                        >
+                          <m.span
+                            data-motion
+                            className="size-5 rounded-full bg-white shadow"
+                            initial={{ x: 0 }}
+                            whileInView={{ x: 16 }}
+                            viewport={{ once: true }}
+                            transition={{ delay: 0.9 + k * 0.25, type: "spring", stiffness: 500, damping: 30 }}
+                          />
+                        </m.span>
+                      </li>
                     ))}
+                  </ul>
+                )}
+                {i === 3 && (
+                  <p aria-hidden="true" className="mt-4 max-w-64 rounded-2xl rounded-tl-md bg-white px-4 py-3 text-sm leading-relaxed ring-1 ring-line">
+                    <span className="font-bold">OnTumMai</span> · {t.demo.warn.title}
                   </p>
                 )}
               </div>

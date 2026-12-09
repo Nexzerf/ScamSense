@@ -9,6 +9,9 @@ npm run dev        # http://localhost:3000
 npm run build      # static site in out/ — upload that folder to any static host
 ```
 
+Deployed on Vercel from this repository with Root Directory `website` (framework: Next.js).
+
+
 ## Publishing a new APK
 
 The page reads version, file path, size and SHA-256 from `src/data/release.json`.
@@ -18,8 +21,9 @@ Never edit size or checksum by hand; run:
 npm run release -- ../dist/OnTumMai-v1.40.0.apk 1.40.0
 ```
 
-This copies the APK to `public/downloads/ontummai-v<version>.apk` (git-ignored) and
-records its real size and SHA-256. Until it has been run, the page hides the size and
+This copies the APK to `public/downloads/ontummai-v<version>.apk` (committed, so the
+Vercel build serves it; git stores it once even with the copy in `dist/`) and records its
+real size and SHA-256. Remove the previous version's file from `public/downloads/`. Until it has been run, the page hides the size and
 checksum and shows "file coming soon". Then `npm run build`.
 
 `release.json` also holds `minAndroid` (shown in Requirements) and `contactEmail`

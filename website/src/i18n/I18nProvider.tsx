@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import th from "./th.json";
 import en from "./en.json";
 
@@ -41,7 +42,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, [lang]);
 
   const setLang = useCallback((l: Lang) => {
-    setLangState(l);
+    // Cross-fade the whole page where the browser supports it; otherwise switch at once.
+    const apply = () => flushSync(() => setLangState(l));
+    if ("startViewTransition" in document && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.startViewTransition(apply);
+    } else apply();
     try {
       localStorage.setItem(STORAGE_KEY, l);
     } catch {}

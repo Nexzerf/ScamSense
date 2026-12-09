@@ -9,10 +9,12 @@ export function DownloadButton({ className = "", compact = false }: { className?
   const { t } = useI18n();
   const meta = [`v${RELEASE.version}`, sizeLabel].filter(Boolean).join(" · ");
   return (
-    <a href={RELEASE.file} download className={`btn btn-primary ${className}`}>
-      <IconDownload className="size-5 shrink-0" />
-      <span>{t.download.button}</span>
-      {!compact && <span className="font-normal">({meta})</span>}
+    <a href={RELEASE.file} download className={`btn btn-primary flex-wrap !gap-x-2 !gap-y-0 ${className}`}>
+      <span className="inline-flex items-center gap-2 whitespace-nowrap">
+        <IconDownload className="btn-icon size-5 shrink-0" />
+        {t.download.button}
+      </span>
+      {!compact && <span className="whitespace-nowrap font-normal">({meta})</span>}
     </a>
   );
 }
