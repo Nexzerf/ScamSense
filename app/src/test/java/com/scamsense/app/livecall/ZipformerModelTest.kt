@@ -52,7 +52,7 @@ class ZipformerModelTest {
         )
         val dir = Files.createTempDirectory("zipf").toFile()
         val input = Guard(ByteArrayInputStream(data), data.size)
-        SpeechModel.extractZipformer(input, dir)
+        SpeechModel.extractZipformer(input, dir, sha256 = null)
         assertEquals("ENC", File(dir, ZipformerEngine.ENCODER).readText())
         assertEquals("DEC", File(dir, ZipformerEngine.DECODER).readText())
         assertEquals("JOIN", File(dir, ZipformerEngine.JOINER).readText())
@@ -65,11 +65,46 @@ class ZipformerModelTest {
         val data = archive("encoder-epoch-12-avg-5.int8.onnx" to "ENC".toByteArray())
         val dir = Files.createTempDirectory("zipf").toFile()
         try {
-            SpeechModel.extractZipformer(ByteArrayInputStream(data), dir)
+            SpeechModel.extractZipformer(ByteArrayInputStream(data), dir, sha256 = null)
             fail("expected a download error")
         } catch (e: ModelDownloadException) {
             assertFalse(File(dir, ZipformerEngine.TOKENS).exists())
         }
+    }
+
+    private fun sha(b: ByteArray) =
+        java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+    private val files = listOf(
+        "encoder-epoch-12-avg-5.int8.onnx" to "ENC".toByteArray(),
+        "decoder-epoch-12-avg-5.int8.onnx" to "DEC".toByteArray(),
+        "joiner-epoch-12-avg-5.int8.onnx" to "JOIN".toByteArray(),
+        "tokens.txt" to "<blk> 0\n".toByteArray(),
+    )
+
+    @Test fun filesMatchingThePinnedHashesAreKept() {
+        val pins = files.associate { (n, b) -> n to sha(b) }
+        val dir = Files.createTempDirectory("zipf").toFile()
+        SpeechModel.extractZipformer(ByteArrayInputStream(archive(*files.toTypedArray())), dir, sha256 = pins)
+        assertEquals(ZipformerEngine.FILES.toSet(), dir.list()!!.toSet())
+    }
+
+    @Test fun aTamperedFileIsRejectedAndDeleted() {
+        val pins = files.associate { (n, b) -> n to sha(b) }
+        val tampered = files.map { (n, b) -> n to if (n.startsWith("joiner")) "EVIL".toByteArray() else b }
+        val dir = Files.createTempDirectory("zipf").toFile()
+        try {
+            SpeechModel.extractZipformer(ByteArrayInputStream(archive(*tampered.toTypedArray())), dir, sha256 = pins)
+            fail("expected a download error")
+        } catch (e: ModelDownloadException) {
+            assertFalse(File(dir, ZipformerEngine.JOINER).exists())
+        }
+    }
+
+    @Test fun theRealReleaseIsPinned() {
+        assertEquals(setOf("encoder-epoch-12-avg-5.int8.onnx", "decoder-epoch-12-avg-5.int8.onnx",
+            "joiner-epoch-12-avg-5.int8.onnx", "tokens.txt"), SpeechModel.ZIPFORMER_SHA256.keys)
+        assertTrue(SpeechModel.ZIPFORMER_SHA256.values.all { it.matches(Regex("[0-9a-f]{64}")) })
     }
 
     @Test fun theZipformerIsTheOnlyModel() {
