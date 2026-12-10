@@ -501,7 +501,7 @@
     "clear": "Clear text",
     "submit": "Check message",
     "checking": "Checking…",
-    "waking": "The server is starting up. After a quiet spell the first check can take about a minute.",
+    "waking": "Still working on it. This can take a moment, so please keep this page open.",
     "tooLong": "Longer than {max} characters: only the first part is checked",
     "examples": "Try an example",
     "exampleItems": [
