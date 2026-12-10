@@ -14,7 +14,7 @@ def balanced(win, n_pos, neg_ratio, r):
     return pos[:n_pos] + neg[:int(n_pos * neg_ratio)]
 
 def collect(r, llm=True, tsc=True, afn=True, callas=True, scambench=True, tpl_pos=4000, llm_pos=8000, tsc_pos=6000,
-            afn_pos=5000, callas_pos=1500, sb_n=800, nv_n=1500, llm_noisy=0.6, all_data=False):
+            afn_pos=5000, callas_pos=1500, sb_n=800, nv_n=1500, llm_noisy=0.6, llm_neg=1.3, all_data=False):
     """all_data: the final model also learns from every test/dev split and every held-out family."""
     pick = (lambda sp: [c for v in sp.values() for c in v]) if all_data else (lambda sp: sp['train'])
     data = json.load(open('corpus.json', encoding='utf-8'))
@@ -31,7 +31,7 @@ def collect(r, llm=True, tsc=True, afn=True, callas=True, scambench=True, tpl_po
         for d in rows:
             w += windows3(d, r)
             if r.random() < llm_noisy: w += windows3(d, r, noisy=True)
-        parts['llm'] = balanced(w, llm_pos, 1.3, r)
+        parts['llm'] = balanced(w, llm_pos, llm_neg, r)
     if tsc:
         rows = pick(tsc_split(load_jsonl(sorted(glob.glob('tsc/*.jsonl'))), random.Random(3)))
         w = []
