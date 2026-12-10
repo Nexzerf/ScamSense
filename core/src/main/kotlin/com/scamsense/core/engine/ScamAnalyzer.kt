@@ -254,8 +254,10 @@ class ScamAnalyzer(
         // The call head (model v2): trained on call transcripts, where the SMS head misses most
         // scripts. It can only raise a call to "suspicious" (a gentle caution); a warning or a
         // hang-up still needs the rules.
+        var callP: Float? = null
         if (type == CheckType.MESSAGE && speech && conversation) {
             val p = runCatching { messageModel()?.callScamProbability(input) }.getOrNull()
+            callP = p
             if (p != null && p >= CALL_AI_THRESHOLD) {
                 signals += RiskSignal(SignalCategory.SIMILAR_SCAM, CALL_AI_TITLE,
                     "บทสนทนาคล้ายสคริปต์ของแก๊งคอลเซ็นเตอร์ ยังไม่ต้องทำตามที่ขอ ถ้าไม่แน่ใจให้วางสายแล้วโทรกลับเบอร์ทางการเอง",
@@ -264,7 +266,7 @@ class ScamAnalyzer(
             }
         }
 
-        return buildResult(type, input, signals, block, scamType, urls.map { it.raw }, phones.map { it.display }, started, floor)
+        return buildResult(type, input, signals, block, scamType, urls.map { it.raw }, phones.map { it.display }, started, floor, callP)
     }
 
     /** A *code with a price per message ("3บ/ขค", "3บ/sms", "9บ/วัน" without a data package). */
@@ -382,6 +384,7 @@ class ScamAnalyzer(
         phones: List<String>,
         started: Long,
         floor: Int = 0,
+        callAiProbability: Float? = null,
     ): RiskResult {
         // Same title twice (e.g. two links both "http") -> keep the strongest one.
         val signals = rawSignals
@@ -422,6 +425,7 @@ class ScamAnalyzer(
             extractedPhones = phones,
             analyzedAt = clock(),
             elapsedMs = elapsed,
+            callAiProbability = callAiProbability,
         )
     }
 

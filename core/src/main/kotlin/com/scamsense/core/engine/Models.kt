@@ -50,6 +50,8 @@ data class RiskResult(
     val extractedPhones: List<String>,
     val analyzedAt: Long,
     val elapsedMs: Long,
+    /** The call AI's scam probability for this call window; null when it was not asked or not installed. */
+    val callAiProbability: Float? = null,
 )
 
 /** User-defined rules: extra block words and numbers the user has reported. */

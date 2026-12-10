@@ -19,7 +19,8 @@ import com.scamsense.core.engine.TextNormalizer
  *
  * HANG_UP comes from a block-level pattern ("safe account", remote-control app, OTP + link…)
  * or a very high score ([instantHangUpScore]) at once, or from the call staying DANGEROUS for
- * [confirmations] utterances in a row:
+ * [confirmations] utterances in a row (unless the call AI is nearly sure the call is normal,
+ * see [aiHangUpVeto]):
  * speech-to-text on a phone line often misses the exact block words, and one misheard
  * sentence alone should not end a call.
  */
@@ -37,6 +38,19 @@ class LiveCallMonitor(
      * normal calls; 70 caught more scams but also hung up more normal calls.
      */
     private val instantHangUpScore: Int? = INSTANT_HANG_UP_SCORE,
+    /**
+     * When the call AI is installed and scores the recent lines below this, a rules-only
+     * confirmation (two DANGEROUS utterances, or the instant score) warns instead of hanging up.
+     * Block-level patterns still hang up. Null: the AI never holds back a hang-up.
+     *
+     * Measured with model v3-mix:
+     * - Normal calls that sound like scams, on rounds the model never trained on: hang-ups fell
+     *   from 10 to 0 of 76 (9 to 0 as heard by the recogniser).
+     * - 127 scam calls of types the model never saw: hang-ups fell from 88 to 86 (58 to 52 as
+     *   heard). These calls still get the full warning.
+     * - Held-out scam types: no change.
+     */
+    private val aiHangUpVeto: Float? = AI_HANG_UP_VETO,
 ) {
     enum class Action { NONE, CAUTION, WARN, HANG_UP }
 
@@ -60,7 +74,9 @@ class LiveCallMonitor(
         val dangerous = result.level == RiskLevel.DANGEROUS
         dangerStreak = if (dangerous) dangerStreak + 1 else 0
         val sure = instantHangUpScore != null && dangerous && result.score >= instantHangUpScore
-        return escalate(decide(result, dangerStreak >= confirmations || sure), result)
+        val p = result.callAiProbability
+        val aiSaysNormal = aiHangUpVeto != null && p != null && p < aiHangUpVeto
+        return escalate(decide(result, (dangerStreak >= confirmations || sure) && !aiSaysNormal), result)
     }
 
     /**
@@ -97,6 +113,7 @@ class LiveCallMonitor(
 
     companion object {
         const val INSTANT_HANG_UP_SCORE = 80
+        const val AI_HANG_UP_VETO = 0.01f
 
         private val EARLY_CAUTION_TITLES: Set<String> = com.scamsense.core.engine.KnowledgeBase.rules
             .filter { it.id in setOf("authority", "identity_misuse", "call_transfer", "threat_legal") }
