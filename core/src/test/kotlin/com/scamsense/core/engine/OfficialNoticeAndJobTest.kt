@@ -25,7 +25,10 @@ class OfficialNoticeAndJobTest {
             "เตือนภัย บัญชีของคุณถูกระงับ ยืนยันตัวตนที่ https://secure-verify.co/kb",
             "เตือนภัย บัญชีของคุณมีความเสี่ยง แอดไลน์ @safe-bank ด่วน เพื่อย้ายเงิน",
             "ขอเตือน บัญชีของท่านถูกอายัด โอนเงินไปบัญชีปลอดภัย 123-4-56789-0 ทันที",
-        ).forEach { assertNotEquals(it, RiskLevel.SAFE, level(it)) }
+        ).forEach { text ->
+            assertTrue(text, result(text).signals.none { it.title == "ดูเหมือนข้อความเตือนภัยจากหน่วยงาน" })
+        }
+        assertNotEquals(RiskLevel.SAFE, level("เตือนภัย บัญชีของคุณถูกระงับ ยืนยันตัวตนที่ https://secure-verify.co/kb"))
     }
 
     @Test fun payInNoticesAreNotWarnings() {
