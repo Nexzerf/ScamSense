@@ -208,7 +208,7 @@ object UrlAnalyzer {
         }
     }
 
-    private fun isOfficial(host: String): Boolean {
+    fun isOfficial(host: String): Boolean {
         val reg = registrableDomain(host)
         return KnowledgeBase.brandDomains.values.any { reg in it }
     }
