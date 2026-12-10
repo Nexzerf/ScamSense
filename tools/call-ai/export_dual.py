@@ -6,7 +6,8 @@ S = os.environ.get('CALL_AI_WORK', '.')  # downloaded models live here
 BASE = S + '/clf/models/FRAMERIA_cybersense-wangchanberta'
 call_dir, out, shared = sys.argv[1], sys.argv[2], int(sys.argv[3])
 
-sms = AutoModelForSequenceClassification.from_pretrained(BASE).eval()
+# SMS_DIR: a retrained SMS branch (train_sms.py); default is the original model.
+sms = AutoModelForSequenceClassification.from_pretrained(os.environ.get('SMS_DIR', BASE)).eval()
 call = AutoModelForSequenceClassification.from_pretrained(call_dir).eval()
 # The shared part must be identical (it was frozen while training).
 for a, b in zip(list(sms.roberta.embeddings.parameters()) + [p for l in sms.roberta.encoder.layer[:shared] for p in l.parameters()],
