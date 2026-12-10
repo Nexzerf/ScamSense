@@ -508,6 +508,10 @@ object KnowledgeBase {
         "paotang" to setOf("krungthai.com"),
         "promptpay" to setOf("bot.or.th"),
         "dol" to setOf("dol.go.th"),
+        // Mobile operators: bills and receipts link to their own sites.
+        "truecorp" to setOf("truecorp.co.th"),
+        "ais" to setOf("ais.co.th"),
+        "dtac" to setOf("dtac.co.th"),
     )
 
     // ---------------- Phones ----------------
