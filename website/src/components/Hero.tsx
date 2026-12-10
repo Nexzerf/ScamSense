@@ -15,11 +15,14 @@ export function Hero() {
       <div className="mx-auto grid max-w-[1200px] items-center gap-6 overflow-hidden rounded-[var(--radius-panel)] bg-white px-5 pb-8 pt-10 ring-1 ring-line sm:px-10 md:gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:px-14 lg:py-16">
         {/* LCP content: not animated in, so it paints immediately. */}
         <div>
-          <p style={{ "--d": "0ms" } as React.CSSProperties} className="enter mb-5 inline-flex items-center gap-2 rounded-full bg-accent-soft px-4 py-1.5 text-sm font-semibold text-accent-ink">
-            {t.hero.eyebrow}
-          </p>
+          {/* The eyebrow is part of the h1, so the heading carries the search phrase ("แอปกันมิจฉาชีพ…") as well as the slogan. */}
           <h1 id="hero-title" className="text-[2.5rem] font-bold sm:text-6xl lg:text-[4.1rem]">
-            <Words text={t.hero.title} enter={80} />
+            <span style={{ "--d": "0ms" } as React.CSSProperties} className="enter mb-5 flex w-fit items-center gap-2 rounded-full bg-accent-soft px-4 py-1.5 text-sm font-semibold leading-normal tracking-normal text-accent-ink">
+              {t.hero.eyebrow}
+            </span>{" "}
+            <span className="block">
+              <Words text={t.hero.title} enter={80} />
+            </span>
           </h1>
           <Squiggle />
           <ul className="mt-7 grid gap-3 text-lg">

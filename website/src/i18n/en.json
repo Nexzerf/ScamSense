@@ -492,6 +492,7 @@
     },
     "back": "Back to home",
     "kicker": "Message check",
+    "titleLead": "Scam SMS, link and phone number check",
     "title": "Is this message a scam?",
     "sub": "Paste a suspicious SMS, link or phone number and press Check. Same checks as the OnTumMai app.",
     "label": "Suspicious message",

@@ -153,12 +153,15 @@ export function CheckView() {
               <IconArrow className="size-4 rotate-180 transition-transform group-hover:-translate-x-0.5" />
               {c.back}
             </a>
-            <p className="enter mt-6 flex items-center gap-3 text-sm font-semibold tracking-wide text-accent-ink" style={{ "--d": "60ms" } as React.CSSProperties}>
-              <span aria-hidden="true" className="h-0.5 w-7 rounded-full bg-accent" />
-              {c.kicker}
-            </p>
-            <h1 className="enter mt-3 text-[1.6rem] font-bold leading-tight sm:text-4xl" style={{ "--d": "120ms" } as React.CSSProperties}>
-              {c.title}
+            {/* The kicker line is part of the h1, so the heading carries the search phrase as well as the question. */}
+            <h1 className="mt-6 text-[1.6rem] font-bold leading-tight sm:text-4xl">
+              <span className="enter flex items-center gap-3 text-sm font-semibold leading-normal tracking-wide text-accent-ink" style={{ "--d": "60ms" } as React.CSSProperties}>
+                <span aria-hidden="true" className="h-0.5 w-7 shrink-0 rounded-full bg-accent" />
+                {c.titleLead}
+              </span>{" "}
+              <span className="enter mt-3 block" style={{ "--d": "120ms" } as React.CSSProperties}>
+                {c.title}
+              </span>
             </h1>
             <p className="enter mt-3 max-w-2xl text-muted" style={{ "--d": "180ms" } as React.CSSProperties}>
               {c.sub}
