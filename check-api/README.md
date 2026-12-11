@@ -18,8 +18,8 @@ Auto-deploy is off so website commits don't rebuild it: after changing `check-ap
 from the Render dashboard (Manual Deploy). The same Dockerfile also runs as a Hugging Face Docker Space.
 
 The server behind <https://ontummai.pncs.space/check/>. Paste a message there and it is checked
-here by the same engine as the Android app v1.40.0: the app's rules (keywords, known scam
-patterns, links, phone numbers) together with its AI message model (message-ai-v3-mix).
+here by the same engine as the Android app v1.43.0: the app's rules (keywords, known scam
+patterns, links, phone numbers) together with its AI message model (message-ai-v6).
 
 ```
 POST /check   {"text": "..."}   ->  level (safe | suspicious | dangerous), score 0-100, reasons, advice
@@ -33,10 +33,10 @@ The result is advice, not a guarantee. If in doubt, call the bank on the number 
 card, or 1441 (Thai anti-online-scam hotline).
 
 Source: `check-api/` in <https://github.com/nexzerf/scamsense>, built from the engine at commit
-`18b31f0` (app v1.40.0). Code licence: GPL-3.0.
+`43432fa` (app v1.43.0). Code licence: GPL-3.0.
 
-The AI model (message-ai-v3-mix) is fine-tuned from WangchanBERTa. Its licence is CC BY-SA 4.0,
+The AI model (message-ai-v6) is fine-tuned from WangchanBERTa. Its licence is CC BY-SA 4.0,
 for education and non-commercial research only, because of its training data; one data set
 (NexVision Lab) asks for written permission before commercial use or production deployment.
 This Space is a free, non-commercial service of a student project. Details and credits:
-`models/message-ai-v3-mix/README.md` in the repository.
+`models/message-ai-v6/README.md` in the repository.

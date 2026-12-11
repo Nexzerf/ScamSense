@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.43.0",
+    "date": "2026-12-11",
+    "file": "/downloads/ontummai-v1.43.0.apk",
+    "bytes": 22694438,
+    "sha256": "84568c6f556d8f49e9464751f520e28481737d09c18166280ebd1dbfb4ae56db",
+    "notes": {
+      "th": [
+        "AI รุ่น 6 ตรวจสายโทร: ทดสอบกับสายหลอก 82 สายและสายปกติ 151 สาย วางสายหลอกให้ 55 สาย (v1.40: 53) และวางสายปกติผิดเพียง 3 สาย (v1.40: 10)",
+        "AI ตรวจ SMS รุ่นใหม่: ทดสอบกับ SMS หลอกลวงจริง 235 ข้อความ เตือนได้ 189 ข้อความ (v1.40: 172) และเตือนผิดกับข้อความปกติ 26 จาก 193 ข้อความ (v1.40: 35)",
+        "จับงานพาร์ทไทม์และงานภารกิจได้ดีขึ้น ส่วนประกาศเตือนภัยจากหน่วยงาน แจ้งเงินเข้าบัญชี และ SMS รหัสจากค่ายมือถือ ถูกเตือนผิดน้อยลง",
+        "เครื่องที่ติดตั้ง AI ไว้แล้ว ใช้รุ่นเดิมต่อได้ และกดอัปเดตเป็นรุ่น 6 ได้ในหน้าตั้งค่า ไฟล์โมเดลเสียงที่ดาวน์โหลดถูกตรวจรหัส SHA-256 ก่อนใช้"
+      ],
+      "en": [
+        "AI version 6 for calls: tested on 82 scam calls and 151 normal calls, it hung up 55 scam calls (v1.40: 53) and only 3 normal calls (v1.40: 10)",
+        "New SMS AI: on 235 real scam SMS it warned on 189 (v1.40: 172), and flagged 26 of 193 normal messages (v1.40: 35)",
+        "Catches part-time and task-job scams better; agency warnings, money-in notices and carrier code SMS are flagged wrongly less often",
+        "Phones that already have the AI keep using it and can download version 6 from Settings; downloaded speech-model files are checked by SHA-256 before use"
+      ]
+    }
+  },
+  {
     "version": "1.40.0",
     "date": "2026-12-08",
     "file": "/downloads/ontummai-v1.40.0.apk",

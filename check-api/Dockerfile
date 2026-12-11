@@ -1,18 +1,18 @@
 # Container for the website's message checker (Render free web service; also runs as a Hugging Face Docker Space).
 # Builds the app's own detection engine (:core) from the public repository at the exact commit
-# of app v1.40.0, so the website and the phone give the same verdict, and joins the same AI model.
+# of app v1.43.0, so the website and the phone give the same verdict, and joins the same AI model.
 # Build context: this folder (check-api/), which is also the Space repository's root.
 
-# ---------- source: the engine at app v1.40.0 ----------
+# ---------- source: the engine at app v1.43.0 ----------
 # alpine/git already has git, so the build needs no package mirror.
 FROM alpine/git:2.47.2 AS src
 ARG REPO=https://github.com/nexzerf/scamsense.git
-# App v1.40.0
-ARG COMMIT=18b31f07a16ee52ff7f56cc83fb03d9d20d35a04
+# App v1.43.0
+ARG COMMIT=43432fa5907fa3a5c41fb24107b477ec04c86a0c
 WORKDIR /src
 RUN git init -q repo && cd repo \
  && git remote add origin "$REPO" \
- && git sparse-checkout set --cone core gradle models/message-ai-v3-mix \
+ && git sparse-checkout set --cone core gradle models/message-ai-v6 \
  && git fetch -q --depth 1 --filter=blob:none origin "$COMMIT" \
  && git checkout -q FETCH_HEAD \
  && test "$(git rev-parse HEAD)" = "$COMMIT" \
@@ -20,7 +20,7 @@ RUN git init -q repo && cd repo \
 
 # ---------- build ----------
 FROM eclipse-temurin:17-jdk AS build
-ARG MODEL_SHA256=dbd5a3718e6f849b25ba2aafb66b0344bce9d940eb9f817052aa116482602a9f
+ARG MODEL_SHA256=e67804852a9b7351479d550436b00ed7ab1df80b81233f62596e1868ec94df42
 ARG VOCAB_SHA256=7f7b7e0709e5c928d22ddbde9d6e838220dff7f7f18d7582de572fe0fcda3384
 COPY --from=src /src/repo /src/repo
 WORKDIR /src/repo
@@ -35,8 +35,8 @@ RUN printf '%s\n' \
  && chmod +x gradlew \
  && ./gradlew -q --no-daemon :check-api:fatJar
 RUN mkdir -p /out/model \
- && cat models/message-ai-v3-mix/model.int8.onnx.part* > /out/model/model.int8.onnx \
- && cp models/message-ai-v3-mix/vocab.tsv /out/model/vocab.tsv \
+ && cat models/message-ai-v6/model.int8.onnx.part* > /out/model/model.int8.onnx \
+ && cp models/message-ai-v6/vocab.tsv /out/model/vocab.tsv \
  && echo "$MODEL_SHA256  /out/model/model.int8.onnx" | sha256sum -c - \
  && echo "$VOCAB_SHA256  /out/model/vocab.tsv" | sha256sum -c - \
  && cp check-api/build/libs/check-api.jar /out/check-api.jar

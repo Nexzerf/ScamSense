@@ -2,7 +2,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 // Public message checker for the website (ontummai.pncs.space/check/).
 // Runs the app's own detection engine (:core, unchanged) with the same AI message model
-// (message-ai-v3-mix), so a pasted SMS gets the same verdict as in the app with AI turned on.
+// (message-ai-v6), so a pasted SMS gets the same verdict as in the app with AI turned on.
 plugins {
     alias(libs.plugins.kotlin.jvm)
     application

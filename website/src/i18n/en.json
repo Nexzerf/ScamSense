@@ -347,7 +347,7 @@
     "limits": [
       "Android only — no iPhone version yet",
       "Cannot block a bank transfer itself, only show a warning on top",
-      "It can miss things: on real Thai SMS it caught 44% of scams (69% with AI on), and still flags some normal messages",
+      "It can miss things: on 235 real Thai scam SMS it warned on 189 (80%) with AI on, and it still flags 26 of 193 normal messages (13%)",
       "The app and its voice are Thai only",
       "Browsers inside other apps, such as LINE's, skip the link check",
       "A research prototype, still being developed"
@@ -553,8 +553,8 @@
     "how": {
       "title": "How it checks",
       "items": [
-        "Words, scam patterns, links and numbers, the same checks as app v1.40",
-        "A Thai AI, trained on real scam SMS, takes a look too",
+        "Words, scam patterns, links and numbers, the same checks as app v1.43",
+        "A Thai AI model (version 6) trained to spot scam SMS also takes a look",
         "It's advice, not a verdict. If unsure, call your bank or 1441"
       ]
     },
