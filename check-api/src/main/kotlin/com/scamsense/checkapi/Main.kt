@@ -46,7 +46,7 @@ private val RATE_PER_MINUTE = env["RATE_PER_MINUTE"]?.toIntOrNull() ?: 20
 private const val MAX_BODY_BYTES = 32 * 1024
 /** The app's own input cap; longer text is cut the same way the app cuts it. */
 private const val MAX_TEXT_CHARS = TextNormalizer.MAX_INPUT_CHARS
-private const val ENGINE = "OnTumMai v1.43.0 (rules + message-ai-v6)"
+private const val ENGINE = "OnTumMai v1.43.1 (rules + message-ai-v6)"
 
 private val json = Json { ignoreUnknownKeys = true }
 

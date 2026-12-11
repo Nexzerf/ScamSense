@@ -1,14 +1,14 @@
 # Container for the website's message checker (Render free web service; also runs as a Hugging Face Docker Space).
 # Builds the app's own detection engine (:core) from the public repository at the exact commit
-# of app v1.43.0 (plus the +697/+698 wording fix), so the website and the phone give the same verdict, and joins the same AI model.
+# of app v1.43.1, so the website and the phone give the same verdict, and joins the same AI model.
 # Build context: this folder (check-api/), which is also the Space repository's root.
 
-# ---------- source: the engine at app v1.43.0 ----------
+# ---------- source: the engine at app v1.43.1 ----------
 # alpine/git already has git, so the build needs no package mirror.
 FROM alpine/git:2.47.2 AS src
 ARG REPO=https://github.com/nexzerf/scamsense.git
-# App v1.43.0 with the +697/+698 wording fix
-ARG COMMIT=0d86b9cb015303c92a77c337d1aa44668e2d4e07
+# App v1.43.1
+ARG COMMIT=eff3608eecdd29882370e8d1aed2f2373658cd5c
 WORKDIR /src
 RUN git init -q repo && cd repo \
  && git remote add origin "$REPO" \
