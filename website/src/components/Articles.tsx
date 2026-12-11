@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, type CSSProperties, type ReactNode } from "react";
-import { ARTICLES, type Article, type Block } from "@/data/articles";
+import { ARTICLES, pageTitle, type Article, type Block } from "@/data/articles";
 import { DEVELOPERS } from "@/data/team";
 import { fmt, useI18n, type Lang } from "@/i18n/I18nProvider";
 import { Footer } from "./Footer";
@@ -91,9 +91,9 @@ function ArticleCard({ a, i }: { a: Article; i: number }) {
         href={`/articles/${a.slug}/`}
         className="group grid h-full gap-5 rounded-[var(--radius-panel)] bg-white p-3 ring-1 ring-line transition-shadow hover:shadow-[0_12px_32px_-12px_rgba(29,31,36,0.18)]"
       >
-        {/* Same image as the share preview. Decorative here: the title below says the same. */}
+        {/* Same image as the share preview. Hidden from screen readers (the title below says the same); alt is for search engines. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={a.image} alt="" width={1200} height={630} className="aspect-[1200/630] w-full rounded-[1.5rem] object-cover" />
+        <img src={a.image} alt={a.imageAlt} aria-hidden="true" width={1200} height={630} className="aspect-[1200/630] w-full rounded-[1.5rem] object-cover" />
         <div className="grid content-start gap-3 px-3 pb-4 sm:px-4">
           <p className="text-sm text-muted">
             {dateLabel(a.published, lang)} · {fmt(x.minutes, { n: String(a.minutes) })}
@@ -272,7 +272,7 @@ export function ArticleView({ a }: { a: Article }) {
   const authors = DEVELOPERS.map((d) => (lang === "th" ? d.th : d.en)).join(", ");
   return (
     <>
-      <PageMeta page="articles" fixed={{ title: `${a.title} — โอนทำไม?`, description: a.description }} />
+      <PageMeta page="articles" fixed={{ title: pageTitle(a), description: a.description }} />
       <Navbar onHome={false} current="/articles/" />
       <main id="main" className="px-3 sm:px-6">
         <div className="mx-auto max-w-[1200px] pb-20 md:pb-28">

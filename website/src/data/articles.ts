@@ -282,4 +282,7 @@ const realSms: Article = {
 /** Newest first. */
 export const ARTICLES: Article[] = [realSms, phone];
 
+/** The page title: the site name is added only when it fits (search engines cut titles past ~60 characters). */
+export const pageTitle = (a: Article) => (a.title.length <= 46 ? `${a.title} — โอนทำไม?` : a.title);
+
 export const articleBySlug = (slug: string) => ARTICLES.find((a) => a.slug === slug);
