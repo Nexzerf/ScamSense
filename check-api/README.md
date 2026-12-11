@@ -33,7 +33,7 @@ The result is advice, not a guarantee. If in doubt, call the bank on the number 
 card, or 1441 (Thai anti-online-scam hotline).
 
 Source: `check-api/` in <https://github.com/nexzerf/scamsense>, built from the engine at commit
-`43432fa` (app v1.43.0). Code licence: GPL-3.0.
+`0d86b9c` (app v1.43.0 with the +697/+698 wording fix). Code licence: GPL-3.0.
 
 The AI model (message-ai-v6) is fine-tuned from WangchanBERTa. Its licence is CC BY-SA 4.0,
 for education and non-commercial research only, because of its training data; one data set
