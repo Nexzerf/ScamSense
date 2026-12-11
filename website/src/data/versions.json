@@ -1,5 +1,22 @@
 [
   {
+    "version": "1.43.1",
+    "date": "2026-12-11",
+    "file": "/downloads/ontummai-v1.43.1.apk",
+    "bytes": 22694724,
+    "sha256": "912701af6249bc7e7a27bc5669f286780e8dab031b6ae5452b6c33f5ada9687f",
+    "notes": {
+      "th": [
+        "แก้คำอธิบายเบอร์ +697 และ +698 ให้ถูกต้อง: เป็นเลขที่ กสทช. ให้ค่ายมือถือใส่หน้าสายจากต่างประเทศ (+697 โทรผ่านอินเทอร์เน็ต, +698 เบอร์มือถือไทยที่โรมมิ่งอยู่ต่างประเทศ) ไม่ใช่รหัสประเทศที่ไม่มีอยู่จริงอย่างที่เคยเขียน",
+        "สายจาก +697 และ +698 ยังถูกบล็อกและเตือนว่าอันตรายเหมือนเดิม ส่วนอื่นเหมือน v1.43.0 ทุกอย่าง"
+      ],
+      "en": [
+        "Corrects what +697 and +698 mean: they are markers NBTC has Thai operators put in front of calls from abroad (+697 internet calls, +698 Thai mobiles roaming abroad), not country codes that don't exist, as the app used to say",
+        "Calls from +697 and +698 are still blocked and rated dangerous; everything else is the same as v1.43.0"
+      ]
+    }
+  },
+  {
     "version": "1.43.0",
     "date": "2026-12-11",
     "file": "/downloads/ontummai-v1.43.0.apk",
