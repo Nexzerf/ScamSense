@@ -1,9 +1,11 @@
 {
   "meta": {
-    "title": "OnTumMai (โอนทำไม?) — Scam protection app for older adults",
-    "description": "A free Android app that protects older adults from call-centre scams and scam SMS: it listens for suspicious calls, warns before a money transfer and texts their family right away. Download the APK.",
+    "title": "OnTumMai (โอนทำไม?) — Free scam protection app against call-centre scams, for older adults",
+    "description": "A free Android scam alert app that protects older adults from call-centre scams and scam SMS: it listens for suspicious calls, warns before a money transfer and texts their family right away. Download the APK.",
     "keywords": [
       "scam protection app",
+      "free call-centre scam protection",
+      "scam alert app",
       "call centre scam",
       "scam SMS",
       "older adults",
@@ -402,7 +404,7 @@
     "title": "Questions people ask",
     "items": [
       {
-        "q": "Is it free?",
+        "q": "Is this scam protection app free?",
         "a": "Yes, completely. No ads and no subscription. It's free software under the GNU GPL v3 licence."
       },
       {
@@ -485,6 +487,7 @@
         "Thai scam SMS",
         "check scam link",
         "check scam phone number",
+        "how to check a scam phone number",
         "phishing SMS Thailand",
         "OnTumMai"
       ],
@@ -571,8 +574,12 @@
           "a": "Look for four things: it rushes you, threatens that your account will be frozen or fined, has a link to tap, or asks for an OTP code. Thai banks no longer send links by SMS asking you to fill in details or log in, so a \"bank\" message with a link is most likely a scam. If unsure, paste it in the box above and check."
         },
         {
-          "q": "Can I check just a link or a phone number?",
-          "a": "Yes. Paste only the link or the number in the same box and check. It uses the same rules as the OnTumMai app."
+          "q": "How do I check if a phone number is a scammer's?",
+          "a": "Paste only the number in the box above and check. It tells you whether it is a bank's or an agency's official number, a foreign number, a number with a country code that doesn't exist, or a 1900 premium-rate number. Scammers can fake the number shown on screen, so if someone calls asking for details or money, hang up and call the official number yourself."
+        },
+        {
+          "q": "Can I check whether a link is fake?",
+          "a": "Yes. Paste only the link and check; you don't need to open it. It looks for short links that hide where they go, site names posing as a bank or agency, look-alike letters, app download links (.apk), or a known official site."
         },
         {
           "q": "Does this site keep the message I paste?",
