@@ -8,6 +8,7 @@ import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.scamsense.app.ScamSenseApplication
+import com.scamsense.app.data.withBlockedSender
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -93,5 +94,29 @@ class MessageGuardTest {
         service.onNotificationPosted(sbn)
         kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(30_000) { service.lastCheck?.join() } }
         assertTrue(app.container.historyRepository.items.value.none { it.summary.contains("ลูกสาว") })
+    }
+
+    @Test fun blockedSenderIsHiddenWithoutBeingChecked() {
+        val app = ApplicationProvider.getApplicationContext<ScamSenseApplication>()
+        val repo = app.container.settingsRepository
+        kotlinx.coroutines.runBlocking {
+            repo.ensureLoaded()
+            repo.update { it.withBlockedSender("ข้อความ", "TH-POST") }
+        }
+        val service = Robolectric.setupService(MessageWatchService::class.java)
+        val text = "พัสดุของท่านตกค้าง กรุณาชำระค่าธรรมเนียมที่ http://thpost-th.top/pay ภายในวันนี้"
+        val n = NotificationCompat.Builder(app, "x").setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("TH-POST").setContentText(text).build()
+        @Suppress("DEPRECATION")
+        val sbn = StatusBarNotification("com.google.android.apps.messaging", "com.google.android.apps.messaging", 3, null,
+            Process.myUid(), 0, 0, n, Process.myUserHandle(), System.currentTimeMillis())
+        service.onNotificationPosted(sbn)
+        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(30_000) { service.lastCheck?.join() } }
+        assertEquals(1, repo.settings.value.blockedSenders.single().hidden)
+        assertTrue(app.container.historyRepository.items.value.none { it.summary.contains("TH-POST") })
+        // The same notification posted again (an update) is hidden again but counted once.
+        service.onNotificationPosted(sbn)
+        kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(30_000) { service.lastCheck?.join() } }
+        assertEquals(1, repo.settings.value.blockedSenders.single().hidden)
     }
 }

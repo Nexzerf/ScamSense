@@ -74,6 +74,30 @@ class LiveCallTest {
         assertEquals(Action.HANG_UP, m.onTranscript("ห้ามวางสาย ห้ามบอกใคร ต้องทำตามที่เจ้าหน้าที่บอก").action)
     }
 
+    @Test fun aVeryHighScoreHangsUpWithoutWaitingForTheNextSentence() {
+        val line = "ฝ่ายความปลอดภัยธนาคารแจ้งว่าบัญชีคุณจะถูกระงับภายในวันนี้ ขอเลขบัตรประชาชนและเลขบัญชีด่วน ถ้าคุณวางสายบัญชีจะถูกปิด"
+        val now = LiveCallMonitor().onTranscript(line)
+        assertTrue(now.result!!.score >= LiveCallMonitor.INSTANT_HANG_UP_SCORE)
+        assertTrue(!now.result!!.shouldBlock)
+        assertEquals(Action.HANG_UP, now.action)
+        assertEquals(Action.WARN, LiveCallMonitor(instantHangUpScore = null).onTranscript(line).action)
+    }
+
+    @Test fun relativeInAnAccidentAndUrgentTransferIsDangerous() {
+        val m = LiveCallMonitor(autoHangUp = false)
+        m.onTranscript("ฮัลโหลครับ ใช่ญาติของลุงสมชายไหมครับ")
+        m.onTranscript("ลุงสมชายเกิดอุบัติเหตุรถชนครับ ตอนนี้อยู่โรงพยาบาล")
+        m.onTranscript("ต้องรีบโอนเงินค่ามัดจำรักษาก่อนนะครับ ไม่อย่างนั้นหมอไม่ผ่าตัดให้")
+        assertEquals(com.scamsense.core.engine.RiskLevel.DANGEROUS, m.latest!!.level)
+    }
+
+    @Test fun guidingYouThroughTheBankAppIsDangerous() {
+        val m = LiveCallMonitor(autoHangUp = false)
+        m.onTranscript("ธนาคารจะโอนเงินคืนให้คุณครับ")
+        m.onTranscript("เปิดแอปธนาคารค้างไว้เลยครับ แล้วทำตามที่ผมบอกทุกขั้นตอน")
+        assertEquals(com.scamsense.core.engine.RiskLevel.DANGEROUS, m.latest!!.level)
+    }
+
     @Test fun oneDangerousSentenceThenNormalTalkDoesNotHangUp() {
         val m = LiveCallMonitor(windowLines = 1)
         assertEquals(Action.WARN, m.onTranscript("ผมโทรจากสถานีตำรวจครับ บัญชีของคุณพัวพันคดีฟอกเงิน").action)

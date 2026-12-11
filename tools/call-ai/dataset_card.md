@@ -72,7 +72,7 @@ Splits are chosen so that a test score means something:
 - **Held-out scenario families** (`sim_misuse`, `customs`, `shop_refund`, `court_debt`,
   `bank_fraud_alert_real`, `post_office`, `debt_collector_real`, `condo`) are only in `test`, for
   both `template` and `pathumma`. A model never sees these kinds of call in training.
-- `pathumma` round 5 is `validation`. Other `template` rows: about 10% `validation` by a hash of the text.
+- `pathumma` rounds where round mod 6 = 5 (5, 11, 17, …) are `validation`. Other `template` rows: about 10% `validation` by a hash of the text.
 - `handwritten` is `test` only.
 - `thaiscamcall_asr`: original id mod 5 = 0 → `test`, 1 → `validation`, otherwise `train`.
 

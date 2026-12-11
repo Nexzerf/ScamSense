@@ -78,9 +78,28 @@ class ScamAnalyzer(
         var block = false
 
         // 1) Keyword rules
-        val hits = keywordEngine.match(ctx)
+        val allHits = keywordEngine.match(ctx)
+        val notice = if (type == CheckType.MESSAGE && !speech) officialNotice(ctx, allHits.map { it.rule.id }.toSet()) else null
+        val hits = allHits.filter { hit ->
+            when {
+                // A warning from an agency names the very tricks it warns about.
+                notice == Notice.WARNING -> false
+                notice == Notice.DEPOSIT -> hit.rule.id !in DEPOSIT_MUTED
+                // "นำจ่ายให้ผู้รับภายในวันนี้": a delivery time, not a deadline.
+                hit.rule.id == "urgency" && hit.matchedTerm == "ภายในวันนี้" ->
+                    !(DELIVERY_ETA.containsMatchIn(ctx.compact) && UrlAnalyzer.extract(input).isEmpty())
+                else -> true
+            }
+        }
         val hitIds = hits.map { it.rule.id }.toMutableSet()
         val otpNotice = isGenuineOtpNotice(ctx)
+        if (notice != null) {
+            signals += RiskSignal(
+                SignalCategory.INFO,
+                if (notice == Notice.WARNING) "ดูเหมือนข้อความเตือนภัยจากหน่วยงาน" else "ดูเหมือนข้อความแจ้งเงินเข้าบัญชี",
+                "ไม่มีลิงก์หรือเบอร์ให้ติดต่อกลับ ถ้าไม่แน่ใจให้ตรวจกับหน่วยงานหรือธนาคารด้วยตัวเอง", 0,
+            )
+        }
         for (hit in hits) {
             // A real bank OTP SMS mentions "OTP" but tells you NOT to share it.
             if (otpNotice && hit.rule.id == KnowledgeBase.CREDENTIALS_RULE) {
@@ -109,7 +128,7 @@ class ScamAnalyzer(
         }
 
         // 3) Similarity to known scam scripts
-        val match = similarityEngine.bestMatch(ctx.compact)
+        val match = if (notice == Notice.WARNING) null else similarityEngine.bestMatch(ctx.compact)
         var scamType: String? = null
         if (match != null) {
             val pct = (match.similarity * 100).toInt()
@@ -205,6 +224,11 @@ class ScamAnalyzer(
             signals += RiskSignal(SignalCategory.MONEY, "เสนอเงินกู้ รางวัล หรืองาน แล้วให้กดลิงก์หรือแอดไลน์",
                 "ข้อเสนอจริงจากธนาคารหรือบริษัทไม่ส่งลิงก์แปลก ๆ มาให้กด ให้เข้าแอปหรือโทรเบอร์ทางการเอง", 12)
         }
+        // "งานพาร์ทไทม์ รายได้วันละ 3,000 บาท": a job sold by its daily pay, not by the work.
+        if ("job_scam" in hitIds && DAILY_PAY.containsMatchIn(ctx.compact)) {
+            signals += RiskSignal(SignalCategory.MONEY, "ชวนทำงานโดยอ้างรายได้ต่อวันสูง",
+                "งานจริงไม่โฆษณาว่าได้เงินทุกวันจากการกดไลค์หรือทำภารกิจ ถ้าต้องโอนเงินก่อนเริ่มงาน คือกลโกงแน่นอน", JOB_PAY_WEIGHT)
+        }
         if (hitIds.any { it in moneyRules } && ("urgency" in hitIds || "action_link" in hitIds || "secrecy" in hitIds)) {
             signals += RiskSignal(SignalCategory.MONEY, "เรื่องเงินร่วมกับการเร่งหรือให้ติดต่อช่องทางอื่น",
                 "การเร่งให้จ่ายเงินหรือย้ายไปคุยในไลน์ เป็นขั้นตอนหลักของกลโกงออนไลน์", 10)
@@ -254,8 +278,10 @@ class ScamAnalyzer(
         // The call head (model v2): trained on call transcripts, where the SMS head misses most
         // scripts. It can only raise a call to "suspicious" (a gentle caution); a warning or a
         // hang-up still needs the rules.
+        var callP: Float? = null
         if (type == CheckType.MESSAGE && speech && conversation) {
             val p = runCatching { messageModel()?.callScamProbability(input) }.getOrNull()
+            callP = p
             if (p != null && p >= CALL_AI_THRESHOLD) {
                 signals += RiskSignal(SignalCategory.SIMILAR_SCAM, CALL_AI_TITLE,
                     "บทสนทนาคล้ายสคริปต์ของแก๊งคอลเซ็นเตอร์ ยังไม่ต้องทำตามที่ขอ ถ้าไม่แน่ใจให้วางสายแล้วโทรกลับเบอร์ทางการเอง",
@@ -264,7 +290,7 @@ class ScamAnalyzer(
             }
         }
 
-        return buildResult(type, input, signals, block, scamType, urls.map { it.raw }, phones.map { it.display }, started, floor)
+        return buildResult(type, input, signals, block, scamType, urls.map { it.raw }, phones.map { it.display }, started, floor, callP)
     }
 
     /** A *code with a price per message ("3บ/ขค", "3บ/sms", "9บ/วัน" without a data package). */
@@ -284,18 +310,48 @@ class ScamAnalyzer(
      */
     private fun isGenuineOtpNotice(ctx: TextContext): Boolean {
         val mentionsCode = "otp" in ctx.latinTokens || ctx.compact.contains("รหัส")
-        if (!mentionsCode || UrlAnalyzer.extract(ctx.original).isNotEmpty()) return false
+        if (!mentionsCode) return false
         val lower = ctx.compact.lowercase()
         if (KnowledgeBase.otpRequestPhrases.any { unNegated(lower, it) }) return false
         val tellsNotToShare = KnowledgeBase.otpNoticePhrases.any {
             lower.contains(it) || (ctx.speech && ctx.soundKey.contains(TextNormalizer.thaiSoundKey(it)))
         }
-        val delivers = KnowledgeBase.otpDeliveryPhrases.any { lower.contains(it) }
+        // "…รหัสผ่านสำหรับเปิดดูเอกสารนี้คือ 18484159": the code itself follows "คือ".
+        val delivers = KnowledgeBase.otpDeliveryPhrases.any { lower.contains(it) } || CODE_IS.containsMatchIn(lower)
         val hasCode = ctx.latinTokens.any { t -> t.length in 4..8 && t.all { it.isDigit() } }
+        val urls = UrlAnalyzer.extract(ctx.original)
+        if (urls.isNotEmpty()) {
+            // "795807 คือรหัสยืนยันของคุณสำหรับ yuedpao.com", or a receipt's PDF password next to
+            // the operator's own link: the code is given to you, and the link goes nowhere to type it.
+            val harmless = urls.all { u -> UrlAnalyzer.isOfficial(u.host) || u.path.trim('/').isEmpty() }
+            return !ctx.speech && harmless && hasCode && delivers
+        }
         if (ctx.speech) return hasCode && (tellsNotToShare || delivers)
         // A text with a code, no link, no number to call and no "pass it on": a code sent to you.
         val callsSomeone = PhoneAnalyzer.extract(ctx.original).isNotEmpty()
         return (hasCode && !callsSomeone) || tellsNotToShare
+    }
+
+    private enum class Notice { WARNING, DEPOSIT }
+
+    /**
+     * Agency warnings ("ธปท. เตือนภัย: ธนาคารไม่มีนโยบายส่ง SMS แนบลิงก์…") and notices that
+     * money has been paid in ("โอนเงินเบี้ยยังชีพเข้าบัญชีธนาคารของท่านเรียบร้อยแล้ว") use the same
+     * words as scams, but give no link, no number to call back and no LINE to add. With any of
+     * those, or with a request to pay or hand over a code, the message is scored as usual.
+     */
+    private fun officialNotice(ctx: TextContext, ruleIds: Set<String>): Notice? {
+        if (UrlAnalyzer.extract(ctx.original).isNotEmpty()) return null
+        if (PhoneAnalyzer.extract(ctx.original, minDigits = 9).isNotEmpty()) return null
+        val lower = ctx.compact.lowercase()
+        if (CONTACT_ID.containsMatchIn(ctx.normalized) || NOTICE_CONTACT.any { lower.contains(it) }) return null
+        // An account number to pay into ("กรุงไทย 890-432-9022") is a channel too.
+        if (LONG_NUMBER.containsMatchIn(ctx.original)) return null
+        // A warning names the very tricks it warns about (links, apps, "บัญชีปลอดภัย").
+        if (WARNING_MARKERS.any { lower.contains(it) }) return Notice.WARNING
+        if (ruleIds.any { it in NOTICE_BREAKERS }) return null
+        if (DEPOSIT_TO_YOU.containsMatchIn(lower) && NOTICE_PAYMENT.none { lower.contains(it) }) return Notice.DEPOSIT
+        return null
     }
 
     /** [term] occurs in [text] at least once without "ห้าม / อย่า / ไม่" right before it. */
@@ -382,6 +438,7 @@ class ScamAnalyzer(
         phones: List<String>,
         started: Long,
         floor: Int = 0,
+        callAiProbability: Float? = null,
     ): RiskResult {
         // Same title twice (e.g. two links both "http") -> keep the strongest one.
         val signals = rawSignals
@@ -422,6 +479,7 @@ class ScamAnalyzer(
             extractedPhones = phones,
             analyzedAt = clock(),
             elapsedMs = elapsed,
+            callAiProbability = callAiProbability,
         )
     }
 
@@ -465,6 +523,26 @@ class ScamAnalyzer(
         private val APPROVE_CONTEXT = listOf("ยกเลิกรายการ", "เจ้าหน้าที่", "คืนเงิน", "เงินคืน")
         private val ONLINE_CONTACT = listOf("ไลน์", "ลิงก์", "เพิ่มเพื่อน", "line")
         private val BAIT_RULES = setOf("loan", "prize_refund", "job_scam", "investment", "gambling")
+        /** "รายได้วันละ 3,000 บาท", "วันละ3000", "2,000บาท/วัน", "500บาทต่อวัน" (compact text). */
+        private val DAILY_PAY = Regex("(?:วันละ|รายวัน|ทุกวัน)\\d{3,}|\\d{3,}(?:(?:บาท|บ)(?:ต่อ)?วัน|ต่อวัน)")
+        private val CODE_IS = Regex("คือ\\d{4,8}(?!\\d)")
+        private val LONG_NUMBER = Regex("\\d(?:[\\d\\- ]{7,})\\d")
+        private const val JOB_PAY_WEIGHT = 15
+        private val DELIVERY_ETA = Regex("(?:น(?:ำ|ํา)ส่ง|น(?:ำ|ํา)จ่าย|จัดส่ง|ส่งถึง)[ก-๙a-z0-9]{0,20}ภายในวันนี้")
+        private val WARNING_MARKERS = listOf("เตือนภัย", "ไม่มีนโยบาย", "อย่าหลงเชื่อ", "เตือนอย่า", "ขอเตือน")
+        /** Paid to you: "เข้าบัญชีธนาคารของท่าน", "เข้าบัญชีสมาชิก", "เข้าบัญชีธนาคารตามปกติ". */
+        private val DEPOSIT_TO_YOU = Regex("เข้าบัญชี(?:ธนาคาร)?(?:ของท่าน|ของคุณ|สมาชิก|ตามปกติ|ผู้มีสิทธิ)")
+        private val NOTICE_PAYMENT = listOf("โอนคืน", "โอนกลับ", "ค่าธรรมเนียม", "ชำระ", "ค่าดำเนินการ", "ค่าภาษี", "ปลดล็อก", "ถอนเงิน", "ยืนยันตัวตน")
+            .map { TextNormalizer.compact(TextNormalizer.normalize(it)) } // "ดำ" is stored as "ดํา"
+        private val NOTICE_CONTACT = listOf("แอด", "เพิ่มเพื่อน", "ไอดีไลน์", "idline", "lineid", "ติดต่อกลับ", "โทรกลับ", "ติดต่อเจ้าหน้าที่")
+        private val CONTACT_ID = Regex("@[a-z0-9_.]{3,}|(?:line|ไลน์)\\s*(?:id)?\\s*[:：]")
+        /** Anything that asks for a code or money, threatens, or pushes an app is never a plain notice. */
+        private val NOTICE_BREAKERS = setOf(
+            "credentials", "pay_to_withdraw", "threat_legal", "safe_account", "install_app", "remote_access", "secrecy",
+            "loan", "job_scam", "gambling", "screen_share", "approve_in_bank_app", "identity_misuse", "call_transfer",
+        )
+        /** In a pay-in notice: the account and the agency are the subject, not a request. */
+        private val DEPOSIT_MUTED = setOf("identity", "money_transfer", "authority", "investment", "welfare_bait", "prize_refund")
         /** Words that telco cashback and loan bills use every day. */
         private val WEAK_BAIT = setOf("เงินคืน", "คืนเงิน", "สินเชื่อ", "เงินกู้")
 

@@ -18,7 +18,9 @@ import com.scamsense.core.engine.TextNormalizer
  * NONE → CAUTION (suspicious) → WARN (dangerous) → HANG_UP (if allowed).
  *
  * HANG_UP comes from a block-level pattern ("safe account", remote-control app, OTP + link…)
- * at once, or from the call staying DANGEROUS for [confirmations] utterances in a row:
+ * or a very high score ([instantHangUpScore]) at once, or from the call staying DANGEROUS for
+ * [confirmations] utterances in a row (unless the call AI is nearly sure the call is normal,
+ * see [aiHangUpVeto]):
  * speech-to-text on a phone line often misses the exact block words, and one misheard
  * sentence alone should not end a call.
  */
@@ -29,6 +31,29 @@ class LiveCallMonitor(
     private val confirmations: Int = 2,
     /** Caution as soon as the caller claims to be an official body (calls from unknown numbers). */
     private val earlyCaution: Boolean = true,
+    /**
+     * A score this high hangs up without waiting for the next utterance (null: always wait).
+     * Measured: on held-out calls 47/65 scams hung up instead of 43 (35 vs 33 as heard by the
+     * recogniser), with no new hang-up on their normal calls and one more on 494 look-alike
+     * normal calls; 70 caught more scams but also hung up more normal calls.
+     */
+    private val instantHangUpScore: Int? = INSTANT_HANG_UP_SCORE,
+    /**
+     * When the call AI is installed and scores the recent lines below this, a rules-only
+     * confirmation (two DANGEROUS utterances, or the instant score) warns instead of hanging up.
+     * Block-level patterns still hang up. Null: the AI never holds back a hang-up.
+     *
+     * Measured with model v3-mix:
+     * - Normal calls that sound like scams, on rounds the model never trained on: hang-ups fell
+     *   from 10 to 0 of 76 (9 to 0 as heard by the recogniser).
+     * - 127 scam calls of types the model never saw: hang-ups fell from 88 to 86 (58 to 52 as
+     *   heard). These calls still get the full warning.
+     * - Held-out scam types: no change.
+     *
+     * With model v6 (call branch v4c) on test2026, which tuned nothing: 3 of 151 normal calls hung
+     * up (v3-mix: 1), text and as heard; scam calls hung up 55 and 40 of 82 (v3-mix: 52 and 35).
+     */
+    private val aiHangUpVeto: Float? = AI_HANG_UP_VETO,
 ) {
     enum class Action { NONE, CAUTION, WARN, HANG_UP }
 
@@ -51,7 +76,10 @@ class LiveCallMonitor(
         lastResult = result
         val dangerous = result.level == RiskLevel.DANGEROUS
         dangerStreak = if (dangerous) dangerStreak + 1 else 0
-        return escalate(decide(result, dangerStreak >= confirmations), result)
+        val sure = instantHangUpScore != null && dangerous && result.score >= instantHangUpScore
+        val p = result.callAiProbability
+        val aiSaysNormal = aiHangUpVeto != null && p != null && p < aiHangUpVeto
+        return escalate(decide(result, (dangerStreak >= confirmations || sure) && !aiSaysNormal), result)
     }
 
     /**
@@ -87,6 +115,9 @@ class LiveCallMonitor(
         }
 
     companion object {
+        const val INSTANT_HANG_UP_SCORE = 80
+        const val AI_HANG_UP_VETO = 0.01f
+
         private val EARLY_CAUTION_TITLES: Set<String> = com.scamsense.core.engine.KnowledgeBase.rules
             .filter { it.id in setOf("authority", "identity_misuse", "call_transfer", "threat_legal") }
             .map { it.title }.toSet()

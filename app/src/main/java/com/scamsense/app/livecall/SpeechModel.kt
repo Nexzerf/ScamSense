@@ -66,11 +66,27 @@ object SpeechModel {
     )
 
     /**
+     * SHA-256 of each file we keep from the 2024-06-20 release archive. The release is not
+     * signed and GitHub can serve whatever the asset is replaced with, so a file that does not
+     * match is thrown away rather than loaded into the native recogniser.
+     */
+    internal val ZIPFORMER_SHA256 = mapOf(
+        "encoder-epoch-12-avg-5.int8.onnx" to "9ceb14519103b854bafb41b952ac0aaedc037825c9d5aa991a8849f93d8cfc7d",
+        "decoder-epoch-12-avg-5.int8.onnx" to "08c81d3be3d55c5b54094267785ca90ceb397d76c79c68250c63f136a088a187",
+        "joiner-epoch-12-avg-5.int8.onnx" to "6ee983924b39ed7d5a57a57963daeaaeafcfc2095f0eae5bb0446fbba34842cf",
+        "tokens.txt" to "dd5fc99e7251a7dff28d459d812607c6dd4a3acfd248bdd8d869a5c251fc44f5",
+    )
+
+    /**
      * Reads the model archive (.tar.bz2) and writes the int8 encoder/decoder/joiner and
      * tokens.txt into [dir] under the names [ZipformerEngine] expects; returns as soon as it has
-     * all four. Throws if the archive ends first.
+     * all four. Throws if the archive ends first, or if a file's SHA-256 differs from [sha256]
+     * (null skips the check; tests use small stand-in files).
      */
-    internal fun extractZipformer(input: java.io.InputStream, dir: File, onProgress: (Float) -> Unit = {}) {
+    internal fun extractZipformer(
+        input: java.io.InputStream, dir: File, onProgress: (Float) -> Unit = {},
+        sha256: Map<String, String>? = ZIPFORMER_SHA256,
+    ) {
         val wanted = mapOf(
             "encoder-epoch-12-avg-5.int8.onnx" to ZipformerEngine.ENCODER,
             "decoder-epoch-12-avg-5.int8.onnx" to ZipformerEngine.DECODER,
@@ -84,16 +100,24 @@ object SpeechModel {
         val buf = ByteArray(256 * 1024)
         while (got < wanted.size) {
             val e = tar.nextTarEntry ?: break
-            val out = wanted[e.name.substringAfterLast('/')]
+            val name = e.name.substringAfterLast('/')
+            val out = wanted[name]
             if (out == null || e.isDirectory) { done += e.size; continue }
+            val md = java.security.MessageDigest.getInstance("SHA-256")
             File(dir, out).outputStream().use { o ->
                 while (true) {
                     val n = tar.read(buf)
                     if (n < 0) break
                     o.write(buf, 0, n)
+                    md.update(buf, 0, n)
                     done += n
                     onProgress((done.toFloat() / ZIPFORMER_NEEDED).coerceIn(0f, 0.99f))
                 }
+            }
+            val hex = md.digest().joinToString("") { "%02x".format(it) }
+            if (sha256 != null && sha256[name] != hex) {
+                File(dir, out).delete()
+                throw ModelDownloadException("ไฟล์โมเดลไม่ตรงกับต้นฉบับ ลองดาวน์โหลดใหม่ภายหลัง")
             }
             got++
         }
@@ -124,7 +148,7 @@ object SpeechModel {
                 val c = (URL(ZIPFORMER_URL).openConnection() as HttpsURLConnection).apply { connectTimeout = 15_000; readTimeout = 60_000 }
                 try {
                     if (c.responseCode !in 200..299) throw IOException("HTTP ${c.responseCode}")
-                    extractZipformer(c.inputStream, part) { ctx.ensureActive(); onProgress(it) }
+                    extractZipformer(c.inputStream, part, onProgress = { ctx.ensureActive(); onProgress(it) })
                 } finally {
                     c.disconnect() // stop the transfer: the rest of the archive is not needed
                 }

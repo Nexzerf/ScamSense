@@ -119,6 +119,11 @@ object UrlAnalyzer {
                 // 20: not "suspicious" on its own (shops use short links too, measured on real SMS),
                 // but with any other sign (a prize, gambling, urgency) it is.
                 "ลิงก์ย่อทำให้มองไม่เห็นว่าจะพาไปเว็บไหน มิจฉาชีพนิยมใช้มาก", if (standalone) 30 else 20, display)
+        } else if (looksShortened(host, registrable, url.path)) {
+            // 12 in a message: companies use their own short names too (measured on real SMS);
+            // a link checked or tapped by itself is a warning, as for a known shortener.
+            signals += RiskSignal(SignalCategory.LINK, "ลิงก์หน้าตาแบบลิงก์ย่อ ซ่อนปลายทางจริง",
+                "ชื่อเว็บสั้นมากและตามด้วยรหัสสุ่ม แบบเดียวกับลิงก์ย่อ จึงมองไม่เห็นว่าจะพาไปเว็บไหน", if (standalone) 30 else 12, display)
         }
         val tld = host.substringAfterLast('.')
         if (tld in KnowledgeBase.suspiciousTlds) {
@@ -164,6 +169,27 @@ object UrlAnalyzer {
         return Analysis(url, signals, block)
     }
 
+    /**
+     * A link from a shortener not on the list: a tiny name ("ps.in.th", "6g.cx") and a path that
+     * is only a random code ("/6/1odyc", "/aB3xK"), with no words a reader could check.
+     */
+    fun looksShortened(host: String, registrable: String = registrableDomain(host), path: String): Boolean {
+        if (isIpv4(host) || host.startsWith("[") || isOfficial(host)) return false
+        // Thai second-level names other than .in.th (.co.th, .go.th …) are registered with papers:
+        // "ais.co.th", "3bb.co.th" are companies. App deep links and LINE links are not hidden.
+        if (host.endsWith(".th") && !registrable.endsWith(".in.th") && registrable.count { it == '.' } == 2) return false
+        if (registrable in NOT_SHORTENERS) return false
+        if (registrable.substringBefore('.').length > 3) return false
+        if ('?' in path || '#' in path) return false
+        val segs = path.split('/').filter { it.isNotEmpty() }
+        if (segs.isEmpty() || segs.size > 2) return false
+        if (segs.any { s -> s.length > 10 || !s.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' } }) return false
+        val code = segs.last()
+        val mixed = code.any { it.isDigit() } && code.any { it.isLetter() } ||
+            code.any { it.isUpperCase() } && code.any { it.isLowerCase() }
+        return code.length in 4..10 && mixed
+    }
+
     fun isIpv4(host: String): Boolean {
         val parts = host.split('.')
         return parts.size == 4 && parts.all { p -> p.isNotEmpty() && p.length <= 3 && p.all { it.isDigit() } && p.toInt() <= 255 }
@@ -182,7 +208,7 @@ object UrlAnalyzer {
         }
     }
 
-    private fun isOfficial(host: String): Boolean {
+    fun isOfficial(host: String): Boolean {
         val reg = registrableDomain(host)
         return KnowledgeBase.brandDomains.values.any { reg in it }
     }
@@ -200,6 +226,9 @@ object UrlAnalyzer {
         }
         return null
     }
+
+    /** Short names that are app deep links or LINE, not link shorteners (LINE has its own signal). */
+    private val NOT_SHORTENERS = setOf("app.link", "page.link", "onelink.me", "lin.ee", "line.me", "t.me", "shope.ee", "shp.ee")
 
     private fun shorten(s: String) = if (s.length <= 60) s else s.take(57) + "…"
 }

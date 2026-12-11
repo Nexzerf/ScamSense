@@ -19,7 +19,9 @@ import com.scamsense.app.MainActivity
 import com.scamsense.app.R
 import com.scamsense.app.ScamSenseApplication
 import com.scamsense.app.calls.CallNotifications
+import com.scamsense.app.data.SenderBlock
 import com.scamsense.app.data.withBlocked
+import com.scamsense.app.data.withSenderHidden
 import com.scamsense.app.ui.alert.MessageWarningActivity
 import com.scamsense.core.engine.AnalysisOutcome
 import com.scamsense.core.engine.CheckType
@@ -38,7 +40,8 @@ import kotlinx.coroutines.launch
  * message gets a warning notification that opens the full result. A dangerous one (strict
  * mode, the default) also brings up a full-screen warning, and the messaging app's own
  * notification is removed so its link cannot be tapped from there; its links are remembered
- * so [LinkGuard] stops them later. Message text is never sent anywhere; only flagged
+ * so [LinkGuard] stops them later. A sender the user blocked ([SenderBlock]) has its
+ * notifications removed from then on without being checked. Message text is never sent anywhere; only flagged
  * messages are kept, in the encrypted history (if enabled).
  */
 class MessageWatchService : NotificationListenerService() {
@@ -58,11 +61,26 @@ class MessageWatchService : NotificationListenerService() {
             extras.getCharSequence(Notification.EXTRA_TEXT),
             extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
             messages(extras),
-        ) ?: return
+        )
         val from = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val now = System.currentTimeMillis()
-        if (!dedupe.firstTime(sbn.packageName, text, now)) return
-        lastCheck = scope.launch { check(app, from, text, now, sbn.key) }
+        val first = text != null && dedupe.firstTime(sbn.packageName, text, now)
+        // A blocked sender is hidden even for a photo or a repeat; only new messages are checked.
+        if (!first && from.isEmpty()) return
+        lastCheck = scope.launch {
+            if (hideIfBlocked(app, from, sbn.key, count = first, now)) return@launch
+            if (first && text != null) check(app, from, text, now, sbn.key)
+        }
+    }
+
+    /** A sender the user blocked: take the messaging app's notification away. True when hidden. */
+    private suspend fun hideIfBlocked(app: String, from: String, key: String, count: Boolean, now: Long): Boolean {
+        val repo = (application as ScamSenseApplication).container.settingsRepository
+        val sender = SenderBlock.find(repo.ensureLoaded().blockedSenders, app, from) ?: return false
+        runCatching { cancelNotification(key) }
+        val k = sender.key
+        if (count && k != null) repo.update { it.withSenderHidden(k, now) }
+        return true
     }
 
     private suspend fun check(app: String, from: String, text: String, now: Long, key: String? = null) {
@@ -94,6 +112,7 @@ class MessageWatchService : NotificationListenerService() {
         }
         val fullScreen = if (strict) {
             MessageWarningActivity.intent(this, MessageWarningActivity.Mode.MESSAGE, who, r.matchedScamType, now, hidden, settings.saveHistory)
+                .putExtra(MessageWarningActivity.EXTRA_APP, app).putExtra(MessageWarningActivity.EXTRA_FROM, from)
         } else null
         val shown = fullScreen != null && com.scamsense.app.livecall.ScamAlert.canShowOnTop(this) &&
             runCatching { startActivity(fullScreen); true }.getOrDefault(false)

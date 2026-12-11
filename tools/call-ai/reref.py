@@ -8,9 +8,10 @@ def encode(text):
         head = tok.encode("Sender: SMS | ").ids[:-1]; ids = head + ids[-(128 - len(head)):]
     return ids, len(tok.encode("Sender: SMS | " + text).ids)
 path, model = sys.argv[1], sys.argv[2]
+name = sys.argv[3] if len(sys.argv) > 3 else 'message-ai-v2'  # shown in the file's header
 s = ort.InferenceSession(model)
 lines = open(path, encoding='utf-8').read().splitlines()
-out = ["# Call-head probabilities from ONNX Runtime %s (Python) for model message-ai-v2; columns: prob\ttokens\twindow" % ort.__version__]
+out = ["# Call-head probabilities from ONNX Runtime %s (Python) for model %s; columns: prob\ttokens\twindow" % (ort.__version__, name)]
 for l in lines:
     if not l or l.startswith('#'): continue
     _, n, w = l.split('\t', 2)

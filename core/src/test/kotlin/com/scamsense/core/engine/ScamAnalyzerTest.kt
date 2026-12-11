@@ -135,6 +135,32 @@ class ScamAnalyzerTest {
         assertEquals(RiskLevel.SUSPICIOUS, r.level)
     }
 
+    @Test fun thaiShortenerLinkIsSuspicious() {
+        val r = check(CheckType.LINK, "https://ps.in.th/6/1odyc")
+        assertEquals(RiskLevel.SUSPICIOUS, r.level)
+        assertTrue(r.signals.any { it.title.startsWith("ลิงก์ย่อ") })
+    }
+
+    @Test fun loanBaitWithThaiShortLinkIsFlagged() {
+        assertTrue(msg("คุณได้รับวงเงิน 30,000 บาท กดรับ ps.in.th/6/1odyc").level != RiskLevel.SAFE)
+        assertEquals(RiskLevel.DANGEROUS, msg("สินเชื่อด่วน อนุมัติไว 50,000 บาท ไม่เช็คบูโร สมัครเลย https://ps.in.th/6/1odyc").level)
+    }
+
+    @Test fun unknownShortLinkShapeIsSuspiciousWhenCheckedAlone() {
+        val r = check(CheckType.LINK, "https://q7x.cc/aB3xK9")
+        assertEquals(RiskLevel.SUSPICIOUS, r.level)
+        assertTrue(r.signals.any { it.title.startsWith("ลิงก์หน้าตาแบบลิงก์ย่อ") })
+    }
+
+    @Test fun companyAndAppLinksAreNotShortLinkShaped() {
+        assertFalse(UrlAnalyzer.looksShortened("m.ais.co.th", path = "/eKHbmo1tY"))
+        assertFalse(UrlAnalyzer.looksShortened("tmn.app.link", path = "/tbdd10"))
+        assertFalse(UrlAnalyzer.looksShortened("lin.ee", path = "/isJfIeb"))
+        assertFalse(UrlAnalyzer.looksShortened("abc.com", path = "/promo"))
+        assertFalse(UrlAnalyzer.looksShortened("shopping.com", path = "/a1b2c3"))
+        assertTrue(UrlAnalyzer.looksShortened("6g.cx", path = "/Ab12x"))
+    }
+
     @Test fun apkLinkIsBlocked() {
         val r = check(CheckType.LINK, "ดาวน์โหลดที่ http://refund-gov.online/app/pea.apk")
         assertTrue(r.shouldBlock)

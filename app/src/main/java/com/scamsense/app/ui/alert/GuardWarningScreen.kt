@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,6 +74,8 @@ internal fun GuardWarningScreen(
     continueLabel: String? = null,
     holdSeconds: Int = 0,
     onContinue: () -> Unit = {},
+    /** More actions under the advice, inside the scrolling part (the bottom buttons stay put). */
+    extra: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val accent = if (dangerous) AlertRed else Amber
     val bg = Brush.verticalGradient(if (dangerous) listOf(AlertRed, AlertRedDeep) else listOf(Amber, AmberDeep))
@@ -113,6 +116,10 @@ internal fun GuardWarningScreen(
                             Text(a.replace("{name}", name), style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.92f))
                         }
                     }
+                }
+                if (extra != null) {
+                    Spacer(Modifier.height(14.dp))
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), content = extra)
                 }
                 Spacer(Modifier.height(16.dp))
             }

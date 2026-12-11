@@ -87,7 +87,7 @@ fun MessageAiRows(
                 }
             }
             if (updateAvailable) {
-                Text("รุ่นใหม่ช่วยฟังบทสนทนาระหว่างโทรด้วย",
+                Text(MessageAi.updateNote(context),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
                 BigOutlinedButton("อัปเดต AI (${MessageAi.TOTAL_MB} MB)", icon = Icons.Rounded.Download, onClick = onDownload)

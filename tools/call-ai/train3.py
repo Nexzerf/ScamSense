@@ -14,7 +14,7 @@ def balanced(win, n_pos, neg_ratio, r):
     return pos[:n_pos] + neg[:int(n_pos * neg_ratio)]
 
 def collect(r, llm=True, tsc=True, afn=True, callas=True, scambench=True, tpl_pos=4000, llm_pos=8000, tsc_pos=6000,
-            afn_pos=5000, callas_pos=1500, sb_n=800, nv_n=1500, llm_noisy=0.6, all_data=False):
+            afn_pos=5000, callas_pos=1500, sb_n=800, nv_n=1500, llm_noisy=0.6, llm_neg=1.3, all_data=False):
     """all_data: the final model also learns from every test/dev split and every held-out family."""
     pick = (lambda sp: [c for v in sp.values() for c in v]) if all_data else (lambda sp: sp['train'])
     data = json.load(open('corpus.json', encoding='utf-8'))
@@ -31,7 +31,7 @@ def collect(r, llm=True, tsc=True, afn=True, callas=True, scambench=True, tpl_po
         for d in rows:
             w += windows3(d, r)
             if r.random() < llm_noisy: w += windows3(d, r, noisy=True)
-        parts['llm'] = balanced(w, llm_pos, 1.3, r)
+        parts['llm'] = balanced(w, llm_pos, llm_neg, r)
     if tsc:
         rows = pick(tsc_split(load_jsonl(sorted(glob.glob('tsc/*.jsonl'))), random.Random(3)))
         w = []
@@ -68,10 +68,26 @@ def main(out_dir, epochs=2, freeze=8, lr=3e-5, init=None, **kw):
     opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=lr, weight_decay=0.01)
     bs = 16; steps = epochs * (len(train) // bs); step = 0
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / 100) * max(0.0, 1 - s / steps))
+    # Checkpoints, so a run cut short (the machine restarted) continues where it stopped.
+    ck = out_dir.rstrip('/') + '.ckpt.pt'; every = int(os.environ.get('CKPT_EVERY', '300'))
+    trainable = {n for n, p in model.named_parameters() if p.requires_grad}
+    start_ep, start_i, resumed = 0, 0, False
+    if os.path.exists(ck):
+        c = torch.load(ck, weights_only=False)
+        model.load_state_dict(c['model'], strict=False); opt.load_state_dict(c['opt']); sched.load_state_dict(c['sched'])
+        step, start_ep, start_i, train = c['step'], c['ep'], c['i'], c['train']
+        r.setstate(c['r']); torch.set_rng_state(c['torch']); resumed = True
+        print('resumed at step', step, flush=True)
+    def save_ckpt(ep, i):
+        tmp = ck + '.tmp'
+        torch.save({'model': {n: t for n, t in model.state_dict().items() if n in trainable}, 'opt': opt.state_dict(),
+                    'sched': sched.state_dict(), 'step': step, 'ep': ep, 'i': i, 'train': train,
+                    'r': r.getstate(), 'torch': torch.get_rng_state()}, tmp)
+        os.replace(tmp, ck)
     model.train(); t0 = time.time()
-    for ep in range(epochs):
-        r.shuffle(train)
-        for i in range(0, len(train) - bs + 1, bs):
+    for ep in range(start_ep, epochs):
+        if not (resumed and ep == start_ep): r.shuffle(train)
+        for i in range(start_i if resumed and ep == start_ep else 0, len(train) - bs + 1, bs):
             b = train[i:i + bs]
             ids, m = batchify([encode(t) for t, _ in b])
             y = torch.tensor([l for _, l in b])
@@ -79,7 +95,9 @@ def main(out_dir, epochs=2, freeze=8, lr=3e-5, init=None, **kw):
             loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step(); sched.step(); opt.zero_grad(); step += 1
             if step % 100 == 0: print(f'ep {ep} step {step}/{steps} loss {loss.item():.3f} {time.time()-t0:.0f}s', flush=True)
+            if step % every == 0: save_ckpt(ep, i + bs)
     model.save_pretrained(out_dir)
+    if os.path.exists(ck): os.remove(ck)
     print('saved', out_dir, f'{time.time()-t0:.0f}s')
 
 if __name__ == '__main__':

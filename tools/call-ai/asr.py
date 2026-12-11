@@ -27,8 +27,19 @@ def transcribe(t, r):
     s = rec.create_stream(); s.accept_waveform(16000, x); rec.decode_stream(s)
     return s.result.text.strip()
 items = json.load(open(src, encoding='utf-8'))
-r = random.Random(7)
-for i, it in enumerate(items):
-    it['asr'] = [transcribe(t, r) for t in it['lines']]
-    if i % 20 == 0: print(i, len(items), ' | '.join(it['asr'][:3]), flush=True)
-json.dump(items, open(dst, 'w', encoding='utf-8'), ensure_ascii=False)
+# Resumable: finished items go to <dst>.part one per line; a rerun skips them. Seeds are per item
+# (TTS sampling itself is not deterministic, so runs differ slightly anyway).
+part, done = dst + '.part', []
+if os.path.exists(part):
+    for l in open(part, encoding='utf-8'):
+        try: done.append(json.loads(l))
+        except ValueError: break  # line cut off by a kill
+    with open(part, 'w', encoding='utf-8') as f: f.writelines(json.dumps(d, ensure_ascii=False) + '\n' for d in done)
+print('resume from', len(done), flush=True)
+with open(part, 'a', encoding='utf-8') as f:
+    for i, it in enumerate(items[len(done):], len(done)):
+        r, rng = random.Random(7_000_003 + i), np.random.default_rng(i)
+        it['asr'] = [transcribe(t, r) for t in it['lines']]
+        f.write(json.dumps(it, ensure_ascii=False) + '\n'); f.flush(); done.append(it)
+        if i % 20 == 0: print(i, len(items), ' | '.join(it['asr'][:3]), flush=True)
+json.dump(done, open(dst, 'w', encoding='utf-8'), ensure_ascii=False)

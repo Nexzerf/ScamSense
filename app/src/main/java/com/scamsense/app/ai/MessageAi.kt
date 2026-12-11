@@ -22,8 +22,12 @@ import kotlin.coroutines.coroutineContext
  * Measured on real Thai SMS (docs/evaluation/REAL_SMS.md), keyword rules alone catch about 44%
  * of scam SMS and rules + this model about 69%, with a few more false alarms.
  *
- * Model v2 adds a second output for call transcripts (docs/LIVE_CALL.md). A phone that still has
- * v1 keeps using it (messages only) until the user downloads the update in Settings.
+ * Model v2 added a second output for call transcripts (docs/LIVE_CALL.md). v3-mix retrains that
+ * output with more real calls and with normal calls that sound like scams, so it raises far fewer
+ * false alarms (models/message-ai-v3-mix/README.md). v5 retrains the message output, so it catches more
+ * scam SMS (models/message-ai-v5/README.md); v6 adds a call output that catches many more scam
+ * calls (models/message-ai-v6/README.md). A phone that still
+ * has an older version keeps using it until the user downloads the update in Settings.
  */
 object MessageAi {
 
@@ -34,19 +38,26 @@ object MessageAi {
     class Part(val name: String, val urls: List<String>, val bytes: Long, val sha256: String)
 
     /**
-     * models/message-ai-v2 in the OnTumMai repository, pinned to the commit that added it, so the
-     * files cannot change under the app. The model is split in four (GitHub's file-size limits).
+     * models/message-ai-v6 in the OnTumMai repository, pinned to the commit that added it, so
+     * the files cannot change under the app. The model is split in four (GitHub's file-size limits).
      */
     private const val BASE =
-        "https://raw.githubusercontent.com/nexzerf/scamsense/16bc937655c76de72e8e5ab459e5d96963210313/models/message-ai-v2/"
+        "https://raw.githubusercontent.com/nexzerf/scamsense/83cfdc29c4dd79543d733be7f656d13c9a8b9b87/models/message-ai-v6/"
     val PARTS = listOf(
-        Part(MODEL, (0..3).map { BASE + "$MODEL.part$it" }, 163_901_005L, "312852dc08b2ec58437df27ee5b4017b309f491dab98820aabec2b2996073946"),
+        Part(MODEL, (0..3).map { BASE + "$MODEL.part$it" }, 163_901_005L, "e67804852a9b7351479d550436b00ed7ab1df80b81233f62596e1868ec94df42"),
         Part(VOCAB, listOf(BASE + VOCAB), 958_940L, "7f7b7e0709e5c928d22ddbde9d6e838220dff7f7f18d7582de572fe0fcda3384"),
     )
 
-    /** v1 (messages only), still used where it was downloaded before v2: name and size of each file. */
-    private val LEGACY_PARTS = mapOf(MODEL to 106_392_316L, VOCAB to 958_940L)
-    private const val LEGACY_DIR = "message-ai-v1"
+    /**
+     * Older versions, still used where they were downloaded before the current one, newest first:
+     * folder, then name and size of each file. v5, v3-mix and v2 check messages and calls; v1 only messages.
+     */
+    private val LEGACY = listOf(
+        "message-ai-v5" to mapOf(MODEL to 163_901_005L, VOCAB to 958_940L),
+        "message-ai-v3-mix" to mapOf(MODEL to 163_901_005L, VOCAB to 958_940L),
+        "message-ai-v2" to mapOf(MODEL to 163_901_005L, VOCAB to 958_940L),
+        "message-ai-v1" to mapOf(MODEL to 106_392_316L, VOCAB to 958_940L),
+    )
     const val MODEL = "model.int8.onnx"
     const val VOCAB = "vocab.tsv"
     val TOTAL_MB: Int get() = (PARTS.sumOf { it.bytes } / 1_000_000).toInt()
@@ -59,26 +70,35 @@ object MessageAi {
     /** Needs ONNX Runtime, which comes with the ARM speech engine (not on x86 emulators). */
     val isSupported: Boolean get() = com.scamsense.app.livecall.ZipformerEngine.isAvailable
 
-    private const val DIR = "message-ai-v2"
+    private const val DIR = "message-ai-v6"
     private const val READY = "ready"
 
     private fun dir(context: Context) = File(File(context.noBackupFilesDir, "models"), DIR)
-    private fun legacyDir(context: Context) = File(File(context.noBackupFilesDir, "models"), LEGACY_DIR)
+    private fun legacyDirs(context: Context) = LEGACY.map { (name, _) -> File(File(context.noBackupFilesDir, "models"), name) }
 
     private fun currentInstalled(context: Context): Boolean =
         File(dir(context), READY).isFile && PARTS.all { File(dir(context), it.name).length() == it.bytes }
 
-    private fun legacyInstalled(context: Context): Boolean =
-        File(legacyDir(context), READY).isFile && LEGACY_PARTS.all { (n, b) -> File(legacyDir(context), n).length() == b }
+    /** The newest older version that is downloaded and verified, or null. */
+    private fun legacyInstalled(context: Context): File? =
+        LEGACY.zip(legacyDirs(context)).firstOrNull { (v, d) -> File(d, READY).isFile && v.second.all { (n, b) -> File(d, n).length() == b } }?.second
 
     /** Some version is downloaded and verified (the AI can check messages). */
-    fun isInstalled(context: Context): Boolean = currentInstalled(context) || legacyInstalled(context)
+    fun isInstalled(context: Context): Boolean = currentInstalled(context) || legacyInstalled(context) != null
 
-    /** Only v1 is here: messages are checked, calls are not, until the update is downloaded. */
-    fun updateAvailable(context: Context): Boolean = !currentInstalled(context) && legacyInstalled(context)
+    /** Only an older version is here: it keeps working until the update is downloaded. */
+    fun updateAvailable(context: Context): Boolean = !currentInstalled(context) && legacyInstalled(context) != null
+
+    /** What the update brings to this phone, shown above the update button. */
+    fun updateNote(context: Context): String =
+        when (legacyInstalled(context)?.name) {
+            "message-ai-v1" -> "รุ่นใหม่ช่วยฟังบทสนทนาระหว่างโทรด้วย และจับ SMS หลอกลวงได้มากขึ้น"
+            "message-ai-v5" -> "รุ่นใหม่จับสายมิจฉาชีพระหว่างโทรได้มากขึ้น"
+            else -> "รุ่นใหม่จับสายมิจฉาชีพระหว่างโทรและ SMS หลอกลวงได้มากขึ้น"
+        }
 
     fun sizeBytes(context: Context): Long =
-        listOf(dir(context), legacyDir(context)).sumOf { d -> d.listFiles().orEmpty().sumOf { it.length() } }
+        (listOf(dir(context)) + legacyDirs(context)).sumOf { d -> d.listFiles().orEmpty().sumOf { it.length() } }
 
     /** What the AI checker is doing on this phone, shown in Settings. */
     sealed interface Status {
@@ -122,7 +142,7 @@ object MessageAi {
         synchronized(lock) {
             loaded?.let { return it }
             if (failed) return null
-            val d = if (currentInstalled(context)) dir(context) else legacyDir(context)
+            val d = if (currentInstalled(context)) dir(context) else legacyInstalled(context) ?: return null
             val marker = File(d, LOADING)
             if (marker.exists()) return fail(PAUSED, "app closed while loading last time")
             marker.writeText("1")
@@ -197,7 +217,7 @@ object MessageAi {
                 return _status.value
             }
             File(dir(context), LOADING).delete()
-            File(legacyDir(context), LOADING).delete()
+            legacyDirs(context).forEach { File(it, LOADING).delete() }
             failed = false
             _status.value = Status.NotLoaded
         }
@@ -220,7 +240,7 @@ object MessageAi {
             _status.value = Status.NotLoaded
         }
         dir(context).deleteRecursively()
-        legacyDir(context).deleteRecursively()
+        legacyDirs(context).forEach { it.deleteRecursively() }
     }
 
     /** Call with [lock] held. Waits for a check that is using the model, then frees it. */
@@ -257,11 +277,11 @@ object MessageAi {
             }
             File(d, READY).writeText("1")
             synchronized(lock) {
-                // v1 is replaced: unload it (the next check loads v2) and free its space.
+                // An older version is replaced: unload it (the next check loads this one) and free its space.
                 unload()
                 failed = false
                 _status.value = Status.NotLoaded
-                legacyDir(context).deleteRecursively()
+                legacyDirs(context).forEach { it.deleteRecursively() }
             }
             onProgress(1f)
         }.onFailure {

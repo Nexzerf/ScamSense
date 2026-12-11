@@ -1,2 +1,6 @@
 models/message-ai-v1/*.part* binary
 models/message-ai-v1/vocab.tsv -diff
+models/message-ai-v3/*.part* binary
+models/message-ai-v3-final/*.part* binary
+models/message-ai-v3*/vocab.tsv -diff
+models/message-ai-v3-mix/*.part* binary

@@ -95,6 +95,8 @@ class LiveCallService : Service() {
     /** Timing of this call, written to the diagnostics log when it ends. */
     private var stats: LiveCallStats? = null
     private var statsModel = ""
+    /** What the caller says, floating over the call screen (null when turned off or not allowed). */
+    @Volatile private var caption: CaptionOverlay? = null
 
     /** A finished utterance and when the speaker stopped (for the "behind the caller" timing). */
     private class Utterance(val pcm: FloatArray, val endedAt: Long)
@@ -110,6 +112,7 @@ class LiveCallService : Service() {
                 ScamAlert.update { it.copy(phase = ScamAlert.Phase.WARNING) }
                 notifyStatus("ยกเลิกการวางสายอัตโนมัติแล้ว", RiskLevel.DANGEROUS, withActions = true)
             }
+            ACTION_SHOW_CAPTION -> { caption?.reopen(); refreshStatus() }
             ACTION_STOP -> finish()
             else -> stopSelf()
         }
@@ -160,6 +163,13 @@ class LiveCallService : Service() {
         scope.launch {
             val settings = (application as ScamSenseApplication).container.settingsRepository.ensureLoaded()
             monitor = LiveCallMonitor(analyzer = (application as ScamSenseApplication).container.analyzer, autoHangUp = settings.liveAutoHangUp)
+            if (settings.liveCaptions && ScamAlert.canShowOnTop(this@LiveCallService) && !finished) {
+                val c = CaptionOverlay(this@LiveCallService)
+                c.onUserClosed = { refreshStatus() } // adds "แสดงคำพูดบนจอ" to the notification
+                caption = c
+                launch { ScamAlert.onScreen.collect { c.alertOnScreen(it) } }
+                if (finished) { c.remove(); caption = null } // the call ended meanwhile
+            }
             if (!SpeechModel.isInstalled(this@LiveCallService) || !SpeechModel.isAvailable) {
                 notifyStatus("ยังฟังไม่ได้: ไม่มีโมเดลแปลงเสียง", RiskLevel.SUSPICIOUS, false); return@launch
             }
@@ -260,12 +270,12 @@ class LiveCallService : Service() {
                             val text = w.transcribe(com.scamsense.core.live.AudioLevel.normalize(pcm))
                             val now = System.currentTimeMillis()
                             callStats.decoded(batch.size, now - t0, now - got.endedAt)
-                            if (text.isNotBlank()) handle(monitor.onTranscript(text), text, callStats)
+                            if (text.isNotBlank()) { caption?.line(text); handle(monitor.onTranscript(text), text, callStats) }
                         }
                         is FloatArray -> {
                             val text = w.transcribe(com.scamsense.core.live.AudioLevel.normalize(got))
                             callStats.partial()
-                            if (text.isNotBlank()) handle(monitor.onPartial(text), text, callStats)
+                            if (text.isNotBlank()) { caption?.partial(text); handle(monitor.onPartial(text), text, callStats) }
                         }
                         else -> break // no more speech: the call ended
                     }
@@ -339,11 +349,13 @@ class LiveCallService : Service() {
         when (u.action) {
             LiveCallMonitor.Action.NONE -> Unit
             LiveCallMonitor.Action.CAUTION -> {
+                caption?.level(RiskLevel.SUSPICIOUS)
                 openRiskWindow(r, dangerous = false)
                 vibrate(longArrayOf(0, 200, 150, 200))
                 notifyStatus("ระวัง สายนี้น่าสงสัย: $why", RiskLevel.SUSPICIOUS, withActions = true)
             }
             LiveCallMonitor.Action.WARN -> {
+                caption?.level(RiskLevel.DANGEROUS)
                 openRiskWindow(r, dangerous = true)
                 vibrate(longArrayOf(0, 500, 200, 500, 200, 500))
                 speak("คำเตือนจากแอป โอนทำไม สายนี้อาจเป็นมิจฉาชีพ อย่าโอนเงิน และอย่าบอกรหัสใด ๆ")
@@ -352,6 +364,7 @@ class LiveCallService : Service() {
             }
             LiveCallMonitor.Action.HANG_UP -> {
                 if (hangUpJob != null) return // already counting down
+                caption?.level(RiskLevel.DANGEROUS)
                 openRiskWindow(r, dangerous = true)
                 vibrate(longArrayOf(0, 800, 200, 800))
                 speak("แอป โอนทำไม พบมิจฉาชีพ กำลังวางสายให้")
@@ -440,6 +453,7 @@ class LiveCallService : Service() {
             finished = true
             audio
         }
+        caption?.remove(); caption = null
         // The warning stays up after the call (with "call your family" buttons) until closed.
         ScamAlert.update {
             if (it.phase == ScamAlert.Phase.WARNING || it.phase == ScamAlert.Phase.COUNTDOWN) it.copy(phase = ScamAlert.Phase.CALL_ENDED) else it
@@ -549,7 +563,14 @@ class LiveCallService : Service() {
         runCatching { v.vibrate(VibrationEffect.createWaveform(pattern, -1)) }
     }
 
+    /** The last status shown, so it can be shown again with different buttons. */
+    @Volatile private var lastStatus: (() -> Unit)? = null
+
+    private fun refreshStatus() { lastStatus?.invoke() }
+
     private fun notifyStatus(text: String, level: RiskLevel, withActions: Boolean, countdown: Boolean = false, fullScreen: Boolean = false) {
+        // Shown again without the full-screen intent, so a refresh never re-opens the warning.
+        lastStatus = { notifyStatus(text, level, withActions, countdown, fullScreen = false) }
         val nm = getSystemService(NotificationManager::class.java) ?: return
         runCatching {
             nm.notify(NOTIFICATION_ID, buildNotification("OnTumMai ฟังสายนี้อยู่", text, level, withActions, countdown = countdown, fullScreen = fullScreen))
@@ -582,6 +603,9 @@ class LiveCallService : Service() {
             b.addAction(0, "วางสายเลย", service(ACTION_HANG_UP, 1))
             if (countdown) b.addAction(0, "ยกเลิก ยังคุยต่อ", service(ACTION_CANCEL_HANG_UP, 2))
         }
+        // Android shows at most three buttons: bringing the caption back gives way to the warning's.
+        val buttons = (if (withActions) 1 else 0) + (if (withActions && countdown) 1 else 0) + (if (!autoCancel) 1 else 0)
+        if (!autoCancel && buttons < 3 && caption?.closedByUser == true) b.addAction(0, "แสดงคำพูดบนจอ", service(ACTION_SHOW_CAPTION, 4))
         if (!autoCancel) b.addAction(0, "หยุดฟังสายนี้", service(ACTION_STOP, 3))
         return b.build()
     }
@@ -593,6 +617,7 @@ class LiveCallService : Service() {
     override fun onDestroy() {
         preload?.let { p -> if (p.isCompleted && !p.isCancelled) runCatching { p.getCompleted()?.close() } else p.cancel() }
         preload = null
+        caption?.remove(); caption = null
         unregisterCallState()
         tts?.shutdown()
         runCatching { audio?.close() }
@@ -606,6 +631,7 @@ class LiveCallService : Service() {
         const val ACTION_HANG_UP = "com.scamsense.app.live.HANG_UP"
         const val ACTION_CANCEL_HANG_UP = "com.scamsense.app.live.CANCEL_HANG_UP"
         const val ACTION_STOP = "com.scamsense.app.live.STOP"
+        const val ACTION_SHOW_CAPTION = "com.scamsense.app.live.SHOW_CAPTION"
         const val EXTRA_CALLER = "caller"
         private const val CHANNEL_ID = "live_call"
         private const val NOTIFICATION_ID = 4101
