@@ -406,7 +406,7 @@ function CallRinging({ onAccept }: { onAccept: () => void }) {
         className="mx-3 mt-1 flex items-center gap-3 rounded-2xl bg-white/12 p-3 ring-1 ring-white/10 backdrop-blur"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icon.svg" alt="" className="size-9 rounded-xl" />
+        <img src="/icon.svg" alt="โลโก้แอปโอนทำไม?" aria-hidden="true" className="size-9 rounded-xl" />
         <span className="min-w-0">
           <span className="block text-[0.82rem] font-bold leading-tight">{c.ready}</span>
           <span className="block text-[0.75rem] leading-tight text-white/70">{c.readySub}</span>
@@ -594,7 +594,7 @@ function BankHome({ onBank }: { onBank: () => void }) {
         className="mx-3 mt-1 flex items-center gap-3 rounded-2xl bg-white/90 p-3 shadow-[0_10px_30px_-18px_rgb(29_31_36/0.5)] ring-1 ring-line backdrop-blur"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icon.svg" alt="" className="size-9 rounded-xl" />
+        <img src="/icon.svg" alt="โลโก้แอปโอนทำไม?" aria-hidden="true" className="size-9 rounded-xl" />
         <span className="min-w-0">
           <span className="block text-[0.82rem] font-bold leading-tight">{b.notif}</span>
           <span className="block text-[0.75rem] leading-tight text-muted">{b.notifSub}</span>
@@ -753,7 +753,7 @@ function SmsIncoming({ onOpen }: { onOpen: () => void }) {
       >
         <span className="relative flex items-center gap-2.5 text-[0.82rem] font-semibold">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.svg" alt="" className="size-7 rounded-lg" />
+          <img src="/icon.svg" alt="โลโก้แอปโอนทำไม?" aria-hidden="true" className="size-7 rounded-lg" />
           {s.checking}
         </span>
         <span aria-hidden="true" className="anim-scan absolute inset-y-0 -left-1/3 w-1/3 bg-gradient-to-r from-transparent via-white/25 to-transparent" />

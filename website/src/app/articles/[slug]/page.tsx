@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArticleView } from "@/components/Articles";
 import { ArticleStructuredData } from "@/components/StructuredData";
-import { ARTICLES, articleBySlug } from "@/data/articles";
+import { ARTICLES, articleBySlug, pageTitle } from "@/data/articles";
 import { DEVELOPERS } from "@/data/team";
 
 export const dynamicParams = false;
@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const a = articleBySlug((await params).slug);
   if (!a) return {};
   const url = `/articles/${a.slug}/`;
-  const title = `${a.title} — โอนทำไม?`;
+  const title = pageTitle(a);
   const image = { url: a.image, width: 1200, height: 630, alt: a.imageAlt };
   return {
     title,
