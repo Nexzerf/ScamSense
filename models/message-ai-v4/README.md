@@ -131,4 +131,6 @@ Two more runs added "twin" normal calls (the genuine version of each v4 scam sce
   but hang-ups on normal calls rise from 1 to 3 in both. The app's AI veto (score below 0.01) no
   longer cancels two rule hang-ups.
 
-The aim was no more false hang-ups than v3-mix, so the app keeps v3-mix's call branch (in v5).
+The aim was no more false hang-ups than v3-mix, so v1.42 kept v3-mix's call branch (in v5). The
+user then chose v4c for its catch rate, accepting the two extra hang-ups:
+[message-ai-v6](../message-ai-v6/README.md) is used from v1.43.

@@ -49,6 +49,9 @@ class LiveCallMonitor(
      * - 127 scam calls of types the model never saw: hang-ups fell from 88 to 86 (58 to 52 as
      *   heard). These calls still get the full warning.
      * - Held-out scam types: no change.
+     *
+     * With model v6 (call branch v4c) on test2026, which tuned nothing: 3 of 151 normal calls hung
+     * up (v3-mix: 1), text and as heard; scam calls hung up 55 and 40 of 82 (v3-mix: 52 and 35).
      */
     private val aiHangUpVeto: Float? = AI_HANG_UP_VETO,
 ) {

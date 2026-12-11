@@ -1,4 +1,4 @@
-# AI message model v5: retrained message branch (used by the app from v1.42)
+# AI message model v5: retrained message branch (used by the app in v1.42; its message branch is kept in [v6](../message-ai-v6/README.md))
 
 This model keeps the call branch of [message-ai-v3-mix](../message-ai-v3-mix/README.md) unchanged
 and retrains the **message (SMS) branch** for the first time. Until v5 the SMS output was the
@@ -87,7 +87,7 @@ Test, measured once after the choice was made:
   message went from suspicious to safe, and "Mum, this is my new number" went from dangerous to
   suspicious. They were not used to change anything.
 * **Calls:** the call output is unchanged, so live-call warnings and hang-ups are the same as with
-  v3-mix.
+  v3-mix. v6 replaces it.
 
 SHA-256:
 ```
