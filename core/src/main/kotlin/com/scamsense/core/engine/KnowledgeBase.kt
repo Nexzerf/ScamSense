@@ -504,6 +504,13 @@ object KnowledgeBase {
         "025550555" to "ธ.ก.ส.",
     )
 
-    /** International prefixes widely reported in Thailand as spoofed call-centre numbers. */
-    val spoofedPrefixes = listOf("697", "698")
+    /**
+     * Prefixes Thai operators put in front of calls from abroad, on NBTC's order, so people can
+     * tell them from local calls (they are markers, not country codes). Call centres use both a lot.
+     * Value: what the prefix means, as shown to the user.
+     */
+    val abroadCallMarkers = linkedMapOf(
+        "697" to "สายที่โทรผ่านอินเทอร์เน็ตมาจากต่างประเทศ",
+        "698" to "เบอร์มือถือไทยที่โทรมาจากต่างประเทศ (โรมมิ่ง)",
+    )
 }
