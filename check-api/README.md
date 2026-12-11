@@ -1,0 +1,42 @@
+---
+title: OnTumMai message check
+emoji: 🛡️
+colorFrom: green
+colorTo: yellow
+sdk: docker
+app_port: 7860
+pinned: false
+short_description: Checks a pasted SMS with the OnTumMai app's scam engine
+---
+
+# OnTumMai (โอนทำไม?) message check
+
+Runs on Render at <https://ontummai-check.onrender.com>: free web service `ontummai-check`,
+Singapore, Docker (`./check-api/Dockerfile`, context `./check-api`), branch
+`claude/youthful-heisenberg-2futus`, env `ALLOWED_ORIGINS` and `RATE_PER_MINUTE`.
+Auto-deploy is off so website commits don't rebuild it: after changing `check-api/`, deploy it
+from the Render dashboard (Manual Deploy). The same Dockerfile also runs as a Hugging Face Docker Space.
+
+The server behind <https://ontummai.pncs.space/check/>. Paste a message there and it is checked
+here by the same engine as the Android app v1.43.1: the app's rules (keywords, known scam
+patterns, links, phone numbers) together with its AI message model (message-ai-v6).
+
+```
+POST /check   {"text": "..."}   ->  level (safe | suspicious | dangerous), score 0-100, reasons, advice
+GET  /health
+```
+
+Privacy: a message is checked in memory and answered. It is not written to disk or to the log.
+Only the website's own origin may call it from a browser, at most 20 checks a minute per visitor.
+
+The result is advice, not a guarantee. If in doubt, call the bank on the number printed on your
+card, or 1441 (Thai anti-online-scam hotline).
+
+Source: `check-api/` in <https://github.com/nexzerf/scamsense>, built from the engine at commit
+`eff3608` (app v1.43.1). Code licence: GPL-3.0.
+
+The AI model (message-ai-v6) is fine-tuned from WangchanBERTa. Its licence is CC BY-SA 4.0,
+for education and non-commercial research only, because of its training data; one data set
+(NexVision Lab) asks for written permission before commercial use or production deployment.
+This Space is a free, non-commercial service of a student project. Details and credits:
+`models/message-ai-v6/README.md` in the repository.
