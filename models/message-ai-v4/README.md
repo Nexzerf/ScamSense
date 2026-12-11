@@ -116,3 +116,19 @@ SHA-256:
 ec987865d6b9f759727d8f44c9385ba3d52a6a92de5db1e78b56f475c6fe5849  model.int8.onnx (joined, 163901005 bytes)
 7f7b7e0709e5c928d22ddbde9d6e838220dff7f7f18d7582de572fe0fcda3384  vocab.tsv
 ```
+
+## Follow-up: v4b and v4c (not used)
+
+Two more runs added "twin" normal calls (the genuine version of each v4 scam scenario,
+`tools/call-ai/hard_negatives_v5.json`) and weighted them 1.3 (v4b) and 2.0 (v4c).
+
+* **Dev (model alone, 0.9):** v4c was the best of v3-mix, v4, v4b and v4c. Held-out call types as
+  heard: 64/65 caught, 0/55 false alarms (v3-mix 63/65, 3/55). AntiFakeNews: 2/120 false alarms
+  (v3-mix 7/120).
+* **test2026, measured once:** the model alone catches 80/82 (text) and 81/82 (ASR) scams, with
+  3/151 and 2/151 false alarms (v3-mix: 66/82 and 62/82, with 1/151 and 1/151).
+* **In the app (rules + AI):** hang-ups on scam calls rise from 52 to 55 (text) and 35 to 40 (ASR),
+  but hang-ups on normal calls rise from 1 to 3 in both. The app's AI veto (score below 0.01) no
+  longer cancels two rule hang-ups.
+
+The aim was no more false hang-ups than v3-mix, so the app keeps v3-mix's call branch (in v5).

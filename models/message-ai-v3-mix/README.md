@@ -1,4 +1,4 @@
-# AI message model v3-mix: with hard negatives (used by the app from v1.37)
+# AI message model v3-mix: with hard negatives (used by the app v1.37–v1.41; its call branch is kept in [v5](../message-ai-v5/README.md))
 
 This model uses the recipe of the round-3 candidate [message-ai-v3](../message-ai-v3/README.md)
 and adds **normal calls that sound like scams** (hard negatives). Examples are a bank saying a new

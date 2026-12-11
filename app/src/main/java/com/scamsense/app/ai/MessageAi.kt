@@ -24,8 +24,9 @@ import kotlin.coroutines.coroutineContext
  *
  * Model v2 added a second output for call transcripts (docs/LIVE_CALL.md). v3-mix retrains that
  * output with more real calls and with normal calls that sound like scams, so it raises far fewer
- * false alarms (models/message-ai-v3-mix/README.md). A phone that still has an older version keeps
- * using it until the user downloads the update in Settings.
+ * false alarms (models/message-ai-v3-mix/README.md). v5 keeps that call output and retrains the
+ * message output, so it catches more scam SMS (models/message-ai-v5/README.md). A phone that still
+ * has an older version keeps using it until the user downloads the update in Settings.
  */
 object MessageAi {
 
@@ -36,21 +37,22 @@ object MessageAi {
     class Part(val name: String, val urls: List<String>, val bytes: Long, val sha256: String)
 
     /**
-     * models/message-ai-v3-mix in the OnTumMai repository, pinned to the commit that added it, so
+     * models/message-ai-v5 in the OnTumMai repository, pinned to the commit that added it, so
      * the files cannot change under the app. The model is split in four (GitHub's file-size limits).
      */
     private const val BASE =
-        "https://raw.githubusercontent.com/nexzerf/scamsense/8bc4779955f1fe2ca0b7b0eec1aa60824bd0e8ae/models/message-ai-v3-mix/"
+        "https://raw.githubusercontent.com/nexzerf/scamsense/4b45a8eeeee457646f150962dce5f4e8b48dba70/models/message-ai-v5/"
     val PARTS = listOf(
-        Part(MODEL, (0..3).map { BASE + "$MODEL.part$it" }, 163_901_005L, "dbd5a3718e6f849b25ba2aafb66b0344bce9d940eb9f817052aa116482602a9f"),
+        Part(MODEL, (0..3).map { BASE + "$MODEL.part$it" }, 163_901_005L, "919cd049b82d1eadf5886e9b09881880c3196df6616acfe6898f127a9813144f"),
         Part(VOCAB, listOf(BASE + VOCAB), 958_940L, "7f7b7e0709e5c928d22ddbde9d6e838220dff7f7f18d7582de572fe0fcda3384"),
     )
 
     /**
      * Older versions, still used where they were downloaded before the current one, newest first:
-     * folder, then name and size of each file. v2 checks messages and calls; v1 only messages.
+     * folder, then name and size of each file. v3-mix and v2 check messages and calls; v1 only messages.
      */
     private val LEGACY = listOf(
+        "message-ai-v3-mix" to mapOf(MODEL to 163_901_005L, VOCAB to 958_940L),
         "message-ai-v2" to mapOf(MODEL to 163_901_005L, VOCAB to 958_940L),
         "message-ai-v1" to mapOf(MODEL to 106_392_316L, VOCAB to 958_940L),
     )
@@ -66,7 +68,7 @@ object MessageAi {
     /** Needs ONNX Runtime, which comes with the ARM speech engine (not on x86 emulators). */
     val isSupported: Boolean get() = com.scamsense.app.livecall.ZipformerEngine.isAvailable
 
-    private const val DIR = "message-ai-v3-mix"
+    private const val DIR = "message-ai-v5"
     private const val READY = "ready"
 
     private fun dir(context: Context) = File(File(context.noBackupFilesDir, "models"), DIR)
@@ -87,8 +89,11 @@ object MessageAi {
 
     /** What the update brings to this phone, shown above the update button. */
     fun updateNote(context: Context): String =
-        if (legacyInstalled(context)?.name == "message-ai-v1") "รุ่นใหม่ช่วยฟังบทสนทนาระหว่างโทรด้วย"
-        else "รุ่นใหม่เตือนผิดน้อยลงมาก เช่น เมื่อธนาคารหรือโรงพยาบาลโทรมาจริง"
+        when (legacyInstalled(context)?.name) {
+            "message-ai-v1" -> "รุ่นใหม่ช่วยฟังบทสนทนาระหว่างโทรด้วย และจับ SMS หลอกลวงได้มากขึ้น"
+            "message-ai-v2" -> "รุ่นใหม่เตือนผิดน้อยลงมากระหว่างโทร และจับ SMS หลอกลวงได้มากขึ้น"
+            else -> "รุ่นใหม่จับ SMS หลอกลวงได้มากขึ้น โดยไม่เตือนข้อความปกติเพิ่ม"
+        }
 
     fun sizeBytes(context: Context): Long =
         (listOf(dir(context)) + legacyDirs(context)).sumOf { d -> d.listFiles().orEmpty().sumOf { it.length() } }
