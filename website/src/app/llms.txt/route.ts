@@ -1,5 +1,6 @@
 import en from "@/i18n/en.json";
 import th from "@/i18n/th.json";
+import { ARTICLES } from "@/data/articles";
 import { RELEASE, sizeLabel } from "@/data/release";
 import { SITE_URL } from "@/data/site";
 import { ADVISORS, DEVELOPERS } from "@/data/team";
@@ -36,9 +37,14 @@ OnTumMai ("why transfer?" in Thai) is a free, open-source (GNU GPL v3) Android a
 
 - [Home](${SITE_URL}/): what the app does, who it is for, how to install, privacy and FAQ
 - [Check a message](${SITE_URL}/check/): paste a suspicious SMS, link or phone number and get a risk result in the browser (ตรวจ SMS หลอกลวง ลิงก์ และเบอร์มิจฉาชีพ)
+- [Articles](${SITE_URL}/articles/): Thai-language articles with sources (บทความ)
 - [Versions](${SITE_URL}/versions/): every release, with SHA-256 checksums and what changed
 - [Download APK](${SITE_URL}${RELEASE.file}): version ${RELEASE.version}, SHA-256 ${RELEASE.sha256}
 - [Source code](https://github.com/Nexzerf/ScamSense)
+
+## Articles (in Thai)
+
+${ARTICLES.map((a) => `- [${a.title}](${SITE_URL}/articles/${a.slug}/): ${a.description}`).join("\n")}
 
 ## Features
 

@@ -44,6 +44,7 @@ that version.
 | Versions, release notes | `src/data/versions.json` |
 | Team / advisors / major | `src/data/team.ts` |
 | Version history page | `src/components/VersionsView.tsx` |
+| Articles (Thai only): text, dates and sources | `src/data/articles.ts` (pages: `src/components/Articles.tsx`, share images: `public/og/article-*.png`) |
 | Hero illustration (inline SVG) | `src/components/Grandma.tsx` |
 | Colours, type scale, motion | `src/app/globals.css` |
 | Site address (canonical, sitemap, share links) | `src/data/site.ts` or `NEXT_PUBLIC_SITE_URL` |

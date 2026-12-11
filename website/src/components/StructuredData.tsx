@@ -1,6 +1,7 @@
 import th from "@/i18n/th.json";
 import { RELEASE, sizeLabel } from "@/data/release";
 import { SITE_URL } from "@/data/site";
+import { ARTICLES, type Article } from "@/data/articles";
 import { ADVISORS, DEVELOPERS } from "@/data/team";
 
 const CAMT = { "@type": "CollegeOrUniversity", name: th.team.org, url: "https://camt.cmu.ac.th/" };
@@ -109,6 +110,74 @@ export function CheckStructuredData() {
         name: item.q,
         acceptedAnswer: { "@type": "Answer", text: item.a },
       })),
+    },
+  ];
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld(graph) }} />;
+}
+
+/** Article markup (**bold**, `code`, [text](href)) as plain text. */
+const plain = (s: string) => s.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/`([^`]+)`/g, "$1").replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+
+const articlesCrumb = { "@type": "ListItem", position: 2, name: th.articles.kicker, item: `${SITE_URL}/articles/` };
+
+/** schema.org data for /articles/: the list of articles. */
+export function ArticlesStructuredData() {
+  const url = `${SITE_URL}/articles/`;
+  const graph = [
+    {
+      "@type": "CollectionPage",
+      "@id": `${url}#page`,
+      name: th.articles.meta.title,
+      description: th.articles.meta.description,
+      url,
+      inLanguage: "th",
+      isPartOf: { "@id": `${SITE_URL}/#website` },
+      mainEntity: {
+        "@type": "ItemList",
+        itemListElement: ARTICLES.map((a, i) => ({ "@type": "ListItem", position: i + 1, url: `${url}${a.slug}/`, name: a.title })),
+      },
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": `${url}#breadcrumb`,
+      itemListElement: [{ "@type": "ListItem", position: 1, name: "โอนทำไม?", item: `${SITE_URL}/` }, articlesCrumb],
+    },
+  ];
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld(graph) }} />;
+}
+
+/** schema.org data for one article: who wrote it, when, and what it cites. */
+export function ArticleStructuredData({ a }: { a: Article }) {
+  const url = `${SITE_URL}/articles/${a.slug}/`;
+  const graph = [
+    {
+      "@type": "Article",
+      "@id": `${url}#article`,
+      headline: a.title,
+      description: a.description,
+      abstract: plain(a.summary),
+      url,
+      mainEntityOfPage: url,
+      image: `${SITE_URL}${a.image}`,
+      inLanguage: "th",
+      datePublished: a.published,
+      dateModified: a.modified,
+      keywords: a.keywords.join(", "),
+      author: DEVELOPERS.map(person),
+      sourceOrganization: CAMT,
+      isPartOf: { "@id": `${SITE_URL}/#website` },
+      about: { "@id": `${SITE_URL}/#app` },
+      citation: a.sources.map((s) => ({ "@type": "CreativeWork", name: s.title, url: s.url, publisher: { "@type": "Organization", name: s.publisher } })),
+      isAccessibleForFree: true,
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": `${url}#breadcrumb`,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "โอนทำไม?", item: `${SITE_URL}/` },
+        articlesCrumb,
+        { "@type": "ListItem", position: 3, name: a.short, item: url },
+      ],
     },
   ];
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld(graph) }} />;

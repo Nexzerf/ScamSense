@@ -25,7 +25,8 @@
     "menu": "Menu",
     "close": "Close menu",
     "switchLang": "เปลี่ยนเป็นภาษาไทย",
-    "check": "Check a message"
+    "check": "Check a message",
+    "articles": "Articles"
   },
   "hero": {
     "eyebrow": "A scam-protection app for older adults",
@@ -575,7 +576,7 @@
         },
         {
           "q": "How do I check if a phone number is a scammer's?",
-          "a": "Paste only the number in the box above and check. It tells you whether it is a bank's or an agency's official number, a foreign number, a number with a country code that doesn't exist, or a 1900 premium-rate number. Scammers can fake the number shown on screen, so if someone calls asking for details or money, hang up and call the official number yourself."
+          "a": "Paste only the number in the box above and check. It tells you whether it is a bank's or an agency's official number, a foreign number, a number starting with +697 or +698 (calls from abroad that scam call centres often use), or a 1900 premium-rate number. Scammers can fake the number shown on screen, so if someone calls asking for details or money, hang up and call the official number yourself."
         },
         {
           "q": "Can I check whether a link is fake?",
@@ -595,5 +596,38 @@
         }
       ]
     }
+  },
+  "articles": {
+    "meta": {
+      "title": "Articles on scams — OnTumMai",
+      "description": "Thai-language articles on scams: how to check a phone number or SMS, and real test results of the OnTumMai checker. Written from the project's own data and official sources."
+    },
+    "back": "Back to home",
+    "backList": "All articles",
+    "kicker": "Articles",
+    "title": "Know the scams",
+    "sub": "How to check a number, message or link before you trust it, and how well our checker really does. Each article lists its sources at the end.",
+    "read": "Read article",
+    "minutes": "{n} min read",
+    "published": "Published {date}",
+    "updated": "Updated {date}",
+    "by": "Written by",
+    "summary": "In short",
+    "contents": "In this article",
+    "sources": "Sources",
+    "thaiOnly": "This article is available in Thai only.",
+    "thaiOnlyList": "Articles are in Thai only.",
+    "reviewNote": "This article gives general guidance. If it is urgent, call the 1441 hotline.",
+    "ctaCheck": {
+      "title": "Got a strange message or number?",
+      "body": "Paste an SMS, link or phone number and check it now. Free, nothing to install.",
+      "button": "Go to the checker"
+    },
+    "ctaDownload": {
+      "title": "Let the phone warn you",
+      "body": "The OnTumMai Android app warns before you transfer money. Free, no ads.",
+      "button": "Download the app"
+    },
+    "more": "More articles"
   }
 }

@@ -77,6 +77,9 @@ export function Footer({ install = true }: { install?: boolean }) {
             <a href="/check/" className="font-semibold text-accent-ink underline underline-offset-4">
               {t.check.kicker}
             </a>
+            <a href="/articles/" className="font-semibold text-accent-ink underline underline-offset-4">
+              {t.articles.kicker}
+            </a>
             <a href="/versions/" className="font-semibold text-accent-ink underline underline-offset-4">
               {t.versions.kicker}
             </a>

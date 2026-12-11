@@ -79,12 +79,15 @@ export function Navbar({ onHome = true, current }: { onHome?: boolean; current?:
   const base = onHome ? "" : "/";
   const links = [
     ["/check/", t.nav.check],
+    ["/articles/", t.nav.articles],
     [`${base}#features`, t.nav.features],
     [`${base}#demo`, t.nav.demo],
     [`${base}#connect`, t.nav.connect],
-    [`${base}#requirements`, t.nav.requirements],
+    [`${base}#requirements`, t.nav.requirements, "menu-only"],
     [`${base}#team`, t.nav.team],
   ] as const;
+  // Seven links do not fit the desktop bar next to the logo: phone specs stay in the menu only.
+  const barLinks = links.filter((l) => l.length === 2);
 
   return (
     <header className={`sticky top-0 z-40 bg-canvas/95 [view-transition-name:header] transition-shadow ${scrolled ? "shadow-[0_1px_0_#e3e6eb]" : ""}`}>
@@ -96,7 +99,7 @@ export function Navbar({ onHome = true, current }: { onHome?: boolean; current?:
           <Logo />
         </a>
         <ul className="hidden items-center gap-1 xl:flex">
-          {links.map(([href, label]) => (
+          {barLinks.map(([href, label]) => (
             <li key={href} className="relative">
               {active === href && (
                 <m.span

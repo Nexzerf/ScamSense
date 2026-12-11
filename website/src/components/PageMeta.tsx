@@ -3,13 +3,19 @@
 import { useEffect } from "react";
 import { useI18n } from "@/i18n/I18nProvider";
 
-/** Keeps the tab title and meta description in the chosen language. */
-export function PageMeta({ page }: { page: "home" | "versions" | "check" }) {
+type Meta = { title: string; description: string };
+
+/**
+ * Keeps the tab title and meta description in the chosen language.
+ * `fixed` is for pages written in one language only (articles): the same text in both.
+ */
+export function PageMeta({ page, fixed }: { page: "home" | "versions" | "check" | "articles"; fixed?: Meta }) {
   const { t } = useI18n();
-  const meta = page === "home" ? t.meta : page === "check" ? t.check.meta : t.versions.meta;
+  const meta: Meta =
+    fixed ?? (page === "home" ? t.meta : page === "check" ? t.check.meta : page === "articles" ? t.articles.meta : t.versions.meta);
   useEffect(() => {
     document.title = meta.title;
     document.querySelector('meta[name="description"]')?.setAttribute("content", meta.description);
-  }, [meta]);
+  }, [meta.title, meta.description]);
   return null;
 }
