@@ -27,8 +27,8 @@ class GamblingAdAndSureAiTest {
 
     @Test fun aLessSureAiKeepsTheSmallWeight() {
         val text = "โปรเดือนนี้ ห้ามพลาด กดเลย p48q.com/fop"
-        val sure = result(ScamAnalyzer(messageModel = { model(0.99f) }), text)
-        val unsure = result(ScamAnalyzer(messageModel = { model(0.5f) }), text)
-        assertEquals(ScamAnalyzer.AI_STRONG_WEIGHT - ScamAnalyzer.AI_WEIGHT, sure.score - unsure.score)
+        fun aiWeight(p: Float) = result(ScamAnalyzer(messageModel = { model(p) }), text).signals.single { it.title == ScamAnalyzer.AI_TITLE }.weight
+        assertEquals(ScamAnalyzer.AI_STRONG_WEIGHT, aiWeight(0.99f))
+        assertEquals(ScamAnalyzer.AI_WEIGHT, aiWeight(0.5f))
     }
 }
