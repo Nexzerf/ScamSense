@@ -245,7 +245,7 @@ function BlockView({ b }: { b: Block }) {
                         <td
                           key={j}
                           data-label={b.head[j]}
-                          className="px-4 py-3 tabular-nums max-sm:flex max-sm:justify-between max-sm:gap-4 max-sm:p-0 max-sm:pt-1 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-muted max-sm:before:content-[attr(data-label)]"
+                          className="px-4 py-3 tabular-nums sm:whitespace-nowrap max-sm:flex max-sm:justify-between max-sm:gap-4 max-sm:p-0 max-sm:pt-1 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-left max-sm:before:text-muted max-sm:before:content-[attr(data-label)]"
                         >
                           {c}
                         </td>
