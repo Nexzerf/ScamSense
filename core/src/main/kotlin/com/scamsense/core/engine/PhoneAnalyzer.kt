@@ -104,9 +104,11 @@ object PhoneAnalyzer {
         when (phone.kind) {
             Kind.INTERNATIONAL -> {
                 val body = d.removePrefix("+")
-                if (KnowledgeBase.spoofedPrefixes.any { body.startsWith(it) }) {
-                    signals += RiskSignal(SignalCategory.PHONE, "เบอร์ขึ้นต้น +${body.take(3)} เป็นเบอร์ปลอม",
-                        "รหัสประเทศนี้ไม่มีอยู่จริง เป็นเบอร์ที่แก๊งคอลเซ็นเตอร์ปลอมขึ้น ห้ามรับสายหรือโทรกลับ", 60, shown)
+                val marker = KnowledgeBase.abroadCallMarkers.entries.firstOrNull { body.startsWith(it.key) }
+                if (marker != null) {
+                    signals += RiskSignal(SignalCategory.PHONE, "เบอร์ +${marker.key} คือ${marker.value}",
+                        "กสทช. ให้ค่ายมือถือใส่ +${marker.key} หน้าสายแบบนี้ แก๊งคอลเซ็นเตอร์ใช้บ่อย " +
+                            "ถ้าไม่มีธุระหรือคนรู้จักอยู่ต่างประเทศ อย่ารับสายและอย่าโทรกลับ", 60, shown)
                     block = true
                 } else {
                     signals += RiskSignal(SignalCategory.PHONE, "เบอร์โทรจากต่างประเทศ",

@@ -31,7 +31,7 @@ class CallAssistant(private val analyzer: ScamAnalyzer = ScamAnalyzer(), private
         "สวัสดีค่ะ ที่นี่ผู้ช่วยรับสายอัตโนมัติของคุณ$subscriberName สายนี้ถูกบันทึกและถอดเป็นข้อความเพื่อความปลอดภัย " +
             "กรุณาแจ้งชื่อและธุระที่โทรมาค่ะ"
 
-    /** Number-only check before answering (spoofed +697/+698, etc.). */
+    /** Number-only check before answering (+697/+698 calls from abroad, etc.). */
     fun screenCaller(caller: String): Step? {
         if (caller.isBlank()) return null
         val a = PhoneAnalyzer.analyze(PhoneAnalyzer.classify(caller), emptyList(), fromMessage = false)
