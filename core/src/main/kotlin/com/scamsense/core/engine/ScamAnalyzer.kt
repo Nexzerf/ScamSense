@@ -270,7 +270,7 @@ class ScamAnalyzer(
                 val rulesQuiet = signals.sumOf { it.weight } < SUSPICIOUS_THRESHOLD
                 signals += RiskSignal(SignalCategory.SIMILAR_SCAM, AI_TITLE,
                     "ความมั่นใจ$sure" + (if (rulesQuiet) " แม้ไม่พบคำอันตรายชัดเจน" else "") + " อย่าเพิ่งกดลิงก์หรือโอนเงิน",
-                    AI_WEIGHT)
+                    if (p >= AI_STRONG) AI_STRONG_WEIGHT else AI_WEIGHT)
                 floor = SUSPICIOUS_THRESHOLD
             }
         }
@@ -571,6 +571,13 @@ class ScamAnalyzer(
         const val AI_THRESHOLD = 0.30f
         const val AI_SURE = 0.90f
         const val AI_WEIGHT = 10
+        /**
+         * A very sure model counts like a strong rule, so one more warning sign (a short link, a
+         * gambling word) makes the message dangerous. Chosen on the dev half of the real-SMS set
+         * with model v5: scam SMS rated dangerous 110 -> 133 of 224, normal and OTP SMS unchanged.
+         */
+        const val AI_STRONG = 0.95f
+        const val AI_STRONG_WEIGHT = 30
         const val AI_TITLE = "AI ประเมินว่าคล้าย SMS หลอกลวง"
         const val CALL_AI_TITLE = "AI ประเมินว่าบทสนทนาคล้ายมิจฉาชีพ"
         /** Chosen on the development calls; see docs/LIVE_CALL.md. */
