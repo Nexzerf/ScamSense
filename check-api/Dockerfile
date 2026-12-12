@@ -7,8 +7,8 @@
 # alpine/git already has git, so the build needs no package mirror.
 FROM alpine/git:2.47.2 AS src
 ARG REPO=https://github.com/nexzerf/scamsense.git
-# App v1.43.1
-ARG COMMIT=eff3608eecdd29882370e8d1aed2f2373658cd5c
+# App v1.46.0
+ARG COMMIT=c79e39a61fa07975380430ebfa7f7aa5377680b7
 WORKDIR /src
 RUN git init -q repo && cd repo \
  && git remote add origin "$REPO" \
