@@ -557,7 +557,7 @@
     "how": {
       "title": "How it checks",
       "items": [
-        "Words, scam patterns, links and numbers, the same checks as app v1.43",
+        "Words, scam patterns, links and numbers, the same checks as app v1.46",
         "A Thai AI model (version 6) trained to spot scam SMS also takes a look",
         "It's advice, not a verdict. If unsure, call your bank or 1441"
       ]

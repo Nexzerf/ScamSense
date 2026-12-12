@@ -1,5 +1,24 @@
 [
   {
+    "version": "1.46.0",
+    "date": "2026-12-12",
+    "file": "/downloads/ontummai-v1.46.0.apk",
+    "bytes": 22694703,
+    "sha256": "71ff051d1565ed1ceedd705b12374968c10b7db4ac819eafe1b07fd41b1376b2",
+    "notes": {
+      "th": [
+        "เมื่อ AI มั่นใจตั้งแต่ 95% ว่าเป็นข้อความหลอกลวง จะนับหนักเท่ากฎสำคัญ ทดสอบกับ SMS หลอกลวงจริง 235 ข้อความ ขึ้น “อันตราย” 97 ข้อความ (v1.43: 68) ส่วนข้อความปกติไม่ถูกเตือนเพิ่ม",
+        "จับ SMS เว็บพนันได้ดีขึ้น: คำโฆษณาอย่าง “เว็บใหญ่” “เว็บนอก” “ทดลองเล่น” และสแลงบาคาร่าอย่าง “ฝ-ถ” “เลือกโต๊ะ” “สายบา”",
+        "รวมการแก้คำอธิบายเบอร์ +697 และ +698 จาก v1.43.1 (สายจากต่างประเทศ ยังบล็อกเหมือนเดิม)"
+      ],
+      "en": [
+        "When the AI is at least 95% sure a message is a scam, it now counts as much as a strong rule. On 235 real scam SMS, 97 are rated dangerous (v1.43: 68), and normal messages are not flagged any more often",
+        "Catches gambling SMS better: ad words such as “big site”, “overseas site” and “free trial play”, and baccarat slang such as “deposit-withdraw” and “pick a table”",
+        "Includes v1.43.1's corrected +697 and +698 explanation (calls from abroad, still blocked)"
+      ]
+    }
+  },
+  {
     "version": "1.43.1",
     "date": "2026-12-11",
     "file": "/downloads/ontummai-v1.43.1.apk",
