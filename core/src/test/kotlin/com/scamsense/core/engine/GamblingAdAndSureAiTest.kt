@@ -18,6 +18,7 @@ class GamblingAdAndSureAiTest {
 
     @Test fun gamblingAdWordsAreFoundByTheRules() {
         assertTrue(result(ScamAnalyzer(), ad).signals.any { it.title == "ชวนเล่นพนันออนไลน์" })
+        assertTrue(result(ScamAnalyzer(), "7-xb สายบ๊าเลือกโต๊ะได้หลายแบบ จ่ายxนัก ฝ-ถ ทันใจ https://xct.ad/yfSJeg").signals.any { it.title == "ชวนเล่นพนันออนไลน์" })
         assertTrue(result(ScamAnalyzer(), "ฟรีเครดิต ทดลองเล่น คลิก http://lin.ee/x เว็บใหญ่ถอนไว").signals.any { it.title == "ชวนเล่นพนันออนไลน์" })
     }
 
