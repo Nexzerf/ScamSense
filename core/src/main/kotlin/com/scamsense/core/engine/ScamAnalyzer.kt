@@ -263,8 +263,17 @@ class ScamAnalyzer(
         // 3) Learned model, messages only (it was trained on SMS, not on call transcripts).
         //    Rules OR model: measured on real Thai SMS, the two miss different scams.
         var floor = 0
+        var cap = 100
         if (type == CheckType.MESSAGE && !speech) {
             val p = runCatching { messageModel()?.scamProbability(input) }.getOrNull()
+            if (p != null && p < AI_SMS_VETO && !block) {
+                // The model is all but sure this is an ordinary message (a bank notice, an OTP, an
+                // operator's bill): weak rule signals alone do not make it a warning. A dangerous
+                // score from the rules still stands.
+                cap = SUSPICIOUS_THRESHOLD - 1
+                signals += RiskSignal(SignalCategory.INFO, AI_GENUINE_TITLE,
+                    "จุดที่พบด้านล่างยังไม่พอจะเตือน แต่ถ้ามีคนขอเงิน รหัส หรือให้กดลิงก์ ให้ตรวจสอบกับหน่วยงานโดยตรงก่อน", 0)
+            }
             if (p != null && p >= AI_THRESHOLD) {
                 val sure = if (p >= AI_SURE) "สูง" else "ปานกลาง"
                 val rulesQuiet = signals.sumOf { it.weight } < SUSPICIOUS_THRESHOLD
@@ -290,7 +299,7 @@ class ScamAnalyzer(
             }
         }
 
-        return buildResult(type, input, signals, block, scamType, urls.map { it.raw }, phones.map { it.display }, started, floor, callP)
+        return buildResult(type, input, signals, block, scamType, urls.map { it.raw }, phones.map { it.display }, started, floor, callP, cap)
     }
 
     /** A *code with a price per message ("3บ/ขค", "3บ/sms", "9บ/วัน" without a data package). */
@@ -439,6 +448,7 @@ class ScamAnalyzer(
         started: Long,
         floor: Int = 0,
         callAiProbability: Float? = null,
+        cap: Int = 100,
     ): RiskResult {
         // Same title twice (e.g. two links both "http") -> keep the strongest one.
         val signals = rawSignals
@@ -450,6 +460,7 @@ class ScamAnalyzer(
         var score = signals.sumOf { it.weight }.coerceIn(0, 100)
         if (block) score = maxOf(score, BLOCK_FLOOR)
         score = maxOf(score, floor)
+        if (score < DANGEROUS_THRESHOLD) score = minOf(score, cap)
         val level = levelFor(score)
 
         if (signals.none { it.weight > 0 || it.category == SignalCategory.INFO }) {
@@ -578,6 +589,13 @@ class ScamAnalyzer(
          */
         const val AI_STRONG = 0.95f
         const val AI_STRONG_WEIGHT = 30
+        /**
+         * Below this the model is all but sure a message is ordinary, and a rule score short of
+         * "dangerous" is not shown as a warning. Chosen on the dev half of the real-SMS set with
+         * model v7 (see docs/evaluation/REAL_SMS.md).
+         */
+        const val AI_SMS_VETO = 0.003f
+        const val AI_GENUINE_TITLE = "AI มั่นใจว่าเป็นข้อความทั่วไป"
         const val AI_TITLE = "AI ประเมินว่าคล้าย SMS หลอกลวง"
         const val CALL_AI_TITLE = "AI ประเมินว่าบทสนทนาคล้ายมิจฉาชีพ"
         /** Chosen on the development calls; see docs/LIVE_CALL.md. */
