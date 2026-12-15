@@ -1,16 +1,22 @@
 """Fine-tune the SMS branch (layers 8-11 + classifier of the FRAMERIA model; 0-7 stay frozen so the
 dual model can keep one shared trunk) on extra single-message data.
-usage: train_sms.py out_dir '{"cores": "/path/cores.json", "core_rep": 4, "nv_n": 1500, "sb_n": 800, "lr": 1e-5}'
+usage: train_sms.py out_dir '{"cores": "/path/cores.json", "core_rep": 4, "nv_n": 1500, "sb_n": 800, "lr": 1e-5,
+                              "extra": "/path/extra.json", "extra_src": ["ttfn", "kaggle"]}'
 Run in CALL_AI_WORK (nexvision/th.jsonl, scambench/*.parquet). cores.json: [{"text","label","split"}],
-only split == "train" is used; label is "scam" or "ok" (other labels are skipped)."""
+only split == "train" is used; label is "scam" or "ok" (other labels are skipped).
+extra.json: [{"text","label","split","src"}] in the same form, one part per src (all srcs if extra_src is not given)."""
 import json, random, sys, time, os, glob, torch
 from transformers import AutoModelForSequenceClassification
 from train import encode, batchify, BASE
 from data3 import scambench_th, _test20, nexvision_th
 torch.set_num_threads(int(os.environ.get('THREADS', '4'))); torch.manual_seed(0)
 
-def collect(r, cores=None, core_rep=4, nv_n=1500, sb_n=800):
+def collect(r, cores=None, core_rep=4, nv_n=1500, sb_n=800, extra=None, extra_src=None):
     parts = {}
+    if extra:
+        for d in json.load(open(extra, encoding='utf-8')):
+            if d['split'] == 'train' and d['label'] in ('scam', 'ok') and (extra_src is None or d['src'] in extra_src):
+                parts.setdefault(d['src'], []).append((d['text'], 1 if d['label'] == 'scam' else 0))
     if cores:
         c = [(d['text'], 1 if d['label'] == 'scam' else 0) for d in json.load(open(cores, encoding='utf-8'))
              if d['split'] == 'train' and d['label'] in ('scam', 'ok')]
