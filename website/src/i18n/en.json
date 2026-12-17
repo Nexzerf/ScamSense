@@ -701,7 +701,6 @@
   },
   "about": {
     "title": "A student project at CAMT, Chiang Mai University",
-    "body": "OnTumMai is free software (GNU GPL v3): free to use, no ads, and its code is open for anyone to check.",
-    "code": "See the code on GitHub"
+    "body": "OnTumMai is free to use, with no ads and no sign-up."
   }
 }

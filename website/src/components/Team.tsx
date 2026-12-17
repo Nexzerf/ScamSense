@@ -6,7 +6,7 @@ import { Reveal } from "./Reveal";
 import { IconArrow } from "./Icons";
 import { Words } from "./Words";
 
-/** The project and the people behind it, as plain text: who made it, where, and where the code is. */
+/** The project and the people behind it, as plain text: who made it and where. */
 export function Team() {
   const { t, lang } = useI18n();
   const other = lang === "th" ? "en" : "th";
@@ -38,15 +38,6 @@ export function Team() {
             {t.about.title}
           </h2>
           <p className="mt-5 text-lg text-muted">{t.about.body}</p>
-          <a
-            href="https://github.com/Nexzerf/ScamSense"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 inline-flex min-h-12 items-center gap-2 font-semibold text-accent-ink underline decoration-2 underline-offset-4"
-          >
-            {t.about.code}
-            <IconArrow className="size-4 -rotate-45" />
-          </a>
         </Reveal>
 
         <Reveal i={1} className="grid gap-10">

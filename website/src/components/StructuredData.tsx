@@ -53,7 +53,6 @@ export function StructuredData() {
       author: DEVELOPERS.map(person),
       contributor: ADVISORS.map(person),
       sourceOrganization: CAMT,
-      sameAs: ["https://github.com/Nexzerf/ScamSense"],
     },
     {
       "@type": "FAQPage",
