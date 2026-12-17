@@ -27,14 +27,15 @@ export function QrCard() {
   const qr = useQrPath(`${SITE_URL}${RELEASE.file}`);
 
   return (
-    <div className="flex items-center gap-3">
-      <div className="grid size-[4.5rem] shrink-0 place-items-center rounded-xl bg-white ring-1 ring-line">
+    <div className="flex items-center gap-4">
+      {/* No frame: the code itself, with its quiet zone, is the shape. */}
+      <div className="grid size-24 shrink-0 place-items-center">
         {qr ? (
-          <svg viewBox={`-2 -2 ${qr.n + 4} ${qr.n + 4}`} className="size-16" role="img" aria-label={t.hero.qrTitle} shapeRendering="crispEdges">
+          <svg viewBox={`-1 -1 ${qr.n + 2} ${qr.n + 2}`} className="size-24" role="img" aria-label={t.hero.qrTitle} shapeRendering="crispEdges">
             <path d={qr.d} fill="#1D1F24" />
           </svg>
         ) : (
-          <div className="size-16 rounded-lg bg-canvas" />
+          <div className="size-24 rounded-lg bg-canvas" />
         )}
       </div>
       <div className="min-w-0 max-w-44 leading-snug">

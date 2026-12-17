@@ -7,7 +7,7 @@ import { Logo } from "./Logo";
 import { DownloadButton } from "./Download";
 import { IconChevron, IconClose, IconGlobe, IconMenu } from "./Icons";
 
-/** One button: a globe and the language it switches to ("English" on the Thai page, "ไทย" on the English one). */
+/** One button: a globe and the code of the language it switches to (EN on the Thai page, TH on the English one). */
 export function LangToggle() {
   const { lang, setLang, t } = useI18n();
   const to = lang === "th" ? "en" : "th";
@@ -16,10 +16,10 @@ export function LangToggle() {
       type="button"
       onClick={() => setLang(to)}
       aria-label={t.nav.switchLang}
-      className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 text-[0.95rem] font-semibold text-ink ring-1 ring-line transition-colors hover:bg-canvas"
+      className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-2.5 text-[0.95rem] font-semibold text-ink transition-colors hover:bg-canvas"
     >
       <IconGlobe className="size-5" />
-      <span lang={to}>{to === "en" ? "English" : "ไทย"}</span>
+      <span>{to.toUpperCase()}</span>
     </button>
   );
 }
@@ -60,7 +60,7 @@ function AboutMenu({ items, label, active }: { items: Link[]; label: string; act
         aria-expanded={open}
         aria-controls="about-menu"
         onClick={() => setOpen((v) => !v)}
-        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-2 text-[0.95rem] transition-colors hover:text-ink ${on || open ? "text-ink" : "text-muted"}`}
+        className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-2 text-[0.95rem] font-semibold text-ink transition-colors hover:text-accent-ink ${on || open ? "bg-canvas" : ""}`}
       >
         {label}
         <IconChevron className={`size-4 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
@@ -124,8 +124,8 @@ export function Navbar({ onHome = true, current }: { onHome?: boolean; current?:
   const base = onHome ? "" : "/";
   // Four entries in the bar: the three things people come for, and "About the app" for the rest.
   const main: Link[] = [
-    [`${base}#demo`, t.nav.demo],
     ["/check/", t.nav.check],
+    [`${base}#demo`, t.nav.demo],
     ["/articles/", t.nav.articles],
   ];
   const about: Link[] = [
@@ -161,7 +161,7 @@ export function Navbar({ onHome = true, current }: { onHome?: boolean; current?:
               <a
                 href={href}
                 aria-current={isActive(href) ? (href === current ? "page" : "true") : undefined}
-                className={`relative block whitespace-nowrap rounded-full px-3 py-2 text-[0.95rem] transition-colors hover:text-ink ${isActive(href) ? "text-ink" : "text-muted"}`}
+                className="relative block whitespace-nowrap rounded-full px-3 py-2 text-[0.95rem] font-semibold text-ink transition-colors hover:text-accent-ink"
               >
                 {label}
               </a>
