@@ -90,7 +90,15 @@ export function Navbar({ onHome = true, current }: { onHome?: boolean; current?:
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [scrollActive, setActive] = useState<string | null>(null);
+  const [scrolled, setScrolled] = useState(false);
   const active = current ?? scrollActive;
+  // Once the page moves, the bar compacts and turns frosted (see the header's classes).
+  useEffect(() => {
+    const on = () => setScrolled(window.scrollY > 12);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
   const { scrollYProgress } = useScroll();
   const progress = useSpring(scrollYProgress, { stiffness: 220, damping: 40, restDelta: 0.001 });
   useEffect(() => {
@@ -138,14 +146,21 @@ export function Navbar({ onHome = true, current }: { onHome?: boolean; current?:
   const isActive = (href: string) => active === href || (href.startsWith(base + "#") && active === href.slice(base.length));
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white [view-transition-name:header]">
+    <>
+    {/* Fixed, with a spacer of its full height below: the bar can shrink while scrolling without moving the page. */}
+    <header
+      data-scrolled={scrolled || undefined}
+      className="fixed inset-x-0 top-0 z-40 border-b border-transparent bg-white transition-[background-color,border-color,backdrop-filter] duration-300 ease-out [view-transition-name:header] motion-reduce:transition-none data-[scrolled]:border-line data-[scrolled]:bg-white/85 data-[scrolled]:backdrop-blur-md"
+    >
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-white">
         {t.nav.skip}
       </a>
       {/* Three zones: logo left, the menu centred, language and download right (one row, balanced). */}
-      <nav className="mx-auto flex h-[4.5rem] max-w-[1200px] items-center gap-3 px-4 sm:px-6 xl:grid xl:grid-cols-[1fr_auto_1fr]">
+      <nav className={`mx-auto flex max-w-[1200px] items-center gap-3 px-4 transition-[height] duration-300 ease-out motion-reduce:transition-none sm:px-6 xl:grid xl:grid-cols-[1fr_auto_1fr] ${scrolled ? "h-[3.75rem]" : "h-[4.5rem]"}`}>
         <a href={onHome ? "#top" : "/"} className="mr-auto shrink-0 justify-self-start rounded-xl">
-          <Logo />
+          <span className={`block origin-left transition-transform duration-300 ease-out motion-reduce:transition-none ${scrolled ? "scale-[0.88]" : ""}`}>
+            <Logo />
+          </span>
         </a>
         <ul className="hidden items-center gap-1 xl:flex">
           {main.map(([href, label]) => (
@@ -188,7 +203,7 @@ export function Navbar({ onHome = true, current }: { onHome?: boolean; current?:
       </nav>
       <m.div aria-hidden="true" style={{ scaleX: progress }} className="absolute inset-x-0 -bottom-px h-[2px] origin-left bg-accent" />
       {open && (
-        <div id="mobile-menu" className="border-t border-line bg-white px-4 pb-6 pt-2 sm:px-6 xl:hidden">
+        <div id="mobile-menu" className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto border-t border-line bg-white px-4 pb-6 pt-2 sm:px-6 xl:hidden">
           <div className="mx-auto grid max-w-[1200px] gap-x-10 sm:grid-cols-2">
             <ul>
               {main.map(([href, label]) => (
@@ -216,5 +231,7 @@ export function Navbar({ onHome = true, current }: { onHome?: boolean; current?:
         </div>
       )}
     </header>
+    <div aria-hidden="true" className="h-[4.5rem]" />
+    </>
   );
 }
