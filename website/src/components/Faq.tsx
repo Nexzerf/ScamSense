@@ -18,7 +18,10 @@ export function Faq({
   title,
   items,
   className = "mx-auto max-w-[1200px] px-4 pb-20 sm:px-6 md:pb-28",
+  stacked = false,
 }: {
+  /** One column (heading above the questions), for narrow layouts such as the check page. */
+  stacked?: boolean;
   id?: string;
   kicker?: string;
   title?: string;
@@ -31,7 +34,7 @@ export function Faq({
   const base = useId();
   return (
     <section id={id} aria-labelledby={`${id}-title`} className={className}>
-      <div className="grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
+      <div className={stacked ? "grid gap-2" : "grid gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16"}>
         <SectionHead id={`${id}-title`} kicker={kicker ?? t.faq.kicker} title={title ?? t.faq.title} />
         <Reveal className="divide-y divide-line rounded-[1.75rem] bg-white px-6 ring-1 ring-line sm:px-8">
           {list.map((item, i) => {

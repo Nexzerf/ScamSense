@@ -67,3 +67,9 @@ export const IconGlobe = (p: SVGProps<SVGSVGElement>) => (
 export const IconChevron = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><path d="m6.5 9.5 5.5 5.5 5.5-5.5" /></Icon>
 );
+export const IconShieldAlert = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M12 3.2 5 6v5.6c0 4.3 2.9 7.8 7 9.2 4.1-1.4 7-4.9 7-9.2V6l-7-2.8Z" /><path d="M12 8.2v4.6M12 16.1v.1" /></Icon>
+);
+export const IconShieldCheck = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M12 3.2 5 6v5.6c0 4.3 2.9 7.8 7 9.2 4.1-1.4 7-4.9 7-9.2V6l-7-2.8Z" /><path d="m8.8 12.2 2.2 2.2 4.3-4.6" /></Icon>
+);

@@ -150,7 +150,7 @@ export function Navbar({ onHome = true, current }: { onHome?: boolean; current?:
     {/* Fixed, with a spacer of its full height below: the bar can shrink while scrolling without moving the page. */}
     <header
       data-scrolled={scrolled || undefined}
-      className="fixed inset-x-0 top-0 z-40 border-b border-transparent bg-white transition-[background-color,border-color,backdrop-filter] duration-300 ease-out [view-transition-name:header] motion-reduce:transition-none data-[scrolled]:border-line data-[scrolled]:bg-white/85 data-[scrolled]:backdrop-blur-md"
+      className="fixed inset-x-0 top-0 z-40 border-b border-line bg-white transition-[background-color,backdrop-filter] duration-300 ease-out [view-transition-name:header] motion-reduce:transition-none data-[scrolled]:bg-white/85 data-[scrolled]:backdrop-blur-md"
     >
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:rounded-full focus:bg-ink focus:px-4 focus:py-2 focus:text-white">
         {t.nav.skip}
