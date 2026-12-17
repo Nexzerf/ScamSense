@@ -1,0 +1,37 @@
+# Thai official domains used as ONE piece of evidence by /check/url. Never a guarantee of safety.
+# columns: rule	domain_or_suffix	owner	kind	scope	source	compiled	verified
+# rule: domain = this registrable domain and its subdomains; suffix = any domain under this Thai second-level suffix.
+# kind "user-content": the organisation's platform, where other people publish (sellers, accounts): never "no known risk" by itself.
+# verified: whether the entry was re-checked against the organisation's own pages for this release (no = the build
+# environment could not reach them; check before relying on it, see check-api/URL-CHECK.md).
+suffix	go.th	Thai government agencies	government	domains under the suffix	THNIC registration rules for .go.th (https://www.thnic.co.th/)	2026-12-17	no
+suffix	mi.th	Thai military units	government	domains under the suffix	THNIC registration rules for .mi.th (https://www.thnic.co.th/)	2026-12-17	no
+suffix	ac.th	Thai academic institutions	academic	domains under the suffix	THNIC registration rules for .ac.th (https://www.thnic.co.th/)	2026-12-17	no
+domain	kasikornbank.com	Kasikornbank	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	kbank.co.th	Kasikornbank	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	scb.co.th	Siam Commercial Bank	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	krungthai.com	Krungthai Bank	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	bangkokbank.com	Bangkok Bank	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	krungsri.com	Bank of Ayudhya (Krungsri)	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	ttbbank.com	TMBThanachart Bank	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	gsb.or.th	Government Savings Bank	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	baac.or.th	Bank for Agriculture and Agricultural Cooperatives	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	bot.or.th	Bank of Thailand	government	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	thailandpost.co.th	Thailand Post	logistics	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	thailandpost.com	Thailand Post	logistics	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	kerryexpress.com	Kerry Express	logistics	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	flashexpress.co.th	Flash Express	logistics	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	flashexpress.com	Flash Express	logistics	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	pea.co.th	Provincial Electricity Authority	utility	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	mea.or.th	Metropolitan Electricity Authority	utility	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	egat.co.th	Electricity Generating Authority of Thailand	utility	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	truecorp.co.th	True Corporation	telecom	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	ais.co.th	Advanced Info Service (AIS)	telecom	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	dtac.co.th	DTAC	telecom	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	lazada.co.th	Lazada	user-content	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	lazada.com	Lazada	user-content	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	shopee.co.th	Shopee	user-content	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	shopee.com	Shopee	user-content	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	line.me	LINE	user-content	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	line.biz	LINE	user-content	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+domain	linecorp.com	LINE	company	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no

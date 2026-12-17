@@ -1,0 +1,207 @@
+package com.scamsense.checkapi
+
+import com.scamsense.core.engine.SignalCategory
+import com.scamsense.core.engine.UrlAnalyzer
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+
+/**
+ * Risk of one link, in layers, without opening it:
+ *  1. structure: how the link is written (the app's own UrlAnalyzer rules, plus Public-Suffix,
+ *     IDN and script checks), and the documented list of Thai official domains;
+ *  2. feeds: exact matches in downloaded threat lists ([FeedStore]);
+ *  3. destination: opening the page from the server. Not offered: see [DESTINATION_DISABLED].
+ *
+ * The SMS AI model is never used for a link alone.
+ */
+class UrlRiskService(private val feeds: FeedStore, private val official: OfficialDomains = OfficialDomains.load()) {
+
+    data class Evidence(val source: String, val kind: String, val code: String, val title: String, val detail: String, val weight: Int)
+
+    data class Report(
+        val verdict: String,
+        val link: ParsedLink,
+        val checks: Map<String, String>,
+        val evidence: List<Evidence>,
+        val advice: List<String>,
+        val feedStatus: List<FeedStore.Status>,
+    )
+
+    fun check(link: ParsedLink, inspectRequested: Boolean = false): Report {
+        val ev = ArrayList<Evidence>()
+
+        // ---- layer 1: structure (the app's rules, as when a link is checked by itself)
+        val forApp = UrlAnalyzer.ParsedUrl(link.input, if (link.schemeAssumed) null else link.scheme,
+            if (link.ipLiteral) link.asciiHost else link.displayHost, link.rest, link.hasUserInfo)
+        val app = UrlAnalyzer.analyze(forApp, standalone = true)
+        val confusable = confusableScripts(link.displayHost)
+        var appBlock = false
+        for (s in app.signals) {
+            // The app flags every non-ASCII host as a look-alike. A name in one script (e.g. Thai)
+            // is not one; mixed confusable scripts are judged below instead.
+            if (s.title == "ชื่อเว็บใช้ตัวอักษรหน้าตาคล้ายกัน") continue
+            // "Known official site" and "unknown link" are re-judged with the documented list below.
+            if (s.category == SignalCategory.INFO || s.title == "ลิงก์ที่ไม่รู้จัก") continue
+            val code = APP_CODES[s.title] ?: when {
+                s.title.startsWith("ชื่อเว็บปลอมเป็น") -> "brand_lookalike"
+                s.title.startsWith("นามสกุลเว็บ") -> "risky_tld"
+                else -> "app_rule"
+            }
+            if (code in BLOCKING_CODES) appBlock = true
+            ev += Evidence("structure", "risk", code, s.title, s.detail, s.weight)
+        }
+        if (confusable) {
+            ev += Evidence("structure", "risk", "mixed_scripts", "ชื่อเว็บปนตัวอักษรหลายภาษาที่หน้าตาคล้ายกัน",
+                "ชื่อเว็บนี้ใช้ตัวอักษรจากหลายภาษาปนกัน (เช่น อังกฤษกับรัสเซีย) เพื่อให้ดูเหมือนเว็บจริง", 40)
+        } else if (link.displayHost != link.asciiHost) {
+            ev += Evidence("structure", "info", "idn", "ชื่อเว็บเป็นภาษาท้องถิ่น (IDN)",
+                "ชื่อจริงที่ระบบใช้คือ ${link.asciiHost}", 0)
+        }
+        if (link.port != null && link.port !in setOf(80, 443)) {
+            ev += Evidence("structure", "risk", "unusual_port", "ลิงก์ระบุพอร์ตพิเศษ :${link.port}",
+                "เว็บของธนาคารและหน่วยงานใช้พอร์ตมาตรฐาน", 10)
+        }
+        if (link.schemeAssumed) {
+            ev += Evidence("structure", "info", "scheme_assumed", "ไม่ได้ระบุ http/https",
+                "ระบบอ่านเป็นลิงก์ https ตามปกติของเบราว์เซอร์", 0)
+        }
+        link.sharedPlatform?.let { p ->
+            ev += Evidence("structure", "info", "shared_platform", "อยู่บนบริการที่ใครก็สร้างเว็บได้ ($p)",
+                "ชื่อ $p เป็นของผู้ให้บริการ แต่เว็บ ${link.registrableDomain ?: link.asciiHost} สร้างโดยผู้ใช้คนใดก็ได้", 0)
+        }
+        val off = if (link.ipLiteral || link.sharedPlatform != null) null else official.find(link.asciiHost)
+        if (off != null) {
+            val userContent = off.kind == "user-content"
+            ev += Evidence("official", "info", if (userContent) "official_platform" else "official_domain",
+                if (userContent) "เป็นเว็บของ ${off.owner} แต่มีเนื้อหาจากผู้ใช้อื่น" else "ตรงกับโดเมนทางการของ ${off.owner}",
+                (if (userContent) "หน้าในเว็บนี้อาจเป็นของร้านค้าหรือบัญชีที่ใครก็สร้างได้ " else "") +
+                    "ยังควรระวังถ้ามีคนส่งลิงก์มาให้กรอกรหัสหรือโอนเงิน (ที่มา: ${off.source})", 0)
+        }
+
+        // ---- layer 2: feeds
+        val feedCoverage = feeds.coverage()
+        val asciiUrl = "${link.scheme}://${link.asciiHost}${link.port?.let { ":$it" } ?: ""}${link.rest}"
+        val hits = feeds.match(asciiUrl)
+        for (h in hits) {
+            ev += Evidence("feed", "risk", if (h.threat == FeedStore.Threat.MALWARE) "feed_malware" else "feed_phishing",
+                if (h.threat == FeedStore.Threat.MALWARE) "ลิงก์นี้อยู่ในรายการแจกมัลแวร์" else "ลิงก์นี้อยู่ในรายการเว็บหลอกขโมยข้อมูล",
+                "พบตรงกันทั้งลิงก์ในรายการ ${h.source} (ข้อมูล ณ ${h.snapshotTime})", 100)
+        }
+
+        val risk = ev.filter { it.kind == "risk" }
+        val structureScore = risk.filter { it.source == "structure" }.sumOf { it.weight }
+        val dangerous = hits.isNotEmpty() || appBlock || confusable
+        val verdict = when {
+            dangerous -> "dangerous"
+            structureScore >= 30 -> "suspicious"
+            risk.isNotEmpty() -> "unknown"
+            off != null && off.kind != "user-content" -> "no_known_risk"
+            feedCoverage == "completed" -> "no_known_risk"
+            else -> "unknown"
+        }
+        val checks = linkedMapOf(
+            "structure" to "completed",
+            "feeds" to feedCoverage,
+            "destination" to if (inspectRequested) "disabled" else "not_requested",
+        )
+        return Report(verdict, link, checks, ev, advice(verdict), feeds.status())
+    }
+
+    private fun advice(verdict: String): List<String> = when (verdict) {
+        "dangerous" -> listOf("อย่าเปิดลิงก์นี้ และอย่ากรอกรหัส OTP รหัสผ่าน หรือข้อมูลบัตร",
+            "ถ้ากรอกข้อมูลไปแล้ว โทรหาธนาคารตามเบอร์หลังบัตรทันที หรือสายด่วน 1441")
+        "suspicious" -> listOf("อย่าเพิ่งเปิดลิงก์นี้ ตรวจสอบกับหน่วยงานผ่านช่องทางทางการก่อน",
+            "พิมพ์ชื่อเว็บทางการเองหรือใช้แอปทางการแทนการกดลิงก์ที่ส่งมา")
+        "no_known_risk" -> listOf("ยังไม่พบสัญญาณเสี่ยงจากรายการที่ตรวจได้ แต่ไม่ได้รับรองว่าปลอดภัย",
+            "ถ้ามีคนส่งลิงก์มาให้กรอกรหัสหรือโอนเงิน ให้ตรวจสอบกับหน่วยงานผ่านช่องทางทางการก่อน")
+        else -> listOf("ข้อมูลไม่เพียงพอที่จะบอกว่าลิงก์นี้ปลอดภัยหรือไม่",
+            "อย่ากรอกรหัส OTP หรือรหัสผ่าน ตรวจสอบกับหน่วยงานผ่านช่องทางทางการก่อน")
+    }
+
+    companion object {
+        const val DESTINATION_DISABLED =
+            "การเปิดหน้าเว็บปลายทางปิดไว้ที่เซิร์ฟเวอร์ เพราะบริการฟรีที่ใช้อยู่ไม่มีวิธีแยกเครือข่ายที่รับประกันได้"
+
+        /** The app's rule titles, as stable codes for the website. */
+        private val APP_CODES = mapOf(
+            "ลิงก์มีเครื่องหมาย @ หลอกตา" to "userinfo",
+            "ลิงก์เป็นตัวเลข ไม่มีชื่อเว็บ" to "ip_address",
+            "ลิงก์ย่อ ซ่อนปลายทางจริง" to "shortener",
+            "ลิงก์หน้าตาแบบลิงก์ย่อ ซ่อนปลายทางจริง" to "looks_shortened",
+            "ลิงก์ไม่เข้ารหัส (http)" to "http",
+            "ลิงก์ดาวน์โหลดแอปนอก Play Store (.apk)" to "apk",
+            "ชื่อเว็บยาวซ้อนกันหลายชั้น" to "deep_subdomains",
+            "ชื่อเว็บมีตัวเลขปนจำนวนมาก" to "many_digits",
+            "ลิงก์ชวนเพิ่มเพื่อนใน LINE" to "line_invite",
+        )
+        private val BLOCKING_CODES = setOf("apk", "brand_lookalike")
+
+        /** A label that mixes letters of scripts that look alike (Latin with Cyrillic or Greek, …). */
+        fun confusableScripts(host: String): Boolean {
+            val confusable = setOf(Character.UnicodeScript.LATIN, Character.UnicodeScript.CYRILLIC,
+                Character.UnicodeScript.GREEK, Character.UnicodeScript.ARMENIAN, Character.UnicodeScript.CHEROKEE)
+            return host.split('.').any { label ->
+                val scripts = label.codePoints().toArray().filter { Character.isLetter(it) }
+                    .map { Character.UnicodeScript.of(it) }.toSet()
+                scripts.size > 1 && scripts.count { it in confusable } >= 2 ||
+                    // A whole label in Cyrillic or Greek letters that all have Latin look-alikes ("аррӏе").
+                    scripts.size == 1 && scripts.first() in setOf(Character.UnicodeScript.CYRILLIC, Character.UnicodeScript.GREEK) &&
+                    label.all { it in LATIN_LOOKALIKES }
+            }
+        }
+        private const val LATIN_LOOKALIKES = "аеорсухіјѕԁԛԝӏһкмнтвαορτυνκιεχ"
+    }
+}
+
+/** The documented list in resources/official-domains.tsv. */
+class OfficialDomains(private val rows: List<Row>) {
+    data class Row(val rule: String, val name: String, val owner: String, val kind: String, val source: String, val verified: Boolean)
+
+    fun find(asciiHost: String): Row? = rows.firstOrNull { r ->
+        when (r.rule) {
+            "suffix" -> asciiHost.endsWith(".${r.name}")
+            else -> asciiHost == r.name || asciiHost.endsWith(".${r.name}")
+        }
+    }
+
+    companion object {
+        fun load(): OfficialDomains {
+            val text = OfficialDomains::class.java.getResourceAsStream("/official-domains.tsv")!!.bufferedReader(Charsets.UTF_8).readText()
+            return OfficialDomains(text.lines().filter { it.isNotBlank() && !it.startsWith("#") }.map { l ->
+                val p = l.split('\t')
+                Row(p[0], p[1], p[2], p[3], p[5], p[7] == "yes")
+            })
+        }
+    }
+}
+
+fun UrlRiskService.Report.toJson(engine: String): JsonElement = buildJsonObject {
+    put("verdict", verdict)
+    put("score", JsonNull) // not calibrated: no number is shown as a probability
+    put("displayHost", link.displayHost)
+    put("asciiHost", link.asciiHost)
+    put("registrableDomain", link.registrableDomain?.let(::JsonPrimitive) ?: JsonNull)
+    put("sharedPlatform", link.sharedPlatform?.let(::JsonPrimitive) ?: JsonNull)
+    put("schemeAssumed", link.schemeAssumed)
+    putJsonObject("checks") { checks.forEach { (k, v) -> put(k, v) } }
+    if (checks["destination"] == "disabled") put("destinationNote", UrlRiskService.DESTINATION_DISABLED)
+    putJsonArray("evidence") {
+        for (e in evidence) add(buildJsonObject {
+            put("source", e.source); put("kind", e.kind); put("code", e.code)
+            put("title", e.title); put("detail", e.detail)
+        })
+    }
+    putJsonArray("advice") { advice.forEach { add(JsonPrimitive(it)) } }
+    putJsonArray("feeds") {
+        for (f in feedStatus) add(buildJsonObject {
+            put("name", f.name); put("state", f.state); put("entries", f.entries)
+            put("snapshot", f.snapshotTime?.toString()?.let(::JsonPrimitive) ?: JsonNull)
+        })
+    }
+    put("engineVersion", engine)
+}

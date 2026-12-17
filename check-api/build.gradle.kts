@@ -24,6 +24,9 @@ application {
 dependencies {
     implementation(project(":core"))
     implementation(libs.onnxruntime.jvm) // :core only compiles against it
+    // Public Suffix List (inside Guava's InternetDomainName) for the registrable domain, incl. private suffixes.
+    implementation("com.google.guava:guava:33.4.8-jre")
+    testImplementation(libs.junit)
 }
 
 /** Single runnable jar: java -jar check-api/build/libs/check-api.jar */

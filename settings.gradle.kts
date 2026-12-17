@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ScamSense"
-include(":core", ":app", ":server", ":libadb")
+include(":core", ":app", ":server", ":libadb", ":check-api")

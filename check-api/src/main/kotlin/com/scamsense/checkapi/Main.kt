@@ -14,7 +14,9 @@ import com.sun.net.httpserver.HttpServer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
@@ -30,25 +32,139 @@ import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
 /**
- * Message checker for the website. Privacy: the text is checked in memory and never written to
- * disk or to the log; nothing about a request is kept except a per-IP counter for rate limiting.
+ * Message, link and phone checker for the website. Privacy: what is checked stays in memory and is
+ * never written to disk or to the log; nothing about a request is kept except a per-IP counter for
+ * rate limiting. Links are never opened.
  *
- * POST /check   body {"text": "..."}  ->  the app's verdict (see [toJson])
- * GET  /health  ->  {"ok": true, ...}
+ * POST /check          {"text": "..."}                    the original endpoint (one box, type detected), unchanged
+ * POST /check/message  {"text": "..."}                    a message; each link in it also checked as in /check/url
+ * POST /check/url      {"url": "...", "inspect": false}   one link: structure, threat lists (see URL-CHECK.md)
+ * POST /check/phone    {"text": "..."}                    a phone number
+ * GET  /health         {"ok": true, "model": "ready" | "missing", "feeds": ...}
  */
 
 private val env = System.getenv()
 private val PORT = env["PORT"]?.toIntOrNull() ?: 7860
 private val MODEL_DIR = File(env["MODEL_DIR"] ?: "/app/model")
+private val FEED_DIR = env["FEED_DIR"]?.takeIf { it.isNotBlank() }?.let(::File)
 private val ALLOWED_ORIGINS = (env["ALLOWED_ORIGINS"] ?: "https://ontummai.pncs.space")
     .split(',').map { it.trim().trimEnd('/') }.filter { it.isNotEmpty() }.toSet()
 private val RATE_PER_MINUTE = env["RATE_PER_MINUTE"]?.toIntOrNull() ?: 20
-private const val MAX_BODY_BYTES = 32 * 1024
-/** The app's own input cap; longer text is cut the same way the app cuts it. */
-private const val MAX_TEXT_CHARS = TextNormalizer.MAX_INPUT_CHARS
-private const val ENGINE = "OnTumMai v1.47.0 (rules + message-ai-v7)"
 
-private val json = Json { ignoreUnknownKeys = true }
+fun main() {
+    val modelFile = File(MODEL_DIR, "model.int8.onnx")
+    val vocabFile = File(MODEL_DIR, "vocab.tsv")
+    // The model is optional: without it, links and numbers are checked as before and messages by
+    // the rules alone, and every answer says the AI is missing.
+    val model = if (modelFile.isFile && vocabFile.isFile) runCatching { OnnxMessageModel(modelFile, vocabFile, threads = 2) }
+        .onFailure { println("check-api: model not loaded (${it.javaClass.simpleName})") }.getOrNull() else null
+    val feeds = FeedStore(FEED_DIR).also { it.reload() }
+    val api = CheckApi(model, feeds, RateLimiter(RATE_PER_MINUTE))
+
+    val server = HttpServer.create(InetSocketAddress(PORT), 64)
+    server.executor = Executors.newFixedThreadPool(8)
+    server.createContext("/") { ex ->
+        runCatching {
+            cors(ex)
+            val body = if (ex.requestMethod == "POST") ex.requestBody.readNBytes(CheckApi.MAX_BODY_BYTES + 1) else ByteArray(0)
+            val r = api.handle(ex.requestMethod, ex.requestURI.path, body, clientIp(ex))
+            if (r.status == 204) ex.sendResponseHeaders(204, -1) else send(ex, r.status, r.body!!)
+        }.onFailure { runCatching { send(ex, 500, buildJsonObject { put("error", "server") }) } }
+        ex.close()
+    }
+    server.start()
+    println("check-api: listening on :$PORT, origins=$ALLOWED_ORIGINS, model=${if (model != null) modelFile.length().toString() + " bytes" else "missing"}, feeds=${feeds.coverage()}")
+}
+
+/** Everything but the socket: routes, limits and answers, so it can be tested without a server. */
+class CheckApi(model: MessageModel?, private val feeds: FeedStore, private val limiter: RateLimiter) {
+
+    data class Response(val status: Int, val body: JsonElement?)
+
+    private val recording = model?.let(::RecordingModel)
+    private val analyzer = ScamAnalyzer(messageModel = { recording })
+    private val urls = UrlRiskService(feeds)
+    /** Two inferences at a time: the free host has 2 vCPUs. Links and numbers do not wait for it. */
+    private val inference = Semaphore(2, true)
+    val modelReady: Boolean get() = recording != null
+
+    init {
+        analyzer.warmUp()
+        if (recording != null) analyzer.analyze(CheckType.MESSAGE, "ทดสอบระบบ บัญชีของคุณถูกระงับ กรุณายืนยันตัวตน")
+    }
+
+    fun handle(method: String, rawPath: String, body: ByteArray, ip: String): Response {
+        val path = rawPath.trimEnd('/').ifEmpty { "/" }
+        if (method == "OPTIONS") return Response(204, null)
+        if (path == "/health" || path == "/") return Response(200, buildJsonObject {
+            put("ok", true); put("engine", ENGINE)
+            put("model", if (modelReady) "ready" else "missing")
+            put("feeds", feeds.coverage())
+            put("about", "Checker for https://ontummai.pncs.space/check/. POST /check/message, /check/url, /check/phone (and /check)")
+        })
+        val route = when (path) { "/check", "/check/message", "/check/url", "/check/phone" -> path; else -> return Response(404, error("not_found")) }
+        if (method != "POST") return Response(405, error("method"))
+        if (!limiter.allowed(ip)) return Response(429, error("rate_limited"))
+        if (body.size > MAX_BODY_BYTES) return Response(413, error("too_long"))
+        val obj = runCatching { Json.parseToJsonElement(body.decodeToString()).jsonObject }.getOrNull() ?: return Response(400, error("bad_request"))
+        return when (route) {
+            "/check/url" -> checkUrl(obj)
+            "/check/phone" -> text(obj)?.let { analyze(CheckType.PHONE, it, links = false) } ?: Response(400, error("bad_request"))
+            "/check/message" -> text(obj)?.let { analyze(CheckType.MESSAGE, it, links = true) } ?: Response(400, error("bad_request"))
+            else -> text(obj)?.let { analyze(detectType(it), it, links = false) } ?: Response(400, error("bad_request"))
+        }
+    }
+
+    private fun text(o: JsonObject): String? = runCatching { o["text"]?.jsonPrimitive?.content }.getOrNull()?.take(MAX_TEXT_CHARS)
+
+    private fun checkUrl(o: JsonObject): Response {
+        val url = runCatching { o["url"]?.jsonPrimitive?.content }.getOrNull() ?: return Response(400, error("bad_request"))
+        val inspect = runCatching { o["inspect"]?.jsonPrimitive?.booleanOrNull }.getOrNull() ?: false
+        return when (val p = UrlInput.parse(url)) {
+            is LinkInput.Refused -> Response(422, buildJsonObject { put("error", "invalid_url"); put("reason", p.code) })
+            is LinkInput.Ok -> Response(200, urls.check(p.link, inspect).toJson(URL_ENGINE))
+        }
+    }
+
+    private fun analyze(type: CheckType, input: String, links: Boolean): Response {
+        val needsModel = type == CheckType.MESSAGE && recording != null
+        if (needsModel && !inference.tryAcquire(20, TimeUnit.SECONDS)) return Response(503, error("busy"))
+        val (outcome, probability) = try {
+            recording?.last?.remove()
+            analyzer.analyze(type, input) to recording?.last?.get()
+        } finally {
+            if (needsModel) inference.release()
+        }
+        return when (outcome) {
+            is AnalysisOutcome.Invalid -> Response(422, buildJsonObject { put("error", "invalid"); put("message", outcome.message) })
+            is AnalysisOutcome.Success -> {
+                val base = toJson(outcome.result, probability, modelReady)
+                if (!links) return Response(200, base)
+                // Each link in the message, checked as a link (never opened). A list match keeps its
+                // warning even when the words of the message look ordinary; the message score itself
+                // is not changed, so no evidence is counted twice.
+                val reports = UrlAnalyzer.extract(input).mapNotNull { u ->
+                    (UrlInput.parse(u.raw) as? LinkInput.Ok)?.let { urls.check(it.link) }
+                }
+                val listed = reports.any { r -> r.evidence.any { it.source == "feed" } }
+                Response(200, JsonObject(base.jsonObject + mapOf(
+                    "level" to JsonPrimitive(if (listed) "dangerous" else base.jsonObject["level"]!!.jsonPrimitive.content),
+                    "listedLink" to JsonPrimitive(listed),
+                    "links" to buildJsonArray { reports.forEach { add(it.toJson(URL_ENGINE)) } },
+                )))
+            }
+        }
+    }
+
+    companion object {
+        const val MAX_BODY_BYTES = 32 * 1024
+        /** The app's own input cap; longer text is cut the same way the app cuts it. */
+        const val MAX_TEXT_CHARS = TextNormalizer.MAX_INPUT_CHARS
+        const val ENGINE = "OnTumMai v1.47.0 (rules + message-ai-v7)"
+        /** Version of the link checker (/check/url and the links of /check/message). */
+        const val URL_ENGINE = "url-check 1 (app v1.47.0 link rules + Public Suffix List + threat lists)"
+    }
+}
 
 /** Remembers the model's probability for the request being handled, to show it next to the verdict. */
 private class RecordingModel(private val inner: MessageModel) : MessageModel {
@@ -57,69 +173,10 @@ private class RecordingModel(private val inner: MessageModel) : MessageModel {
     override fun callScamProbability(window: String): Float? = inner.callScamProbability(window)
 }
 
-private lateinit var model: RecordingModel
-private lateinit var analyzer: ScamAnalyzer
-
-/** Two inferences at a time: the free Space has 2 vCPUs; more would only queue inside ONNX Runtime. */
-private val inference = Semaphore(2, true)
-
-fun main() {
-    val modelFile = File(MODEL_DIR, "model.int8.onnx")
-    val vocabFile = File(MODEL_DIR, "vocab.tsv")
-    require(modelFile.isFile && vocabFile.isFile) { "model.int8.onnx and vocab.tsv are needed in $MODEL_DIR" }
-    model = RecordingModel(OnnxMessageModel(modelFile, vocabFile, threads = 2))
-    analyzer = ScamAnalyzer(messageModel = { model })
-    analyzer.warmUp()
-    analyzer.analyze(CheckType.MESSAGE, "ทดสอบระบบ บัญชีของคุณถูกระงับ กรุณายืนยันตัวตน") // loads the model now, not on the first visitor
-
-    val server = HttpServer.create(InetSocketAddress(PORT), 64)
-    server.executor = Executors.newFixedThreadPool(8)
-    server.createContext("/") { ex -> runCatching { route(ex) }.onFailure { runCatching { send(ex, 500, error("server")) } }; ex.close() }
-    server.start()
-    println("check-api: listening on :$PORT, origins=$ALLOWED_ORIGINS, model=${modelFile.length()} bytes")
-}
-
-private fun route(ex: HttpExchange) {
-    val path = ex.requestURI.path.trimEnd('/').ifEmpty { "/" }
-    cors(ex)
-    when {
-        ex.requestMethod == "OPTIONS" -> { ex.sendResponseHeaders(204, -1) }
-        path == "/health" || path == "/" -> send(ex, 200, buildJsonObject {
-            put("ok", true); put("engine", ENGINE)
-            put("about", "Message checker for https://ontummai.pncs.space/check/. POST /check {\"text\": \"...\"}")
-        })
-        path == "/check" && ex.requestMethod == "POST" -> check(ex)
-        path == "/check" -> send(ex, 405, error("method"))
-        else -> send(ex, 404, error("not_found"))
-    }
-}
-
-private fun check(ex: HttpExchange) {
-    if (!allowed(clientIp(ex))) return send(ex, 429, error("rate_limited"))
-    val bytes = ex.requestBody.readNBytes(MAX_BODY_BYTES + 1)
-    if (bytes.size > MAX_BODY_BYTES) return send(ex, 413, error("too_long"))
-    val text = runCatching { json.parseToJsonElement(bytes.decodeToString()).jsonObject["text"]?.jsonPrimitive?.content }
-        .getOrNull() ?: return send(ex, 400, error("bad_request"))
-    val input = text.take(MAX_TEXT_CHARS)
-    val type = detectType(input)
-
-    if (!inference.tryAcquire(20, TimeUnit.SECONDS)) return send(ex, 503, error("busy"))
-    val (outcome, probability) = try {
-        model.last.remove()
-        analyzer.analyze(type, input) to model.last.get()
-    } finally {
-        inference.release()
-    }
-    when (outcome) {
-        is AnalysisOutcome.Invalid -> send(ex, 422, buildJsonObject { put("error", "invalid"); put("message", outcome.message) })
-        is AnalysisOutcome.Success -> send(ex, 200, toJson(outcome.result, probability))
-    }
-}
-
 /**
- * The app asks the user what they are checking; the website has one box. A box that holds only
- * a link is checked as a link, only a phone number as a number, anything else as a message
- * (which still checks the links and numbers inside it).
+ * The app asks the user what they are checking; the website's original box is one box. A box that
+ * holds only a link is checked as a link, only a phone number as a number, anything else as a
+ * message (which still checks the links and numbers inside it).
  */
 fun detectType(input: String): CheckType {
     val t = input.trim()
@@ -131,7 +188,8 @@ fun detectType(input: String): CheckType {
     return CheckType.MESSAGE
 }
 
-private fun toJson(r: RiskResult, probability: Float?): JsonElement = buildJsonObject {
+/** The original answer of POST /check (kept field for field; new fields are only added). */
+fun toJson(r: RiskResult, probability: Float?, modelReady: Boolean = true): JsonElement = buildJsonObject {
     put("type", r.type.name.lowercase())
     put("level", r.level.name.lowercase())
     put("score", r.score)
@@ -154,9 +212,11 @@ private fun toJson(r: RiskResult, probability: Float?): JsonElement = buildJsonO
         put("used", probability != null)
         put("probability", probability?.let { JsonPrimitive(Math.round(it * 1000) / 1000.0) } ?: JsonNull)
         put("threshold", ScamAnalyzer.AI_THRESHOLD.toDouble())
+        // New: says plainly when the server has no model (rules only).
+        if (!modelReady) put("state", "missing")
     }
     put("elapsedMs", r.elapsedMs)
-    put("engine", ENGINE)
+    put("engine", CheckApi.ENGINE)
 }
 
 // ------------------------------------------------------------------ HTTP plumbing
@@ -194,17 +254,19 @@ private fun clientIp(ex: HttpExchange): String =
         ?: ex.requestHeaders.getFirst("X-Forwarded-For")?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }
         ?: ex.remoteAddress.address.hostAddress
 
-private class Window(var start: Long, var count: Int)
-private val windows = ConcurrentHashMap<String, Window>()
+/** At most [perMinute] checks per visitor per minute (fixed window, in memory only), for all endpoints together. */
+class RateLimiter(private val perMinute: Int, private val now: () -> Long = System::currentTimeMillis) {
+    private class Window(var start: Long, var count: Int)
+    private val windows = ConcurrentHashMap<String, Window>()
 
-/** At most [RATE_PER_MINUTE] checks per visitor per minute (fixed window, in memory only). */
-private fun allowed(ip: String): Boolean {
-    val now = System.currentTimeMillis()
-    if (windows.size > 50_000) windows.entries.removeIf { now - it.value.start > 60_000 }
-    val w = windows.computeIfAbsent(ip) { Window(now, 0) }
-    synchronized(w) {
-        if (now - w.start > 60_000) { w.start = now; w.count = 0 }
-        w.count++
-        return w.count <= RATE_PER_MINUTE
+    fun allowed(ip: String): Boolean {
+        val t = now()
+        if (windows.size > 50_000) windows.entries.removeIf { t - it.value.start > 60_000 }
+        val w = windows.computeIfAbsent(ip) { Window(t, 0) }
+        synchronized(w) {
+            if (t - w.start > 60_000) { w.start = t; w.count = 0 }
+            w.count++
+            return w.count <= perMinute
+        }
     }
 }
