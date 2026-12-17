@@ -1,13 +1,14 @@
 "use client";
 
 import { AnimatePresence, m } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import checkApi from "@/data/check-api.json";
+import { ARTICLES } from "@/data/articles";
 import { fmt, useI18n } from "@/i18n/I18nProvider";
 import { DownloadButton } from "./Download";
 import { Faq } from "./Faq";
 import { Footer } from "./Footer";
-import { IconArrow, IconCheck, IconClose, IconCopy, IconLock, IconPhone, IconRestart } from "./Icons";
+import { IconArrow, IconClose, IconCopy, IconLock, IconPhone, IconRestart, IconShieldAlert, IconShieldCheck } from "./Icons";
 import { Navbar } from "./Navbar";
 import { PageMeta } from "./PageMeta";
 import { Reveal } from "./Reveal";
@@ -19,6 +20,9 @@ const MAX = 5000;
 /** A sleeping server can take this long to start; keep retrying until then. */
 const WAKE_MS = 100_000;
 const ease = [0.22, 1, 0.36, 1] as const;
+/** The engine's thresholds (ScamAnalyzer.SUSPICIOUS_THRESHOLD / DANGEROUS_THRESHOLD), marked on the score bar. */
+const SUSPICIOUS_AT = 30;
+const DANGEROUS_AT = 60;
 
 type Signal = { category: string; title: string; detail: string; evidence: string | null; weight: number };
 type Level = "safe" | "suspicious" | "dangerous";
@@ -34,7 +38,7 @@ type Result = {
 type State =
   | { k: "idle" }
   | { k: "checking"; slow: boolean }
-  | { k: "done"; r: Result }
+  | { k: "done"; r: Result; input: string }
   | { k: "error"; msg: "network" | "rate" | "busy" | "empty"; serverMsg?: string };
 
 class Retry extends Error {}
@@ -53,6 +57,36 @@ async function postCheck(text: string, signal: AbortSignal): Promise<{ ok: true;
   if (!body) throw new Retry(); // not our server answering yet
   if (res.ok) return { ok: true, r: body as Result };
   return { ok: false, code: String(body.error ?? "network"), message: body.message };
+}
+
+/**
+ * The parts of the pasted text the engine pointed at. A signal's evidence is either the exact text
+ * (a link, a number) or the engine's note `พบคำว่า "…"` naming the words it matched. Only words that
+ * occur verbatim in what the visitor pasted are marked: when the engine matched a normalised
+ * spelling, nothing is guessed.
+ */
+function marks(text: string, signals: Signal[]): [number, number][] {
+  const lower = text.toLowerCase();
+  const terms = new Set<string>();
+  for (const s of signals) {
+    if (s.weight <= 0 || !s.evidence) continue;
+    if (lower.includes(s.evidence.toLowerCase())) terms.add(s.evidence);
+    else for (const q of s.evidence.matchAll(/"([^"]+)"/g)) terms.add(q[1]);
+  }
+  const ranges: [number, number][] = [];
+  for (const term of terms) {
+    const needle = term.toLowerCase();
+    if (needle.length < 2) continue;
+    for (let i = lower.indexOf(needle); i !== -1; i = lower.indexOf(needle, i + needle.length)) ranges.push([i, i + needle.length]);
+  }
+  ranges.sort((a, b) => a[0] - b[0]);
+  const merged: [number, number][] = [];
+  for (const r of ranges) {
+    const last = merged[merged.length - 1];
+    if (last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+    else merged.push([...r]);
+  }
+  return merged;
 }
 
 export function CheckView() {
@@ -74,11 +108,12 @@ export function CheckView() {
   }, []);
 
   useEffect(() => {
-    if (state.k === "done") resultHead.current?.focus({ preventScroll: false });
+    if (state.k === "done") resultHead.current?.focus({ preventScroll: true });
+    if (state.k === "done") resultHead.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [state.k]);
 
-  async function check() {
-    const input = text.trim();
+  async function check(value = text) {
+    const input = value.trim();
     if (!input) {
       setState({ k: "error", msg: "empty" });
       box.current?.focus();
@@ -90,11 +125,12 @@ export function CheckView() {
     setState({ k: "checking", slow: false });
     const slowTimer = setTimeout(() => setState((s) => (s.k === "checking" ? { k: "checking", slow: true } : s)), 3500);
     const deadline = Date.now() + WAKE_MS;
+    const sent = input.slice(0, MAX);
     try {
       for (;;) {
         try {
-          const out = await postCheck(input.slice(0, MAX), ctl.signal);
-          if (out.ok) setState({ k: "done", r: out.r });
+          const out = await postCheck(sent, ctl.signal);
+          if (out.ok) setState({ k: "done", r: out.r, input: sent });
           else if (out.code === "rate_limited") setState({ k: "error", msg: "rate" });
           else if (out.code === "busy") setState({ k: "error", msg: "busy" });
           else if (out.code === "invalid") setState({ k: "error", msg: "empty", serverMsg: out.message });
@@ -134,8 +170,8 @@ export function CheckView() {
     setText("");
     setState({ k: "idle" });
     setPasteNote(false);
-    box.current?.focus();
-    box.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    box.current?.focus({ preventScroll: true });
   }
 
   const checking = state.k === "checking";
@@ -146,303 +182,392 @@ export function CheckView() {
     <>
       <PageMeta page="check" />
       <Navbar onHome={false} current="/check/" />
-      <main id="main" className="px-3 sm:px-6">
-        <div className="mx-auto max-w-[1200px]">
-          <header id="top" className="px-2 pb-8 pt-8 md:pb-12 md:pt-14">
-            <a href="/" className="enter group inline-flex min-h-12 items-center gap-2 font-semibold text-accent-ink" style={{ "--d": "0ms" } as React.CSSProperties}>
-              <IconArrow className="size-4 rotate-180 transition-transform group-hover:-translate-x-0.5" />
-              {c.back}
-            </a>
-            {/* The kicker line is part of the h1, so the heading carries the search phrase as well as the question. */}
-            <h1 className="mt-6 text-[1.6rem] font-bold leading-tight sm:text-4xl">
-              <span className="enter flex items-center gap-3 text-sm font-semibold leading-normal tracking-wide text-accent-ink" style={{ "--d": "60ms" } as React.CSSProperties}>
-                <span aria-hidden="true" className="h-0.5 w-7 shrink-0 rounded-full bg-accent" />
-                {c.titleLead}
-              </span>{" "}
-              <span className="enter mt-3 block" style={{ "--d": "120ms" } as React.CSSProperties}>
-                {c.title}
-              </span>
-            </h1>
-            <p className="enter mt-3 max-w-2xl text-muted" style={{ "--d": "180ms" } as React.CSSProperties}>
-              {c.sub}
-            </p>
-          </header>
+      <main id="main" className="bg-white">
+        {/* The tool: one centred column, nothing beside it. */}
+        <section aria-labelledby="check-title" className="mx-auto max-w-[780px] px-4 pb-16 pt-10 sm:px-6 md:pb-20 md:pt-16">
+          {/* The h1 carries the question and the search phrase ("ตรวจ SMS หลอกลวง…") as its second line. */}
+          <h1 id="check-title" className="text-center">
+            <span className="enter block text-[2rem] font-bold leading-tight sm:text-5xl" style={{ "--d": "0ms" } as React.CSSProperties}>
+              {c.title}
+            </span>
+            <span className="enter mt-3 block text-lg font-normal leading-snug text-muted" style={{ "--d": "80ms" } as React.CSSProperties}>
+              {c.heroSub}
+            </span>
+          </h1>
 
-          <div className="grid items-start gap-6 lg:grid-cols-[1.45fr_1fr]">
-            {/* The checker */}
-            <section aria-label={c.kicker} className="enter rounded-[var(--radius-panel)] bg-white px-5 py-7 ring-1 ring-line sm:px-8 sm:py-9" style={{ "--d": "240ms" } as React.CSSProperties}>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  check();
+          <form
+            className="enter mt-8 md:mt-10"
+            style={{ "--d": "160ms" } as React.CSSProperties}
+            onSubmit={(e) => {
+              e.preventDefault();
+              check();
+            }}
+          >
+            <div className="rounded-2xl bg-white shadow-[0_1px_2px_rgb(29_31_36/0.04),0_10px_30px_-18px_rgb(29_31_36/0.25)] ring-1 ring-line transition-shadow focus-within:ring-2 focus-within:ring-accent">
+              <label htmlFor="msg" className="sr-only">
+                {c.label}
+              </label>
+              <textarea
+                id="msg"
+                ref={box}
+                value={text}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  if (state.k === "error") setState({ k: "idle" });
                 }}
-              >
-                <div className="flex items-end justify-between gap-3">
-                  <label htmlFor="msg" className="font-bold">
-                    {c.label}
-                  </label>
-                  {canPaste && !text && (
-                    <button type="button" onClick={paste} className="inline-flex min-h-12 items-center gap-2 rounded-full px-3 font-semibold text-accent-ink hover:bg-accent-soft">
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    check();
+                  }
+                }}
+                rows={6}
+                placeholder={c.placeholder}
+                aria-describedby="msg-help msg-error"
+                aria-invalid={state.k === "error" && state.msg === "empty"}
+                className="focus-frame block min-h-44 w-full resize-y rounded-t-2xl bg-transparent px-5 pb-2 pt-5 text-lg leading-relaxed placeholder:text-muted/75 focus:outline-none sm:min-h-52"
+              />
+              <div className="flex items-center justify-between gap-3 px-3 pb-3">
+                <div className="flex items-center gap-1">
+                  {canPaste && (
+                    <button type="button" onClick={paste} className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl px-3 font-semibold text-accent-ink transition-colors hover:bg-accent-soft">
                       <IconCopy className="size-5" />
-                      {c.paste}
+                      {c.pasteLong}
+                    </button>
+                  )}
+                  {text && !checking && (
+                    <button type="button" onClick={reset} className="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl px-3 font-semibold text-muted transition-colors hover:bg-canvas hover:text-ink">
+                      <IconClose className="size-5" />
+                      {c.clear}
                     </button>
                   )}
                 </div>
-                <div className="relative mt-2">
-                  <textarea
-                    id="msg"
-                    ref={box}
-                    value={text}
-                    onChange={(e) => {
-                      setText(e.target.value);
-                      if (state.k === "error") setState({ k: "idle" });
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
-                        e.preventDefault();
-                        check();
-                      }
-                    }}
-                    rows={5}
-                    placeholder={c.placeholder}
-                    aria-describedby="msg-help msg-error"
-                    aria-invalid={state.k === "error" && state.msg === "empty"}
-                    className="block min-h-36 w-full resize-y rounded-xl bg-canvas py-3 pl-4 pr-14 leading-relaxed ring-1 ring-line placeholder:text-muted/80 focus:bg-white focus:outline-none focus:ring-2 focus:ring-accent"
-                  />
-                  {text && !checking && (
+                {/* On phones the counter only shows near the limit, so the two buttons keep their room. */}
+                <span id="msg-help" className={`shrink-0 text-sm tabular-nums ${text.length > MAX ? "font-semibold text-amber-ink" : "text-muted"} ${text.length > MAX * 0.9 ? "" : "hidden sm:inline"}`}>
+                  {text.length.toLocaleString()}/{MAX.toLocaleString()}
+                </span>
+              </div>
+            </div>
+            {text.length > MAX && <p className="mt-2 text-sm text-muted">{fmt(c.tooLong, { max: MAX.toLocaleString() })}</p>}
+            {pasteNote && <p className="mt-2 text-sm font-semibold text-amber-ink">{c.errors.pasteDenied}</p>}
+
+            <button type="submit" disabled={checking} className="btn btn-primary mt-4 w-full !min-h-14 !rounded-xl text-lg !shadow-none disabled:cursor-wait disabled:opacity-80">
+              {checking ? <Spinner /> : <IconShieldCheck className="size-6" />}
+              {checking ? c.checking : c.submit}
+            </button>
+            <p className="mt-3 text-center text-sm text-muted">
+              <IconLock className="mr-1.5 inline size-4 -translate-y-px align-middle" />
+              {c.privacy}
+            </p>
+          </form>
+
+          {/* Examples: one tap fills the box and checks it. Hidden once there is a result. */}
+          {state.k !== "done" && !checking && (
+            <div className="enter mt-8 text-center" style={{ "--d": "240ms" } as React.CSSProperties}>
+              <p className="text-sm font-semibold text-muted">{c.examples}</p>
+              <ul className="mt-1 flex flex-wrap justify-center">
+                {c.exampleItems.map((x, i) => (
+                  <li key={x.label} className="flex items-center">
+                    {i > 0 && <span aria-hidden="true" className="px-1 text-line">·</span>}
                     <button
                       type="button"
-                      onClick={reset}
-                      aria-label={c.clear}
-                      title={c.clear}
-                      className="absolute right-1.5 top-1.5 grid size-12 place-items-center rounded-full text-muted hover:bg-line/60 hover:text-ink"
+                      onClick={() => {
+                        setText(x.text);
+                        check(x.text);
+                      }}
+                      className="min-h-11 rounded-lg px-2 font-semibold text-accent-ink underline decoration-accent/30 decoration-2 underline-offset-4 transition-colors hover:decoration-accent"
                     >
-                      <IconClose className="size-5" />
+                      {x.label}
                     </button>
-                  )}
-                </div>
-                {text.length > MAX && (
-                  <p id="msg-help" className="mt-2 text-sm text-muted">
-                    {fmt(c.tooLong, { max: MAX.toLocaleString() })}
-                  </p>
-                )}
-                {pasteNote && <p className="mt-2 text-sm font-semibold text-amber-ink">{c.errors.pasteDenied}</p>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
-                <button type="submit" disabled={checking} className="btn btn-primary mt-4 w-full !min-h-[3.25rem] disabled:cursor-wait disabled:opacity-80">
-                  {checking ? <Spinner /> : <IconCheck className="size-5" strokeWidth={2.4} />}
-                  {checking ? c.checking : c.submit}
-                </button>
-                <p className="mt-3 flex items-start gap-2 text-sm text-muted">
-                  <IconLock className="mt-0.5 size-4 shrink-0" />
-                  {c.privacy}
-                </p>
-              </form>
-
-              {/* Examples: only before there is a result, so the result sits right under the button */}
-              {state.k !== "done" && (
-                <div className="mt-6 border-t border-line pt-5">
-                  <p className="text-sm text-muted">{c.examples}</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {c.exampleItems.map((x) => (
-                      <button
-                        key={x.label}
-                        type="button"
-                        onClick={() => {
-                          setText(x.text);
-                          setState({ k: "idle" });
-                          box.current?.focus();
-                        }}
-                        className="min-h-11 rounded-full bg-canvas px-4 text-sm font-semibold text-ink ring-1 ring-line transition-colors hover:bg-accent-soft hover:text-accent-ink"
-                      >
-                        {x.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Status: read out by screen readers as it changes */}
-              <div aria-live="polite" className="empty:hidden">
-                {checking && state.slow && (
-                  <p className="mt-5 flex items-start gap-3 rounded-xl bg-accent-soft p-4 font-semibold text-accent-ink">
-                    <Spinner className="mt-1" />
-                    {c.waking}
-                  </p>
-                )}
-                {errorText && (
-                  <div id="msg-error" role="alert" className="mt-5 rounded-xl bg-amber-soft p-4 text-amber-ink ring-1 ring-amber/40">
-                    <p className="font-semibold">{errorText}</p>
-                    {state.k === "error" && state.msg !== "empty" && (
-                      <button type="button" onClick={check} className="btn btn-ghost mt-3 !min-h-12">
-                        <IconRestart className="size-5" />
-                        {c.errors.retry}
-                      </button>
-                    )}
-                  </div>
+          {/* Status: read out by screen readers as it changes */}
+          <div aria-live="polite" className="empty:hidden">
+            {checking && <Checking slow={state.slow} />}
+            {errorText && (
+              <div id="msg-error" role="alert" className="mt-6 rounded-2xl bg-amber-soft p-5 text-amber-ink ring-1 ring-amber/40">
+                <p className="font-semibold">{errorText}</p>
+                {state.k === "error" && state.msg !== "empty" && (
+                  <button type="button" onClick={() => check()} className="btn btn-ghost mt-3 !min-h-12 !rounded-xl">
+                    <IconRestart className="size-5" />
+                    {c.errors.retry}
+                  </button>
                 )}
               </div>
+            )}
+          </div>
 
-              <AnimatePresence mode="wait">
-                {state.k === "done" && <ResultCard key={JSON.stringify(state.r).length + state.r.score} r={state.r} headRef={resultHead} onAgain={reset} />}
-              </AnimatePresence>
-            </section>
+          <AnimatePresence mode="wait">
+            {state.k === "done" && <ResultCard key={state.input + state.r.score} r={state.r} input={state.input} headRef={resultHead} onAgain={reset} />}
+          </AnimatePresence>
+        </section>
 
-            {/* How it works + the app */}
-            <aside className="grid gap-6">
-              <Reveal>
-                <section aria-labelledby="how-title" className="rounded-[var(--radius-panel)] bg-white px-5 py-7 ring-1 ring-line sm:px-8">
-                  <h2 id="how-title" className="text-lg font-bold">
-                    {c.how.title}
-                  </h2>
-                  <ul className="mt-4 grid gap-3.5">
-                    {c.how.items.map((x) => (
-                      <li key={x} className="flex gap-3">
-                        <IconCheck className="mt-1 size-5 shrink-0 text-accent" />
-                        <span>{x}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              </Reveal>
-              <Reveal i={1}>
-                <section aria-labelledby="app-title" className="rounded-[var(--radius-panel)] bg-ink px-5 py-7 text-white sm:px-8">
-                  <h2 id="app-title" className="text-lg font-bold">
-                    {c.app.title}
-                  </h2>
-                  <p className="mt-3 text-white/80">{c.app.body}</p>
-                  <DownloadButton className="mt-6 w-full sm:w-auto" />
-                </section>
-              </Reveal>
-            </aside>
+        {/* Below the tool: how it works, its limits, questions and further reading (kept for search). */}
+        <div className="border-t border-line bg-canvas">
+          <div className="mx-auto grid max-w-[780px] gap-14 px-4 py-16 sm:px-6 md:py-20">
+            <Reveal>
+              <section aria-labelledby="how-title">
+                <h2 id="how-title" className="text-2xl font-bold sm:text-3xl">
+                  {c.how.title}
+                </h2>
+                <ol className="mt-6 grid gap-5">
+                  {c.how.items.map((x, i) => (
+                    <li key={x} className="grid grid-cols-[2rem_1fr] gap-x-3">
+                      <span aria-hidden="true" className="font-[family-name:var(--font-en)] text-xl font-bold leading-snug text-accent-ink">
+                        {i + 1}
+                      </span>
+                      <span className="text-lg">{x}</span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            </Reveal>
+            <Reveal>
+              <section aria-labelledby="limits-title">
+                <h2 id="limits-title" className="text-2xl font-bold sm:text-3xl">
+                  {c.limits.title}
+                </h2>
+                <ul className="mt-6 grid gap-3">
+                  {c.limits.items.map((x) => (
+                    <li key={x} className="flex gap-3">
+                      <span aria-hidden="true" className="mt-[0.8em] h-0.5 w-4 shrink-0 rounded-full bg-muted/50" />
+                      <span>{x}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </Reveal>
+            <Faq id="check-faq" kicker={c.faq.kicker} title={c.faq.title} items={c.faq.items} className="" stacked />
+            <Reveal>
+              <section aria-labelledby="related-title">
+                <h2 id="related-title" className="text-sm font-semibold text-muted">
+                  {c.related}
+                </h2>
+                <ul className="mt-3 divide-y divide-line border-y border-line">
+                  {ARTICLES.map((a) => (
+                    <li key={a.slug}>
+                      <a href={`/articles/${a.slug}/`} lang="th" className="group flex min-h-14 items-center justify-between gap-4 py-3 font-semibold hover:text-accent-ink">
+                        {a.title}
+                        <IconArrow className="size-5 shrink-0 text-accent transition-transform group-hover:translate-x-0.5" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </Reveal>
           </div>
         </div>
-        <Faq id="check-faq" kicker={c.faq.kicker} title={c.faq.title} items={c.faq.items} className="mx-auto max-w-[1200px] px-1 pb-20 pt-16 sm:px-0 md:pb-28 md:pt-24" />
       </main>
       <Footer install={false} />
     </>
   );
 }
 
-const TONE: Record<Level, { box: string; badge: string; icon: string }> = {
-  // The app's alert colours: AlertRed gradient, amber, and the "safe" green of the demo.
-  dangerous: { box: "bg-[linear-gradient(180deg,#C81E1E_0%,#8E1616_100%)] text-white", badge: "bg-white/16", icon: "bg-white/16" },
-  suspicious: { box: "bg-amber-soft text-amber-ink ring-1 ring-amber/50", badge: "bg-white/70", icon: "bg-amber text-ink" },
-  safe: { box: "bg-[linear-gradient(180deg,#0F7A4A_0%,#0A5636_100%)] text-white", badge: "bg-white/16", icon: "bg-white/16" },
+/** What is really happening: the message is with the checker; if that takes long, say so plainly. */
+function Checking({ slow }: { slow: boolean }) {
+  const { t } = useI18n();
+  return (
+    <div className="mt-6 overflow-hidden rounded-2xl bg-accent-soft">
+      <p className="flex items-center gap-3 px-5 py-4 font-semibold text-accent-ink">
+        <Spinner />
+        {t.check.loading}
+      </p>
+      {slow && <p className="-mt-1 px-5 pb-4 pl-[3.25rem] text-accent-ink/80">{t.check.waking}</p>}
+      <span aria-hidden="true" className="block h-1 overflow-hidden bg-accent/15">
+        <span className="anim-scan block h-full w-1/4 bg-accent motion-reduce:hidden" />
+      </span>
+    </div>
+  );
+}
+
+const TONE: Record<Level, { head: string; ink: string; icon: string; bar: string }> = {
+  // The app's alert colours (AlertRed, amber, the demo's "safe" green), as tints so the text stays readable.
+  dangerous: { head: "bg-[#FDEDED]", ink: "text-[#9B1C1C]", icon: "bg-[#C81E1E] text-white", bar: "bg-[#C81E1E]" },
+  suspicious: { head: "bg-amber-soft", ink: "text-amber-ink", icon: "bg-amber text-ink", bar: "bg-amber" },
+  safe: { head: "bg-[#E8F5EE]", ink: "text-[#0A5636]", icon: "bg-[#0F7A4A] text-white", bar: "bg-[#0F7A4A]" },
 };
 
-/** Reasons shown before "show all": the strongest few, one line each. */
-const TOP_REASONS = 3;
-const TOP_ADVICE = 3;
+/** Reasons and advice shown before "show all". */
+const TOP = 3;
 
-function ResultCard({ r, headRef, onAgain }: { r: Result; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }) {
+function ResultCard({ r, input, headRef, onAgain }: { r: Result; input: string; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }) {
   const { t, lang } = useI18n();
-  const c = t.check.result;
+  const c = t.check;
   const [all, setAll] = useState(false);
   const tone = TONE[r.level];
   const risky = r.level !== "safe";
   // Strongest first. A safe result lists the engine's notes instead (e.g. "looks like an OTP message").
   const found = r.signals.filter((s) => s.weight > 0).sort((a, b) => b.weight - a.weight);
   const reasons = found.length ? found : r.signals;
-  const shown = all ? reasons : reasons.slice(0, TOP_REASONS);
-  const hasMore = reasons.length > TOP_REASONS || (risky && reasons.some((s) => s.detail || s.evidence));
-  const advice = all ? r.advice : r.advice.slice(0, TOP_ADVICE);
-  const aiPct = r.type === "message" && r.ai.used && r.ai.probability != null ? Math.round(r.ai.probability * 100) : null;
+  const shown = all ? reasons : reasons.slice(0, TOP);
+  const advice = all ? r.advice : r.advice.slice(0, TOP);
+  const hasMore = reasons.length > TOP || r.advice.length > TOP || reasons.some((s) => s.detail);
+  const ranges = r.type === "phone" ? [] : marks(input, found);
+  const score = Math.max(0, Math.min(100, r.score));
   return (
-    <m.div
-      data-motion
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -8 }}
-      transition={{ duration: 0.4, ease }}
-      className="mt-6 scroll-mt-24"
-    >
-      {/* Verdict */}
-      <div className={`rounded-xl p-5 sm:p-6 ${tone.box}`}>
-        <div className="flex items-center gap-4">
-          <span aria-hidden="true" className={`grid size-11 shrink-0 place-items-center rounded-full text-xl font-bold sm:size-12 sm:text-2xl ${tone.icon}`}>
-            {risky ? "!" : <IconCheck className="size-6" strokeWidth={2.4} />}
-          </span>
-          <h2 ref={headRef} tabIndex={-1} className="text-xl font-bold leading-tight focus:outline-none sm:text-2xl">
-            {c[r.level].title}
+    <m.div data-motion initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.45, ease }} className="mt-8 scroll-mt-28">
+      <article className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgb(29_31_36/0.04),0_16px_40px_-24px_rgb(29_31_36/0.35)] ring-1 ring-line">
+        {/* Verdict */}
+        <div className={`px-6 pb-7 pt-8 text-center sm:px-10 ${tone.head}`}>
+          <m.span
+            data-motion
+            aria-hidden="true"
+            initial={{ scale: 0.6, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: "spring", stiffness: 320, damping: 20, delay: 0.05 }}
+            className={`mx-auto grid size-16 place-items-center rounded-full ${tone.icon}`}
+          >
+            {risky ? <IconShieldAlert className="size-9" /> : <IconShieldCheck className="size-9" />}
+          </m.span>
+          <h2 ref={headRef} tabIndex={-1} className={`mt-4 scroll-mt-44 text-3xl font-bold focus:outline-none sm:text-4xl ${tone.ink}`}>
+            {c.result[r.level].title}
           </h2>
+          <p className={`mt-2 text-lg font-semibold ${tone.ink}`}>{c.verdict[r.level]}</p>
+
+          <div className="mx-auto mt-6 max-w-md text-left">
+            <p className={`flex items-baseline justify-between font-semibold ${tone.ink}`}>
+              <span>{c.scoreLabel}</span>
+              <span className="font-[family-name:var(--font-en)] text-2xl font-bold tabular-nums">
+                {score}
+                <span className="text-base font-semibold opacity-70">/100</span>
+              </span>
+            </p>
+            <div
+              role="meter"
+              aria-label={c.scoreLabel}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={score}
+              className="relative mt-2 h-2.5 rounded-full bg-ink/10"
+            >
+              <m.span
+                data-motion
+                className={`absolute inset-y-0 left-0 rounded-full ${tone.bar}`}
+                initial={{ width: 0 }}
+                animate={{ width: `${score}%` }}
+                transition={{ duration: 0.9, ease, delay: 0.15 }}
+              />
+              {[SUSPICIOUS_AT, DANGEROUS_AT].map((at) => (
+                <span key={at} aria-hidden="true" className="absolute -inset-y-1 w-0.5 rounded-full bg-white" style={{ left: `${at}%` }} />
+              ))}
+            </div>
+            <p className={`mt-2 text-sm ${tone.ink} opacity-80`}>{c.scoreNote}</p>
+          </div>
         </div>
-        <p className="mt-3 font-semibold leading-snug">{c[r.level].lead}</p>
-        <p className="mt-4 flex flex-wrap gap-2 text-sm font-semibold">
-          <span className={`rounded-full px-3 py-1 ${tone.badge}`}>{fmt(c.score, { score: r.score })}</span>
-          {aiPct != null && <span className={`rounded-full px-3 py-1 ${tone.badge}`}>{fmt(c.aiBadge, { p: aiPct })}</span>}
-        </p>
-      </div>
 
-      {/* What was found: one line each until "show all" */}
-      {shown.length > 0 && (
-        <section className="mt-6" aria-labelledby="reasons-title">
-          <h3 id="reasons-title" className="font-bold">
-            {c.reasons}
-          </h3>
-          <ul lang="th" className="mt-2 divide-y divide-line">
-            {shown.map((s, i) => (
-              <li key={`${s.title}-${i}`} className="py-2.5">
-                <p className="flex items-start gap-3 font-semibold">
-                  <span aria-hidden="true" className={`mt-2.5 size-2 shrink-0 rounded-full ${risky && s.weight > 0 ? "bg-amber" : "bg-accent"}`} />
-                  {s.title}
-                </p>
-                {all && s.detail && <p className="mt-1 pl-5 text-[0.95rem] text-muted">{s.detail}</p>}
-                {all && s.evidence && (
-                  <p className="mt-1.5 pl-5">
-                    <span className="inline-block max-w-full break-all rounded-md bg-canvas px-2 py-0.5 font-mono text-sm ring-1 ring-line">{s.evidence}</span>
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+        <div className="grid gap-7 px-6 py-7 sm:px-10">
+          {/* Why */}
+          {shown.length > 0 && (
+            <section aria-labelledby="why-title">
+              <h3 id="why-title" className="text-lg font-bold">
+                {c.why}
+              </h3>
+              <ul lang="th" className="mt-3 grid gap-3">
+                {shown.map((s, i) => (
+                  <li key={`${s.title}-${i}`} className="flex gap-3">
+                    <span aria-hidden="true" className={`mt-[0.6em] size-2 shrink-0 rounded-full ${risky && s.weight > 0 ? tone.bar : "bg-accent"}`} />
+                    <span>
+                      <span className="font-semibold">{s.title}</span>
+                      {all && s.detail && <span className="mt-0.5 block text-[0.95rem] text-muted">{s.detail}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-      {/* What to do */}
-      {risky && advice.length > 0 && (
-        <section className="mt-5 rounded-xl bg-canvas p-4" aria-labelledby="advice-title">
-          <h3 id="advice-title" className="font-bold">
-            {c.advice}
-          </h3>
-          <ul lang="th" className="mt-2 grid gap-2">
-            {advice.map((a) => (
-              <li key={a} className="flex gap-3">
-                <IconArrow className="mt-1 size-5 shrink-0 text-accent" />
-                <span>{a}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+          {/* Where, in the visitor's own text */}
+          {risky && ranges.length > 0 && (
+            <section aria-labelledby="marked-title">
+              <h3 id="marked-title" className="text-lg font-bold">
+                {c.marked}
+              </h3>
+              <p lang="th" className="mt-3 whitespace-pre-wrap break-words rounded-xl bg-canvas p-4 leading-relaxed">
+                <Marked text={input} ranges={ranges} />
+              </p>
+              <p className="mt-2 text-sm text-muted">{c.markedNote}</p>
+            </section>
+          )}
 
-      {(hasMore || r.advice.length > TOP_ADVICE) && (
-        <button
-          type="button"
-          onClick={() => setAll((v) => !v)}
-          aria-expanded={all}
-          className="mt-3 inline-flex min-h-12 items-center gap-2 font-semibold text-accent-ink underline decoration-2 underline-offset-4"
-        >
-          {all ? c.showLess : fmt(c.showAll, { n: reasons.length })}
-          <IconArrow className={`size-4 transition-transform ${all ? "-rotate-90" : "rotate-90"}`} />
-        </button>
-      )}
+          {/* What to do */}
+          <section aria-labelledby="do-title" className={risky ? "" : "text-muted"}>
+            <h3 id="do-title" className="text-lg font-bold text-ink">
+              {c.doNow}
+            </h3>
+            <p className={`mt-2 text-lg font-semibold ${risky ? tone.ink : ""}`}>{c.result[r.level].lead}</p>
+            {risky && advice.length > 0 && (
+              <ul lang="th" className="mt-3 grid gap-2">
+                {advice.map((a) => (
+                  <li key={a} className="flex gap-3">
+                    <IconArrow className="mt-1 size-5 shrink-0 text-accent" />
+                    <span>{a}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-      {lang === "en" && c.engineNote && <p className="mt-2 text-sm text-muted">{c.engineNote}</p>}
+          {hasMore && (
+            <button
+              type="button"
+              onClick={() => setAll((v) => !v)}
+              aria-expanded={all}
+              className="-mt-3 inline-flex min-h-12 w-fit items-center gap-2 font-semibold text-accent-ink underline decoration-2 underline-offset-4"
+            >
+              {all ? c.result.showLess : fmt(c.result.showAll, { n: reasons.length })}
+              <IconArrow className={`size-4 transition-transform ${all ? "-rotate-90" : "rotate-90"}`} />
+            </button>
+          )}
 
-      <div className="mt-5 flex flex-wrap gap-3">
-        <button type="button" onClick={onAgain} className="btn btn-primary !min-h-12">
-          <IconRestart className="size-5" />
-          {c.again}
-        </button>
-        {risky && (
-          <a href="tel:1441" className="btn btn-ghost !min-h-12 text-ink">
-            <IconPhone className="size-5" />
-            {c.call}
-          </a>
-        )}
-      </div>
+          {lang === "en" && c.result.engineNote && <p className="-mt-3 text-sm text-muted">{c.result.engineNote}</p>}
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <button type="button" onClick={onAgain} className="btn btn-primary !min-h-14 !rounded-xl !shadow-none">
+              <IconRestart className="size-5" />
+              {c.result.again}
+            </button>
+            {risky ? (
+              <a href="tel:1441" className="btn btn-ghost !min-h-14 !rounded-xl text-ink">
+                <IconPhone className="size-5" />
+                {c.result.call}
+              </a>
+            ) : null}
+          </div>
+        </div>
+      </article>
+
+      {/* The app, after the answer: never in the way of the check itself. */}
+      <aside aria-labelledby="app-after" className="mt-6 flex flex-col gap-4 rounded-2xl px-1 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 id="app-after" className="font-bold">
+            {c.appTitle}
+          </h2>
+          <p className="mt-1 text-muted">{c.appBody}</p>
+        </div>
+        <DownloadButton compact className="shrink-0 !min-h-12 !bg-white !text-accent-ink ring-1 ring-line hover:!bg-accent-soft" />
+      </aside>
     </m.div>
   );
+}
+
+function Marked({ text, ranges }: { text: string; ranges: [number, number][] }) {
+  const out: ReactNode[] = [];
+  let at = 0;
+  ranges.forEach(([a, b], i) => {
+    if (a > at) out.push(<Fragment key={`t${i}`}>{text.slice(at, a)}</Fragment>);
+    out.push(
+      <mark key={`m${i}`} className="rounded bg-amber-soft px-0.5 font-semibold text-amber-ink underline decoration-amber decoration-2 underline-offset-4">
+        {text.slice(a, b)}
+      </mark>,
+    );
+    at = b;
+  });
+  if (at < text.length) out.push(<Fragment key="end">{text.slice(at)}</Fragment>);
+  return <>{out}</>;
 }
 
 function Spinner({ className = "" }: { className?: string }) {

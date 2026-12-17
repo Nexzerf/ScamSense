@@ -512,16 +512,24 @@
     "examples": "Try an example",
     "exampleItems": [
       {
+        "label": "Parcel on hold",
+        "text": "ไปรษณีย์ไทย: พัสดุของคุณตกค้างเนื่องจากที่อยู่ไม่ครบ กรุณาอัปเดตที่อยู่และชำระค่าจัดส่ง 25 บาท ที่ https://thpost-redelivery.top/th"
+      },
+      {
         "label": "“Account suspended” SMS",
         "text": "[ธนาคาร] บัญชีของท่านถูกระงับชั่วคราว กรุณายืนยันตัวตนภายใน 24 ชม. ที่ https://bit.ly/3kTbank มิฉะนั้นบัญชีจะถูกปิดถาวร"
       },
       {
-        "label": "A note from family",
-        "text": "แม่ วันนี้กลับบ้านช้านะ ไม่ต้องรอกินข้าว"
+        "label": "Online job",
+        "text": "รับสมัครงานพาร์ทไทม์ ทำผ่านมือถือ วันละ 1,500 บาท ไม่ต้องมีประสบการณ์ สนใจแอดไลน์ @job88"
       },
       {
         "label": "Fake bank link",
         "text": "https://ktb-secure-login.xyz/verify"
+      },
+      {
+        "label": "A note from family",
+        "text": "แม่ วันนี้กลับบ้านช้านะ ไม่ต้องรอกินข้าว"
       }
     ],
     "privacy": "Messages aren't stored · Never paste an OTP or a password",
@@ -597,7 +605,33 @@
           "a": "If you sent money, call the 1441 hotline at once to freeze the receiving account, then call your bank. If you typed a password after tapping a link, change it now. If you installed an app from a link, turn off the internet and contact your bank."
         }
       ]
-    }
+    },
+    "heroSub": "Check a scam SMS, link or phone number for free, with nothing to install",
+    "pasteLong": "Paste message",
+    "loading": "Checking with the rules and a Thai AI model…",
+    "verdict": {
+      "dangerous": "This message looks like a scam",
+      "suspicious": "It has some things scammers often use",
+      "safe": "No dangerous words or patterns were found"
+    },
+    "scoreLabel": "Risk score",
+    "scoreNote": "A score from the rules and the AI, not a probability · 30+ suspicious · 60+ dangerous",
+    "why": "Why this result",
+    "doNow": "What to do now",
+    "marked": "What the system found in your message",
+    "markedNote": "Only words and links the system matched exactly are highlighted",
+    "appTitle": "Let the phone warn you before you transfer",
+    "appBody": "The OnTumMai Android app listens to suspicious calls, checks SMS, and shows a warning when a banking app opens. Free, no ads.",
+    "limits": {
+      "title": "What it cannot do",
+      "items": [
+        "It checks only the text you paste; it does not see images, audio or the website behind a link",
+        "On 235 real Thai scam SMS it warned on 214 (91%), and it still flags 23 of 193 normal messages (12%)",
+        "“No danger signs found” is not a guarantee. If a message asks for money or details, check with the sender yourself",
+        "The text is checked on a server and not stored. Do not paste OTP codes or passwords"
+      ]
+    },
+    "related": "Read more"
   },
   "articles": {
     "meta": {

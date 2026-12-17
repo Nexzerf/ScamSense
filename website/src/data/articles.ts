@@ -271,14 +271,12 @@ const realSms: Article = {
       items: [
         "ผล **ปลอดภัย** ไม่ได้แปลว่าปลอดภัยแน่นอน ถ้าข้อความให้กดลิงก์ โทรกลับ หรือโอนเงิน ให้ตรวจกับต้นทางเองก่อน",
         "ผล **น่าสงสัย** หรือ **อันตราย** ให้หยุดก่อน อย่ากดลิงก์ และถามคนที่ไว้ใจ หรือโทร 1441",
-        "วิธีวัดและตัวเลขทุกเวอร์ชันเปิดให้ดูได้ใน[เอกสารผลทดสอบบน GitHub](https://github.com/Nexzerf/ScamSense/blob/88e9807f3825c590adb6101ad6cfacea5f85346c/docs/evaluation/REAL_SMS.md)",
       ],
     },
     { t: "cta", to: "check" },
   ],
   sources: [
     { title: "thai-sms-scam-spam-otp-dataset (ชุด SMS ภาษาไทยจริงที่ใช้ทดสอบ)", publisher: "GitHub", url: "https://github.com/0-Mini-Peak-1/thai-sms-scam-spam-otp-dataset" },
-    { title: "ความแม่นยำกับ SMS จริง (เอกสารผลทดสอบของโครงการ)", publisher: "GitHub: Nexzerf/ScamSense", url: "https://github.com/Nexzerf/ScamSense/blob/88e9807f3825c590adb6101ad6cfacea5f85346c/docs/evaluation/REAL_SMS.md" },
   ],
 };
 

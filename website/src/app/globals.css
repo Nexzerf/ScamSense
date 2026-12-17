@@ -51,6 +51,8 @@ p, li { text-wrap: pretty; }
   outline-offset: 3px;
   border-radius: 6px;
 }
+/* A field whose frame already shows focus (the check box: ring-2 on focus-within) needs no second outline. */
+.focus-frame:focus-visible { outline: none; }
 
 @layer components {
 .btn .btn-icon { transition: transform 250ms cubic-bezier(0.22, 1, 0.36, 1); }
