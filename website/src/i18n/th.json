@@ -29,7 +29,9 @@
     "close": "ปิดเมนู",
     "switchLang": "Switch to English",
     "check": "ตรวจข้อความ",
-    "articles": "บทความ"
+    "articles": "บทความ",
+    "about": "เกี่ยวกับแอป",
+    "versions": "ประวัติเวอร์ชัน"
   },
   "hero": {
     "eyebrow": "แอปกันมิจฉาชีพ เตือนก่อนโอนเงิน สำหรับผู้สูงอายุ",

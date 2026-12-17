@@ -61,3 +61,9 @@ export const IconCopy = (p: SVGProps<SVGSVGElement>) => (
 export const IconRestart = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9" /><path d="M4.5 4.5V9H9" /></Icon>
 );
+export const IconGlobe = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.3 2.4 3.5 5.2 3.5 8.5s-1.2 6.1-3.5 8.5c-2.3-2.4-3.5-5.2-3.5-8.5s1.2-6.1 3.5-8.5Z" /></Icon>
+);
+export const IconChevron = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="m6.5 9.5 5.5 5.5 5.5-5.5" /></Icon>
+);

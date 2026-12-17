@@ -1,6 +1,7 @@
 "use client";
 
 import type React from "react";
+import { RELEASE, sizeLabel } from "@/data/release";
 import { useI18n } from "@/i18n/I18nProvider";
 import { DownloadButton } from "./Download";
 import { QrCard } from "./QrCard";
@@ -11,8 +12,9 @@ import { Words } from "./Words";
 export function Hero() {
   const { t } = useI18n();
   return (
-    <section id="top" aria-labelledby="hero-title" className="px-3 pt-2 sm:px-6">
-      <div className="mx-auto grid max-w-[1200px] items-center gap-6 overflow-hidden rounded-[var(--radius-panel)] bg-white px-5 pb-8 pt-10 ring-1 ring-line sm:px-10 md:gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:px-14 lg:py-16">
+    <section id="top" aria-labelledby="hero-title" className="overflow-hidden bg-white">
+      {/* No card frame: the hero runs edge to edge in white, straight on from the navbar. */}
+      <div className="mx-auto grid max-w-[1200px] items-center gap-6 px-4 pb-10 pt-10 sm:px-6 md:gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:pb-20 lg:pt-16">
         {/* LCP content: not animated in, so it paints immediately. */}
         <div>
           {/* The eyebrow is part of the h1, so the heading carries the search phrase ("แอปกันมิจฉาชีพ…") as well as the slogan. */}
@@ -34,14 +36,15 @@ export function Hero() {
             ))}
           </ul>
 
-          <div style={{ "--d": "750ms" } as React.CSSProperties} className="enter mt-9 flex flex-wrap items-center gap-4">
-            <DownloadButton className="w-full !min-h-14 text-lg sm:w-auto" />
+          {/* Download and QR side by side (stacked only on 1024–1279 px, where the text column is narrow); the QR is for a phone held next to a computer. */}
+          <div style={{ "--d": "750ms" } as React.CSSProperties} className="enter mt-9 flex flex-col gap-4 md:flex-row md:items-center lg:flex-col lg:items-start xl:flex-row xl:items-center">
+            <DownloadButton compact className="w-full !min-h-14 shrink-0 px-8 text-lg md:w-auto" />
             <div className="hidden md:block">
               <QrCard />
             </div>
           </div>
           <p style={{ "--d": "850ms" } as React.CSSProperties} className="enter mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-            <span>{t.hero.notOnStore}</span>
+            <span>{[`v${RELEASE.version}`, sizeLabel].filter(Boolean).join(" · ")} · {t.hero.notOnStore}</span>
             <a href="#install" className="inline-flex min-h-12 items-center gap-1 font-semibold text-accent-ink underline decoration-2 underline-offset-4">
               {t.hero.howToInstall}
               <IconArrow className="size-4" />
