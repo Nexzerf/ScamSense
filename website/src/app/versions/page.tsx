@@ -1,3 +1,4 @@
+import { VersionsStructuredData } from "@/components/StructuredData";
 import type { Metadata } from "next";
 import th from "@/i18n/th.json";
 import { VersionsView } from "@/components/VersionsView";
@@ -22,5 +23,10 @@ export const metadata: Metadata = {
 };
 
 export default function VersionsPage() {
-  return <VersionsView />;
+  return (
+    <>
+      <VersionsStructuredData />
+      <VersionsView />
+    </>
+  );
 }

@@ -124,7 +124,7 @@
     ]
   },
   "demo": {
-    "kicker": "Try it",
+    "kicker": "Try the Android app",
     "title": "Tap through a warning",
     "sub": "Pick a situation, then tap the phone to move on. The words on screen are the app's own.",
     "label": "Simulation, no real data",

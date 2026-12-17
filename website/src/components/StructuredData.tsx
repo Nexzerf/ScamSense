@@ -1,5 +1,5 @@
 import th from "@/i18n/th.json";
-import { RELEASE, sizeLabel } from "@/data/release";
+import { RELEASE, VERSIONS, sizeLabel } from "@/data/release";
 import { SITE_URL } from "@/data/site";
 import { ARTICLES, type Article } from "@/data/articles";
 import { ADVISORS, DEVELOPERS } from "@/data/team";
@@ -39,6 +39,8 @@ export function StructuredData() {
       operatingSystem: `Android ${RELEASE.minAndroid}+`,
       applicationCategory: "SecurityApplication",
       softwareVersion: RELEASE.version,
+      releaseNotes: `${SITE_URL}/versions/`,
+      featureList: th.features.items.map((item) => item.title),
       datePublished: RELEASE.date,
       dateModified: RELEASE.date,
       downloadUrl: `${SITE_URL}${RELEASE.file}`,
@@ -102,7 +104,7 @@ export function CheckStructuredData() {
     },
     {
       "@type": "FAQPage",
-      "@id": `${url}#faq`,
+      "@id": `${url}#check-faq`,
       inLanguage: "th",
       about: { "@id": `${url}#checker` },
       mainEntity: th.check.faq.items.map((item) => ({
@@ -177,6 +179,46 @@ export function ArticleStructuredData({ a }: { a: Article }) {
         { "@type": "ListItem", position: 1, name: "โอนทำไม?", item: `${SITE_URL}/` },
         articlesCrumb,
         { "@type": "ListItem", position: 3, name: a.short, item: url },
+      ],
+    },
+  ];
+  return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld(graph) }} />;
+}
+
+export function VersionsStructuredData() {
+  const url = `${SITE_URL}/versions/`;
+  const graph = [
+    {
+      "@type": "CollectionPage",
+      "@id": url,
+      url,
+      name: th.versions.meta.title,
+      description: th.versions.meta.description,
+      inLanguage: "th",
+      isPartOf: { "@id": `${SITE_URL}/#website` },
+      about: { "@id": `${SITE_URL}/#app` },
+      mainEntity: {
+        "@type": "ItemList",
+        itemListElement: VERSIONS.map((release, index) => ({
+          "@type": "ListItem",
+          position: index + 1,
+          item: {
+            "@type": "SoftwareApplication",
+            name: `OnTumMai v${release.version}`,
+            softwareVersion: release.version,
+            datePublished: release.date,
+            operatingSystem: "Android",
+            downloadUrl: SITE_URL + release.file,
+            releaseNotes: release.notes.th.join("\n"),
+          },
+        })),
+      },
+    },
+    {
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "โอนทำไม?", item: `${SITE_URL}/` },
+        { "@type": "ListItem", position: 2, name: th.versions.kicker, item: url },
       ],
     },
   ];

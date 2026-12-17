@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+:root { --font-th: var(--plex-thai), var(--plex-latin); }
+
 @theme {
   --color-canvas: #f6f7f9;
   --color-ink: #1d1f24;

@@ -163,12 +163,11 @@ export function Demo() {
             {fmt(d.stepOf, { n: step + 1, total: s.steps.length })}: {s.steps[step]}
           </p>
           <Glow tone={tone} />
-          <div className="relative rounded-[3.2rem] bg-[#16181d] p-2.5 shadow-[0_50px_90px_-40px_rgb(29_31_36/0.7)] ring-1 ring-black/50">
-            {/* side buttons */}
-            <span aria-hidden="true" className="absolute -left-[3px] top-28 h-8 w-[3px] rounded-l bg-[#16181d]" />
-            <span aria-hidden="true" className="absolute -left-[3px] top-40 h-14 w-[3px] rounded-l bg-[#16181d]" />
-            <span aria-hidden="true" className="absolute -right-[3px] top-36 h-20 w-[3px] rounded-r bg-[#16181d]" />
-            <div className="relative h-[40rem] overflow-hidden rounded-[2.6rem] bg-canvas">
+          <div className="relative rounded-[2rem] bg-[#121419] p-[7px] shadow-[0_50px_90px_-40px_rgb(29_31_36/0.7)] ring-2 ring-[#535863]">
+            {/* Android volume rocker and power key */}
+            <span aria-hidden="true" className="absolute -right-[5px] top-28 h-20 w-[4px] rounded-r bg-[#535863]" />
+            <span aria-hidden="true" className="absolute -right-[5px] top-56 h-10 w-[4px] rounded-r bg-[#535863]" />
+            <div className="relative h-[40rem] overflow-hidden rounded-t-[1.65rem] bg-canvas">
               <AnimatePresence initial={false}>
                 <m.div
                   key={`${scenario}-${step}-${outcome ?? ""}`}
@@ -182,7 +181,14 @@ export function Demo() {
                   {screen}
                 </m.div>
               </AnimatePresence>
-              <span aria-hidden="true" className="pointer-events-none absolute bottom-2 left-1/2 z-20 h-[5px] w-28 -translate-x-1/2 rounded-full bg-[#9ca0a8]" />
+            </div>
+            {/* Decorative Android system navigation stays outside the interactive screen. */}
+            <div aria-hidden="true" className="flex h-9 items-center justify-evenly text-white/85">
+              <svg viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
+                <path d="M2 8 14 1v14Z" stroke="currentColor" strokeLinejoin="round" />
+              </svg>
+              <span className="size-3.5 rounded-full bg-current" />
+              <span className="size-3 rounded-[2px] bg-current" />
             </div>
           </div>
         </Reveal>
@@ -352,20 +358,14 @@ const tap = "transition-transform duration-150 active:scale-[0.97]";
 
 function StatusBar({ dark }: { dark?: boolean }) {
   return (
-    <div className={`relative z-10 flex h-11 shrink-0 items-center justify-between px-7 text-[0.78rem] font-semibold ${dark ? "text-white" : "text-ink"}`} aria-hidden="true">
+    <div aria-hidden="true" className={`relative z-10 flex h-9 shrink-0 items-center justify-between px-5 text-[0.75rem] font-semibold ${dark ? "text-white" : "text-ink"}`}>
       <span>14:05</span>
-      <span className="absolute left-1/2 top-2.5 h-[1.4rem] w-24 -translate-x-1/2 rounded-full bg-black" />
-      <span className="flex items-center gap-1.5">
-        <svg viewBox="0 0 18 12" className="h-2.5 w-4" fill="currentColor">
-          <rect x="0" y="8" width="3" height="4" rx="1" />
-          <rect x="5" y="5" width="3" height="7" rx="1" />
-          <rect x="10" y="2.5" width="3" height="9.5" rx="1" />
-          <rect x="15" y="0" width="3" height="12" rx="1" opacity=".35" />
-        </svg>
-        <svg viewBox="0 0 26 12" className="h-2.5 w-6" fill="none">
-          <rect x=".5" y=".5" width="22" height="11" rx="3.5" stroke="currentColor" opacity=".4" />
-          <rect x="2" y="2" width="15" height="8" rx="2" fill="currentColor" />
-          <rect x="24" y="4" width="1.8" height="4" rx=".9" fill="currentColor" opacity=".4" />
+      <span className="absolute left-1/2 size-3.5 -translate-x-1/2 rounded-full bg-black ring-1 ring-white/15" />
+      <span className="flex items-center gap-1">
+        <svg viewBox="0 0 44 16" className="h-3.5 w-10" fill="currentColor">
+          <path d="M0 5Q8 -1 16 5L8 15Z M18 15H31V2Z" />
+          <path d="M37 1h4v2h2v12h-8V3h2Z" opacity=".4" />
+          <path d="M35 6h8v9h-8Z" />
         </svg>
       </span>
     </div>
@@ -600,13 +600,13 @@ function BankHome({ onBank }: { onBank: () => void }) {
           <span className="block text-[0.75rem] leading-tight text-muted">{b.notifSub}</span>
         </span>
       </m.div>
-      <div className="grid grid-cols-2 gap-x-5 gap-y-6 px-9 pt-10">
+      <div className="grid grid-cols-2 gap-x-5 gap-y-6 px-4 pt-10 sm:px-9">
         {b.apps.map((name, i) => {
           const bank = i === 3;
           const tile = (
             <>
-              <span aria-hidden="true" className={`relative grid size-[4.75rem] place-items-center rounded-[1.35rem] text-white shadow-[0_10px_20px_-12px_rgb(29_31_36/0.6)] ${tiles[i].bg}`}>
-                {bank && <span className="anim-ring absolute -inset-1.5 rounded-[1.65rem] ring-4 ring-accent/45" />}
+              <span aria-hidden="true" className={`relative grid size-[4.75rem] place-items-center rounded-full text-white shadow-[0_10px_20px_-12px_rgb(29_31_36/0.6)] ${tiles[i].bg}`}>
+                {bank && <span className="anim-ring absolute -inset-1.5 rounded-full ring-4 ring-accent/45" />}
                 {tiles[i].icon}
               </span>
               <span className={`mt-2 text-sm ${bank ? "font-bold" : "text-muted"}`}>{name}</span>
@@ -624,9 +624,7 @@ function BankHome({ onBank }: { onBank: () => void }) {
         })}
       </div>
       <p className="mb-12 mt-auto flex items-center justify-center gap-2 font-semibold text-accent-ink">
-        <span aria-hidden="true" className="inline-block animate-bounce">
-          👆
-        </span>
+        <IconTap className="size-5 shrink-0 animate-bounce" />
         {b.hint}
       </p>
     </div>
@@ -980,6 +978,12 @@ function Svg({ children, ...p }: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
+const IconTap = (p: SVGProps<SVGSVGElement>) => (
+  <Svg {...p}>
+    <path d="M5 8a5 5 0 0 1 10 0" />
+    <path d="M8.5 15V8a1.5 1.5 0 0 1 3 0v4l5.8 1.3a3 3 0 0 1 2.3 3.4L19 21H9l-5-6a1.6 1.6 0 0 1 2.3-2.2Z" />
+  </Svg>
+);
 const IconBank = (p: SVGProps<SVGSVGElement>) => (
   <Svg {...p}>
     <path d="M3 10 12 4l9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" />

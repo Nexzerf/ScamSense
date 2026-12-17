@@ -44,7 +44,13 @@ OnTumMai ("why transfer?" in Thai) is a free, open-source (GNU GPL v3) Android a
 
 ## Articles (in Thai)
 
-${ARTICLES.map((a) => `- [${a.title}](${SITE_URL}/articles/${a.slug}/): ${a.description}`).join("\n")}
+${ARTICLES.map((a) => [
+  `### [${a.title}](${SITE_URL}/articles/${a.slug}/)`,
+  `ปรับปรุงเมื่อ ${a.modified}`,
+  a.description,
+  "แหล่งอ้างอิง",
+  list(a.sources.map((source) => `[${source.title}](${source.url}) — ${source.publisher}`)),
+].join("\n\n")).join("\n\n")}
 
 ## Features
 
@@ -80,6 +86,16 @@ ${qa(en.check.faq.items)}
 ## สรุปภาษาไทย
 
 ${th.meta.description}
+
+[วิธีติดตั้ง](${SITE_URL}/#install) · [ข้อจำกัด](${SITE_URL}/#requirements) · [ตรวจข้อความ](${SITE_URL}/check/)
+
+${list(th.req.limits)}
+
+## คำถามเกี่ยวกับแอป
+
+${qa(th.faq.items)}
+
+## คำถามเกี่ยวกับการตรวจข้อความ
 
 ${qa(th.check.faq.items)}
 `;

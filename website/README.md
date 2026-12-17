@@ -58,3 +58,22 @@ that version.
 
 Design rules kept in code: 18px root (body never below 18px), tap targets ≥ 48px,
 amber `#F5A524` only on scam-alert UI, all motion off under `prefers-reduced-motion`.
+
+## Search and answer engine checks
+
+Every `npm run build` runs `scripts/check-seo.mjs` after static export and CSP generation.
+Run `node scripts/check-seo.mjs` to check an existing export. The checks target
+Next.js's generated HTML format. Recheck the tag matchers after Next.js upgrades.
+
+- Give each public page a unique title, description and one descriptive H1.
+  Keep its canonical URL, Open Graph URL, sitemap, structured data and
+  `llms.txt` entry consistent. Link to it from a relevant page.
+- Put the direct answer, scope and limitations in visible HTML. Attribute
+  claims to named sources. For test results, state the sample size, model
+  version and false positives. Update article dates when content changes.
+- Keep the Thai static page as canonical while English is a client-side
+  preference. Add reciprocal hreflang links only with separate crawlable
+  translations.
+- Check the rendered page with JavaScript off. Verify article citations
+  and JSON-LD against the visible facts. After an approved deployment,
+  use Search Console URL Inspection to confirm the indexed canonical URL.
