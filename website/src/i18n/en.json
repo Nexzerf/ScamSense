@@ -331,7 +331,7 @@
       },
       {
         "label": "Free space",
-        "value": "App {size}; AI message check adds ~164 MB and in-call listening ~135 MB (both optional)"
+        "value": "App {size}; AI message check adds ~157 MB and in-call listening ~135 MB (both optional)"
       },
       {
         "label": "Internet",
@@ -350,7 +350,7 @@
     "limits": [
       "Android only — no iPhone version yet",
       "Cannot block a bank transfer itself, only show a warning on top",
-      "It can miss things: on 235 real Thai scam SMS it warned on 189 (80%) with AI on, and it still flags 26 of 193 normal messages (13%)",
+      "It can miss things: on 235 real Thai scam SMS it warned on 214 (91%) with AI on, and it still flags 23 of 193 normal messages (12%)",
       "The app and its voice are Thai only",
       "Browsers inside other apps, such as LINE's, skip the link check",
       "A research prototype, still being developed"
@@ -557,8 +557,8 @@
     "how": {
       "title": "How it checks",
       "items": [
-        "Words, scam patterns, links and numbers, the same checks as app v1.46",
-        "A Thai AI model (version 6) trained to spot scam SMS also takes a look",
+        "Words, scam patterns, links and numbers, the same checks as app v1.47",
+        "A Thai AI model (version 7) trained to spot scam SMS also takes a look",
         "It's advice, not a verdict. If unsure, call your bank or 1441"
       ]
     },
