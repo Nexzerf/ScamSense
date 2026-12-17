@@ -77,16 +77,16 @@ export function Navbar({ onHome = true, current }: { onHome?: boolean; current?:
   }, []);
 
   const base = onHome ? "" : "/";
+  // The bar keeps the three things people come for; every section is still in the menu (☰).
   const links = [
+    [`${base}#demo`, t.nav.demo],
     ["/check/", t.nav.check],
     ["/articles/", t.nav.articles],
-    [`${base}#demo`, t.nav.demo],
-    [`${base}#features`, t.nav.features],
-    [`${base}#connect`, t.nav.connect],
+    [`${base}#features`, t.nav.features, "menu-only"],
+    [`${base}#connect`, t.nav.connect, "menu-only"],
     [`${base}#requirements`, t.nav.requirements, "menu-only"],
-    [`${base}#team`, t.nav.team],
+    [`${base}#team`, t.nav.team, "menu-only"],
   ] as const;
-  // Seven links do not fit the desktop bar next to the logo: phone specs stay in the menu only.
   const barLinks = links.filter((l) => l.length === 2);
 
   return (
@@ -95,7 +95,7 @@ export function Navbar({ onHome = true, current }: { onHome?: boolean; current?:
         {t.nav.skip}
       </a>
       <nav className="mx-auto flex h-[4.5rem] max-w-[1200px] items-center gap-4 px-4 sm:px-6">
-        <a href={onHome ? "#top" : "/"} className="mr-auto rounded-xl">
+        <a href={onHome ? "#top" : "/"} className="mr-auto shrink-0 rounded-xl">
           <Logo />
         </a>
         <ul className="hidden items-center gap-1 xl:flex">
@@ -123,7 +123,7 @@ export function Navbar({ onHome = true, current }: { onHome?: boolean; current?:
         <DownloadButton compact className="hidden !min-h-11 !px-5 text-[0.95rem] sm:inline-flex" />
         <button
           type="button"
-          className="grid size-12 place-items-center rounded-full ring-1 ring-line xl:hidden"
+          className="grid size-12 shrink-0 place-items-center rounded-full ring-1 ring-line"
           aria-expanded={open}
           aria-controls="mobile-menu"
           aria-label={open ? t.nav.close : t.nav.menu}
@@ -134,8 +134,8 @@ export function Navbar({ onHome = true, current }: { onHome?: boolean; current?:
       </nav>
       <m.div aria-hidden="true" style={{ scaleX: progress }} className="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-accent" />
       {open && (
-        <div id="mobile-menu" className="border-t border-line bg-canvas px-4 pb-6 pt-2 xl:hidden">
-          <ul className="grid">
+        <div id="mobile-menu" className="border-t border-line bg-canvas px-4 pb-6 pt-2 sm:px-6">
+          <ul className="mx-auto grid max-w-[1200px] sm:grid-cols-2 sm:gap-x-10 xl:grid-cols-4">
             {links.map(([href, label]) => (
               <li key={href}>
                 <a href={href} onClick={() => setOpen(false)} className="flex min-h-14 items-center border-b border-line text-lg">
@@ -144,7 +144,7 @@ export function Navbar({ onHome = true, current }: { onHome?: boolean; current?:
               </li>
             ))}
           </ul>
-          <DownloadButton className="mt-5 w-full" />
+          <DownloadButton className="mt-5 w-full sm:hidden" />
         </div>
       )}
     </header>
