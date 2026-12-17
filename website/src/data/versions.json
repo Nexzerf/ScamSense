@@ -1,5 +1,24 @@
 [
   {
+    "version": "1.47.0",
+    "date": "2026-12-17",
+    "file": "/downloads/ontummai-v1.47.0.apk",
+    "bytes": 22694965,
+    "sha256": "71ca4e9346ab64b5e265432b0631368df56026f8bd2be77a002b607af5871a60",
+    "notes": {
+      "th": [
+        "AI ตรวจข้อความรุ่น 7 (157 MB) ฝึกเพิ่มด้วยพาดหัวข่าวปลอมและบทสนทนาโทรศัพท์หลอกลวง ทดสอบกับ SMS หลอกลวงจริง 235 ข้อความ เตือนได้ 214 ข้อความ (v1.46: 189)",
+        "เตือนผิดน้อยลง: ข้อความปกติ 23 จาก 193 ข้อความ (v1.46: 26) และ SMS รหัส OTP 5 จาก 165 ข้อความ (v1.46: 8) เมื่อ AI มั่นใจมากว่าเป็นข้อความทั่วไป จุดเล็ก ๆ ที่กฎพบจะไม่ขึ้นเป็นคำเตือน",
+        "เครื่องที่ติดตั้ง AI รุ่น 6 ไว้แล้ว ใช้รุ่นเดิมต่อได้ และกดอัปเดตเป็นรุ่น 7 ได้ในหน้าตั้งค่า"
+      ],
+      "en": [
+        "AI message model version 7 (157 MB), trained with more data: fake-news headlines and scam phone conversations. On 235 real scam SMS it warns on 214 (v1.46: 189)",
+        "Fewer false alarms: 23 of 193 normal messages (v1.46: 26) and 5 of 165 OTP SMS (v1.46: 8). When the AI is very sure a message is ordinary, small things the rules notice no longer become a warning",
+        "Phones that already have AI version 6 keep using it and can download version 7 from Settings"
+      ]
+    }
+  },
+  {
     "version": "1.46.0",
     "date": "2026-12-12",
     "file": "/downloads/ontummai-v1.46.0.apk",
