@@ -18,7 +18,7 @@ Auto-deploy is off so website commits don't rebuild it: after changing `check-ap
 from the Render dashboard (Manual Deploy). The same Dockerfile also runs as a Hugging Face Docker Space.
 
 The server behind <https://ontummai.pncs.space/check/>. Paste a message there and it is checked
-here by the same engine as the Android app v1.43.1: the app's rules (keywords, known scam
+here by the same engine as the Android app v1.46.0: the app's rules (keywords, known scam
 patterns, links, phone numbers) together with its AI message model (message-ai-v6).
 
 ```
@@ -33,7 +33,7 @@ The result is advice, not a guarantee. If in doubt, call the bank on the number 
 card, or 1441 (Thai anti-online-scam hotline).
 
 Source: `check-api/` in <https://github.com/nexzerf/scamsense>, built from the engine at commit
-`eff3608` (app v1.43.1). Code licence: GPL-3.0.
+`c79e39a` (app v1.46.0). Code licence: GPL-3.0.
 
 The AI model (message-ai-v6) is fine-tuned from WangchanBERTa. Its licence is CC BY-SA 4.0,
 for education and non-commercial research only, because of its training data; one data set
