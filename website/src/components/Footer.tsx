@@ -12,10 +12,10 @@ export function Footer({ install = true }: { install?: boolean }) {
   const { t, lang } = useI18n();
   const f = t.footer;
   return (
-    <footer className="px-3 pb-6 pt-20 sm:px-6 md:pt-28">
+    <footer className="px-3 pb-6 pt-14 sm:px-6 md:pt-28">
       {/* Final CTA + install guide */}
       {install && (
-      <section id="install" aria-labelledby="install-title" className="mx-auto max-w-[1200px] rounded-[var(--radius-panel)] bg-white px-5 py-14 ring-1 ring-line sm:px-10 md:py-16 lg:px-14">
+      <section id="install" aria-labelledby="install-title" className="mx-auto max-w-[1200px] rounded-[var(--radius-panel)] bg-white px-5 py-12 ring-1 ring-line sm:px-10 md:py-16 lg:px-14">
         <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
           <Reveal>
             <h2 id="install-title" className="text-[1.75rem] font-bold sm:text-4xl">

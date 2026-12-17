@@ -40,7 +40,6 @@ OnTumMai ("why transfer?" in Thai) is a free, open-source (GNU GPL v3) Android a
 - [Articles](${SITE_URL}/articles/): Thai-language articles with sources (บทความ)
 - [Versions](${SITE_URL}/versions/): every release, with SHA-256 checksums and what changed
 - [Download APK](${SITE_URL}${RELEASE.file}): version ${RELEASE.version}, SHA-256 ${RELEASE.sha256}
-- [Source code](https://github.com/Nexzerf/ScamSense)
 
 ## Articles (in Thai)
 

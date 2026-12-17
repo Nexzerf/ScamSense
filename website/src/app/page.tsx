@@ -1,11 +1,9 @@
 import { Navbar } from "@/components/Navbar";
 import { Hero } from "@/components/Hero";
-import { Audience } from "@/components/Audience";
-import { Features } from "@/components/Features";
 import { Demo } from "@/components/Demo";
+import { Situations } from "@/components/Situations";
 import { Connect } from "@/components/Connect";
-import { Requirements } from "@/components/Requirements";
-import { Privacy } from "@/components/Privacy";
+import { Results } from "@/components/Results";
 import { Faq } from "@/components/Faq";
 import { Team } from "@/components/Team";
 import { Footer } from "@/components/Footer";
@@ -19,15 +17,14 @@ export default function Page() {
       <StructuredData />
       <Navbar />
       <main id="main">
+        {/* The best proof first: the demo right after the hero, then the situations it covers. */}
         <Hero />
-        <Audience />
-        <Features />
         <Demo />
+        <Situations />
         <Connect />
-        <Requirements />
-        <Privacy />
-        <Faq />
+        <Results />
         <Team />
+        <Faq className="mx-auto max-w-[1200px] px-4 sm:px-6" />
       </main>
       <Footer />
     </>
