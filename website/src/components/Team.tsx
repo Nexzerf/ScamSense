@@ -2,10 +2,11 @@
 
 import { ADVISORS, DEVELOPERS, MAJOR, type Person } from "@/data/team";
 import { useI18n } from "@/i18n/I18nProvider";
-import { Reveal, SectionHead } from "./Reveal";
+import { Reveal } from "./Reveal";
 import { IconArrow } from "./Icons";
 import { Words } from "./Words";
 
+/** The project and the people behind it, as plain text: who made it, where, and where the code is. */
 export function Team() {
   const { t, lang } = useI18n();
   const other = lang === "th" ? "en" : "th";
@@ -23,46 +24,58 @@ export function Team() {
           <Words text={p[lang]} />
         )}
       </span>
-      <span lang={other} className="mt-1 block text-muted">
+      <span lang={other} className="mt-0.5 block text-muted">
         <Words text={p[other]} />
       </span>
     </>
   );
 
   return (
-    <section id="team" aria-labelledby="team-title" className="px-3 sm:px-6">
-      <div className="mx-auto max-w-[1200px] rounded-[var(--radius-panel)] bg-white px-5 py-16 ring-1 ring-line sm:px-10 md:py-20 lg:px-14">
-        <SectionHead id="team-title" kicker={t.team.kicker} title={t.team.title} sub={t.team.org} />
-        <div className="grid gap-10">
-          <Reveal>
+    <section id="team" aria-labelledby="team-title" className="mx-auto max-w-[1200px] scroll-mt-24 px-4 py-14 sm:px-6 md:py-28">
+      <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr] lg:gap-20">
+        <Reveal>
+          <h2 id="team-title" className="text-[2rem] font-bold sm:text-5xl">
+            {t.about.title}
+          </h2>
+          <p className="mt-5 text-lg text-muted">{t.about.body}</p>
+          <a
+            href="https://github.com/Nexzerf/ScamSense"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-4 inline-flex min-h-12 items-center gap-2 font-semibold text-accent-ink underline decoration-2 underline-offset-4"
+          >
+            {t.about.code}
+            <IconArrow className="size-4 -rotate-45" />
+          </a>
+        </Reveal>
+
+        <Reveal i={1} className="grid gap-10">
+          <div>
             <h3 className="text-sm font-semibold text-muted">{t.team.devs}</h3>
-            <p className="mt-2">
-              <span lang={lang} className="block font-semibold">
+            <p className="mt-1">
+              <span lang={lang} className="font-semibold">
                 <Words text={MAJOR[lang]} />
               </span>
-              <span lang={other} className="block text-muted">
-                <Words text={MAJOR[other]} />
-              </span>
             </p>
-            <ul className="mt-4 grid gap-3 sm:grid-cols-3">
+            <ul className="mt-4 divide-y divide-line border-y border-line">
               {DEVELOPERS.map((p) => (
-                <li key={p.en} className="lift rounded-2xl bg-canvas p-5">
+                <li key={p.en} className="py-4">
                   <Name p={p} />
                 </li>
               ))}
             </ul>
-          </Reveal>
-          <Reveal i={1}>
+          </div>
+          <div>
             <h3 className="text-sm font-semibold text-muted">{t.team.advisors}</h3>
-            <ul className="mt-4 grid gap-3 md:grid-cols-2">
+            <ul className="mt-4 divide-y divide-line border-y border-line">
               {ADVISORS.map((p) => (
-                <li key={p.en} className="rounded-2xl p-5 ring-1 ring-line">
+                <li key={p.en} className="py-4">
                   <Name p={p} />
                 </li>
               ))}
             </ul>
-          </Reveal>
-        </div>
+          </div>
+        </Reveal>
       </div>
     </section>
   );

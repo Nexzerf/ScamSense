@@ -80,8 +80,8 @@ export function Navbar({ onHome = true, current }: { onHome?: boolean; current?:
   const links = [
     ["/check/", t.nav.check],
     ["/articles/", t.nav.articles],
-    [`${base}#features`, t.nav.features],
     [`${base}#demo`, t.nav.demo],
+    [`${base}#features`, t.nav.features],
     [`${base}#connect`, t.nav.connect],
     [`${base}#requirements`, t.nav.requirements, "menu-only"],
     [`${base}#team`, t.nav.team],

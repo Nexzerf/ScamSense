@@ -5,7 +5,7 @@ import { useI18n } from "@/i18n/I18nProvider";
 import { DownloadButton } from "./Download";
 import { QrCard } from "./QrCard";
 import { Grandma } from "./Grandma";
-import { IconArrow, IconCheck } from "./Icons";
+import { IconArrow } from "./Icons";
 import { Words } from "./Words";
 
 export function Hero() {
@@ -28,9 +28,7 @@ export function Hero() {
           <ul className="mt-7 grid gap-3 text-lg">
             {t.hero.lines.map((line, i) => (
               <li key={line} className="enter flex gap-3" style={{ "--d": `${450 + i * 90}ms` } as React.CSSProperties}>
-                <span className="mt-1 grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-ink">
-                  <IconCheck className="size-[1.1rem]" strokeWidth={2.4} />
-                </span>
+                <span aria-hidden="true" className="mt-[0.8em] h-0.5 w-5 shrink-0 rounded-full bg-accent" />
                 <span>{line}</span>
               </li>
             ))}

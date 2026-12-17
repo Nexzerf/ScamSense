@@ -16,10 +16,10 @@
   },
   "nav": {
     "skip": "Skip to content",
-    "features": "Features",
+    "features": "What it does",
     "demo": "Demo",
     "connect": "How to connect",
-    "requirements": "Requirements",
+    "requirements": "Test results & privacy",
     "team": "Team",
     "download": "Download APK",
     "menu": "Menu",
@@ -629,5 +629,77 @@
       "button": "Download the app"
     },
     "more": "More articles"
+  },
+  "situations": {
+    "title": "This is how scammers usually come",
+    "sub": "Three common situations, and what OnTumMai does at each moment",
+    "scamLabel": "The scammer says",
+    "appLabel": "What OnTumMai does",
+    "items": [
+      {
+        "when": "During a call",
+        "scam": "This is the police. Your account is linked to a case. Give us the OTP code so we can check.",
+        "app": [
+          "Listens to the call (if you turn it on) for words scammers use, such as asking for an OTP",
+          "Hangs up at once when the risk is very high (if turned on)",
+          "Texts the family members you chose"
+        ]
+      },
+      {
+        "when": "After the call",
+        "scam": "Move your money to a safe account first. An officer will transfer it back.",
+        "app": [
+          "If a banking app is opened after a call with an unknown number, a “Stop before you transfer!” screen covers it",
+          "A big button calls family or the 1441 hotline right away"
+        ]
+      },
+      {
+        "when": "When a message arrives",
+        "scam": "Your account has been suspended. Verify your identity at this link.",
+        "app": [
+          "Checks SMS, LINE, links and phone numbers on the phone, with rules and a Thai AI model",
+          "Explains in plain Thai why it is dangerous"
+        ]
+      }
+    ],
+    "easeTitle": "Made for older adults to use on their own",
+    "ease": [
+      "Large text in 3 sizes",
+      "Reads results aloud in Thai, and you can speak a message to check",
+      "Family sets it up once"
+    ]
+  },
+  "family": {
+    "smsLabel": "An example SMS the family receives",
+    "smsFrom": "Message from Mum’s phone"
+  },
+  "results": {
+    "title": "Tested on real messages, with its misses shown plainly",
+    "stats": [
+      {
+        "n": "214",
+        "of": "/235",
+        "label": "real scam SMS it warned on (91%)"
+      },
+      {
+        "n": "23",
+        "of": "/193",
+        "label": "normal messages it still flags (12%)"
+      },
+      {
+        "n": "On the phone",
+        "of": "",
+        "label": "everything is checked on the phone; no message or conversation is sent out"
+      }
+    ],
+    "note": "Measured on real Thai SMS not used to tune the system, app v1.47 with AI on",
+    "method": "How it was tested, and the numbers for every version (Thai)",
+    "permsMore": "Permissions the app asks for, and why",
+    "specsMore": "Phones it works on"
+  },
+  "about": {
+    "title": "A student project at CAMT, Chiang Mai University",
+    "body": "OnTumMai is free software (GNU GPL v3): free to use, no ads, and its code is open for anyone to check.",
+    "code": "See the code on GitHub"
   }
 }

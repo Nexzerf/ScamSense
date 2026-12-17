@@ -3,7 +3,7 @@
 import { AnimatePresence, m } from "framer-motion";
 import { useEffect, useState, type ReactNode, type SVGProps } from "react";
 import { fmt, useI18n } from "@/i18n/I18nProvider";
-import { Reveal, SectionHead } from "./Reveal";
+import { Reveal } from "./Reveal";
 import { IconCheck, IconMessageSearch, IconPhone, IconRestart, IconShieldPause } from "./Icons";
 
 type Scenario = "call" | "bank" | "sms";
@@ -121,11 +121,17 @@ export function Demo() {
   }
 
   return (
-    <section id="demo" aria-labelledby="demo-title" className="px-3 sm:px-6">
-      <div className="mx-auto grid max-w-[1200px] grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-10 overflow-hidden rounded-[var(--radius-panel)] bg-white px-5 py-16 ring-1 ring-line sm:px-10 md:py-20 lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[auto_1fr] lg:px-14">
+    <section id="demo" aria-labelledby="demo-title" className="mt-4 scroll-mt-24 px-3 sm:px-6">
+      <div className="mx-auto grid max-w-[1200px] grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-10 overflow-hidden rounded-[var(--radius-panel)] bg-white px-5 py-12 ring-1 ring-line sm:px-10 md:py-20 lg:grid-cols-[minmax(0,1fr)_auto] lg:grid-rows-[auto_1fr] lg:px-14">
         {/* Heading + scenario picker */}
         <div>
-          <SectionHead id="demo-title" kicker={d.kicker} title={d.title} sub={d.sub} />
+          <Reveal className="mb-8 max-w-2xl md:mb-12">
+            <p className="text-sm font-semibold text-muted">{d.kicker}</p>
+            <h2 id="demo-title" className="mt-2 text-[2rem] font-bold sm:text-5xl">
+              {d.title}
+            </h2>
+            <p className="mt-4 text-lg text-muted">{d.sub}</p>
+          </Reveal>
           <Reveal>
             <p className="mb-3 text-sm font-semibold text-muted">{d.pick}</p>
             <div role="group" aria-label={d.pick} className="grid grid-cols-3 gap-1.5 rounded-[1.4rem] bg-canvas p-1.5 ring-1 ring-line">
