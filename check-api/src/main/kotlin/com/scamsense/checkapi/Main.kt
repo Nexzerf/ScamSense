@@ -40,6 +40,8 @@ import java.util.concurrent.TimeUnit
  * POST /check/message  {"text": "..."}                    a message; each link in it also checked as in /check/url
  * POST /check/url      {"url": "...", "inspect": false}   one link: structure, threat lists (see URL-CHECK.md)
  * POST /check/phone    {"text": "..."}                    a phone number
+ * POST /check/auto     {"text": "..."}                    one box: a lone link, a lone number, or a message whose
+ *                                                          links and numbers are each checked too (the website uses this)
  * GET  /health         {"ok": true, "model": "ready" | "missing", "feeds": ...}
  */
 
@@ -105,7 +107,7 @@ class CheckApi(model: MessageModel?, private val feeds: FeedStore, private val l
             put("feeds", feeds.coverage())
             put("about", "Checker for https://ontummai.pncs.space/check/. POST /check/message, /check/url, /check/phone (and /check)")
         })
-        val route = when (path) { "/check", "/check/message", "/check/url", "/check/phone" -> path; else -> return Response(404, error("not_found")) }
+        val route = when (path) { "/check", "/check/message", "/check/url", "/check/phone", "/check/auto" -> path; else -> return Response(404, error("not_found")) }
         if (method != "POST") return Response(405, error("method"))
         if (!limiter.allowed(ip)) return Response(429, error("rate_limited"))
         if (body.size > MAX_BODY_BYTES) return Response(413, error("too_long"))
@@ -114,6 +116,7 @@ class CheckApi(model: MessageModel?, private val feeds: FeedStore, private val l
             "/check/url" -> checkUrl(obj)
             "/check/phone" -> text(obj)?.let { analyze(CheckType.PHONE, it, links = false) } ?: Response(400, error("bad_request"))
             "/check/message" -> text(obj)?.let { analyze(CheckType.MESSAGE, it, links = true) } ?: Response(400, error("bad_request"))
+            "/check/auto" -> text(obj)?.let(::auto) ?: Response(400, error("bad_request"))
             else -> text(obj)?.let { analyze(detectType(it), it, links = false) } ?: Response(400, error("bad_request"))
         }
     }
@@ -127,6 +130,40 @@ class CheckApi(model: MessageModel?, private val feeds: FeedStore, private val l
             is LinkInput.Refused -> Response(422, buildJsonObject { put("error", "invalid_url"); put("reason", p.code) })
             is LinkInput.Ok -> Response(200, urls.check(p.link, inspect).toJson(URL_ENGINE))
         }
+    }
+
+    /**
+     * One box, sorted out here: a lone link gets the link check, a lone number the number check,
+     * anything else the message check, which also checks every link and every number inside it on
+     * its own. Answer: {"kind": "link" | "phone" | "message", and "link" or "result"}.
+     */
+    private fun auto(input: String): Response {
+        val t = input.trim()
+        if (t.isNotEmpty() && t.none { it.isWhitespace() } && UrlAnalyzer.extract(t).size == 1) {
+            (UrlInput.parse(t) as? LinkInput.Ok)?.let { ok ->
+                return Response(200, buildJsonObject { put("kind", "link"); put("link", urls.check(ok.link).toJson(URL_ENGINE)) })
+            }
+        }
+        val type = if (detectType(t) == CheckType.PHONE) CheckType.PHONE else CheckType.MESSAGE
+        val r = analyze(type, input, links = type == CheckType.MESSAGE)
+        if (r.status != 200) return r
+        var result = r.body!!.jsonObject
+        if (type == CheckType.MESSAGE) {
+            // Each number in the message on its own (rules only, no model): known scam lists, foreign
+            // or premium numbers. The message verdict above already counts them once.
+            val phones = PhoneAnalyzer.extract(input).take(10).mapNotNull { p ->
+                (analyzer.analyze(CheckType.PHONE, p.display) as? AnalysisOutcome.Success)?.result?.let { pr ->
+                    buildJsonObject {
+                        put("number", p.display)
+                        put("level", pr.level.name.lowercase())
+                        put("summary", pr.summary)
+                        putJsonArray("reasons") { pr.signals.filter { it.weight != 0 }.sortedByDescending { it.weight }.take(3).forEach { add(JsonPrimitive(it.title)) } }
+                    }
+                }
+            }
+            result = JsonObject(result + ("phoneChecks" to buildJsonArray { phones.forEach { add(it) } }))
+        }
+        return Response(200, buildJsonObject { put("kind", if (type == CheckType.PHONE) "phone" else "message"); put("result", result) })
     }
 
     private fun analyze(type: CheckType, input: String, links: Boolean): Response {

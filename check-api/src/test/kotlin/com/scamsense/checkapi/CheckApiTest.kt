@@ -77,4 +77,17 @@ class CheckApiTest {
         assertEquals("completed", o["checks"]!!.jsonObject["structure"]!!.jsonPrimitive.content)
         assertTrue(Json.encodeToString(kotlinx.serialization.json.JsonElement.serializer(), o).contains("engineVersion"))
     }
+
+    @Test fun oneBoxSortsItOut() {
+        assertEquals("link", obj(post("/check/auto", """{"text":"  https://bit.ly/3AbCd "}"""))["kind"]!!.jsonPrimitive.content)
+        assertEquals("phone", obj(post("/check/auto", """{"text":"02-123-4567"}"""))["kind"]!!.jsonPrimitive.content)
+        // A message with a link and a number: the message, each link and each number.
+        val m = obj(post("/check/auto", """{"text":"ด่วน บัญชีถูกระงับ ยืนยันที่ https://bit.ly/3AbCd หรือโทร 02-123-4567 และ www.scb.co.th"}"""))
+        assertEquals("message", m["kind"]!!.jsonPrimitive.content)
+        val r = m["result"]!!.jsonObject
+        assertEquals(2, r["links"]!!.jsonArray.size)
+        assertEquals(1, r["phoneChecks"]!!.jsonArray.size)
+        // A bare word is not a link. (A lone "1.500" is read as a number, as the original /check reads it.)
+        assertEquals("message", obj(post("/check/auto", """{"text":"สวัสดี"}"""))["kind"]!!.jsonPrimitive.content)
+    }
 }

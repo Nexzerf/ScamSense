@@ -8,7 +8,7 @@ import { fmt, useI18n } from "@/i18n/I18nProvider";
 import { DownloadButton } from "./Download";
 import { Faq } from "./Faq";
 import { Footer } from "./Footer";
-import { IconArrow, IconClose, IconCopy, IconInfo, IconLink, IconLock, IconMessageSearch, IconPhone, IconRestart, IconShieldAlert, IconShieldCheck } from "./Icons";
+import { IconArrow, IconClose, IconCopy, IconInfo, IconLink, IconLock, IconPhone, IconRestart, IconShieldAlert, IconShieldCheck } from "./Icons";
 import { Navbar } from "./Navbar";
 import { PageMeta } from "./PageMeta";
 import { Reveal } from "./Reveal";
@@ -35,7 +35,7 @@ type Result = {
   advice: string[];
   ai: { used: boolean; probability: number | null };
 };
-/** The answer of POST /check/url (check-api/URL-CHECK.md). No score: it is not calibrated. */
+/** A link's own check (POST /check/url, also inside a message's answer). No score: it is not calibrated. */
 type LinkVerdict = "dangerous" | "suspicious" | "no_known_risk" | "unknown";
 type Evidence = { source: string; kind: "risk" | "info"; code: string; title: string; detail: string };
 type LinkResult = {
@@ -48,36 +48,33 @@ type LinkResult = {
   advice: string[];
   feeds: { name: string; state: string; snapshot: string | null }[];
 };
-type Mode = "message" | "link" | "phone";
-const MODES: Mode[] = ["message", "link", "phone"];
-const ENDPOINT: Record<Mode, string> = { message: "/check/message", link: "/check/url", phone: "/check/phone" };
+type PhoneCheck = { number: string; level: Level; summary: string; reasons: string[] };
+/** POST /check/auto: the server sorts out what was pasted. A message also carries each link and number on its own. */
+type Auto =
+  | { kind: "link"; link: LinkResult }
+  | { kind: "phone" | "message"; result: Result & { links?: LinkResult[]; phoneChecks?: PhoneCheck[] } };
 type State =
   | { k: "idle" }
   | { k: "checking"; slow: boolean }
-  | { k: "done"; mode: "message" | "phone"; r: Result; input: string }
-  | { k: "done"; mode: "link"; r: LinkResult; input: string }
-  | { k: "error"; msg: "network" | "rate" | "busy" | "empty" | "badLink"; serverMsg?: string; reason?: string };
-
-/** One link alone ("https://…", "bit.ly/x"), or one phone number: offered a better mode, never switched silently. */
-const LONE_LINK = /^(https?:\/\/)?[^\s/@]+\.[a-z\u0E00-\u0E7F]{2,}([/?#]\S*)?$/i;
-const LONE_PHONE = /^\+?[\d\s\-().#]{3,20}$/;
+  | { k: "done"; r: Auto; input: string }
+  | { k: "error"; msg: "network" | "rate" | "busy" | "empty"; serverMsg?: string };
 
 class Retry extends Error {}
 
 /** One check. Throws Retry while the server is still waking up (no answer, or the host's own 5xx page). */
-async function postCheck(path: string, payload: object, signal: AbortSignal): Promise<{ ok: true; r: unknown } | { ok: false; code: string; message?: string; reason?: string }> {
+async function postCheck(text: string, signal: AbortSignal): Promise<{ ok: true; r: Auto } | { ok: false; code: string; message?: string }> {
   let res: Response;
   try {
     // text/plain keeps this a "simple" request: no CORS preflight round trip.
-    res = await fetch(`${API}${path}`, { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify(payload), signal });
+    res = await fetch(`${API}/check/auto`, { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify({ text }), signal });
   } catch (e) {
     if (signal.aborted) throw e;
     throw new Retry();
   }
   const body = await res.json().catch(() => null);
   if (!body) throw new Retry(); // not our server answering yet
-  if (res.ok) return { ok: true, r: body };
-  return { ok: false, code: String(body.error ?? "network"), message: body.message, reason: body.reason };
+  if (res.ok) return { ok: true, r: body as Auto };
+  return { ok: false, code: String(body.error ?? "network"), message: body.message };
 }
 
 /**
@@ -113,17 +110,11 @@ function marks(text: string, signals: Signal[]): [number, number][] {
 export function CheckView() {
   const { t, lang } = useI18n();
   const c = t.check;
-  const [mode, setModeRaw] = useState<Mode>("message");
-  // Each mode keeps its own input, so switching back and forth loses nothing.
-  const [texts, setTexts] = useState<Record<Mode, string>>({ message: "", link: "", phone: "" });
-  const text = texts[mode];
-  const setText = (v: string) => setTexts((t) => ({ ...t, [mode]: v }));
+  const [text, setText] = useState("");
   const [state, setState] = useState<State>({ k: "idle" });
   const [pasteNote, setPasteNote] = useState(false);
   const [canPaste, setCanPaste] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
-  const line = useRef<HTMLInputElement>(null);
-  const focusInput = (opts?: FocusOptions) => (mode === "message" ? box.current : line.current)?.focus(opts);
   const resultHead = useRef<HTMLHeadingElement>(null);
   const abort = useRef<AbortController | null>(null);
 
@@ -139,19 +130,11 @@ export function CheckView() {
     if (state.k === "done") resultHead.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [state.k]);
 
-  /** Switching mode drops a check in flight, so an old answer can never replace the new one. */
-  function setMode(m: Mode, carry?: string) {
-    abort.current?.abort();
-    setModeRaw(m);
-    if (carry !== undefined) setTexts((t) => ({ ...t, [m]: carry }));
-    setState({ k: "idle" });
-  }
-
-  async function check(value = text, m: Mode = mode) {
+  async function check(value = text) {
     const input = value.trim();
     if (!input) {
       setState({ k: "error", msg: "empty" });
-      focusInput();
+      box.current?.focus();
       return;
     }
     abort.current?.abort();
@@ -160,15 +143,13 @@ export function CheckView() {
     setState({ k: "checking", slow: false });
     const slowTimer = setTimeout(() => setState((s) => (s.k === "checking" ? { k: "checking", slow: true } : s)), 3500);
     const deadline = Date.now() + WAKE_MS;
-    const sent = m === "link" ? input : input.slice(0, MAX);
-    const payload = m === "link" ? { url: sent, inspect: false } : { text: sent };
+    const sent = input.slice(0, MAX);
     try {
       for (;;) {
         try {
-          const out = await postCheck(ENDPOINT[m], payload, ctl.signal);
+          const out = await postCheck(sent, ctl.signal);
           if (ctl.signal.aborted) return;
-          if (out.ok) setState(m === "link" ? { k: "done", mode: "link", r: out.r as LinkResult, input: sent } : { k: "done", mode: m, r: out.r as Result, input: sent });
-          else if (out.code === "invalid_url") setState({ k: "error", msg: "badLink", reason: out.reason });
+          if (out.ok) setState({ k: "done", r: out.r, input: sent });
           else if (out.code === "rate_limited") setState({ k: "error", msg: "rate" });
           else if (out.code === "busy") setState({ k: "error", msg: "busy" });
           else if (out.code === "invalid") setState({ k: "error", msg: "empty", serverMsg: out.message });
@@ -196,10 +177,10 @@ export function CheckView() {
         setText(s);
         setState({ k: "idle" });
       }
-      focusInput();
+      box.current?.focus();
     } catch {
       setPasteNote(true);
-      focusInput();
+      box.current?.focus();
     }
   }
 
@@ -209,19 +190,12 @@ export function CheckView() {
     setState({ k: "idle" });
     setPasteNote(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    focusInput({ preventScroll: true });
+    box.current?.focus({ preventScroll: true });
   }
 
   const checking = state.k === "checking";
   const errorText =
-    state.k !== "error" ? null
-    : state.msg === "badLink" ? (c.link.errors as Record<string, string>)[state.reason ?? ""] ?? c.link.errors.invalid_host
-    : state.msg === "empty" ? (lang === "th" && state.serverMsg) || (mode === "link" ? c.link.errors.empty : c.errors.empty)
-    : c.errors[state.msg];
-  const trimmed = text.trim();
-  const hint = mode === "message" && trimmed && !checking ? (LONE_LINK.test(trimmed) ? "link" : LONE_PHONE.test(trimmed) ? "phone" : null) : null;
-  const examples = mode === "message" ? c.exampleItems : mode === "link" ? c.link.examples : c.phone.examples;
-  const submitLabel = mode === "message" ? c.submit : mode === "link" ? c.link.submit : c.phone.submit;
+    state.k === "error" ? (state.msg === "empty" ? (lang === "th" && state.serverMsg) || c.errors.empty : c.errors[state.msg]) : null;
 
   return (
     <>
@@ -248,62 +222,10 @@ export function CheckView() {
               check();
             }}
           >
-            <div role="tablist" aria-label={c.modes.label} className="mb-3 grid grid-cols-3 gap-1 rounded-2xl bg-canvas p-1 ring-1 ring-line">
-              {MODES.map((m) => {
-                const Ico = m === "message" ? IconMessageSearch : m === "link" ? IconLink : IconPhone;
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    role="tab"
-                    id={`tab-${m}`}
-                    aria-selected={mode === m}
-                    aria-controls="check-input"
-                    tabIndex={mode === m ? 0 : -1}
-                    onClick={() => setMode(m)}
-                    onKeyDown={(e) => {
-                      const i = MODES.indexOf(mode);
-                      const next = e.key === "ArrowRight" ? MODES[(i + 1) % 3] : e.key === "ArrowLeft" ? MODES[(i + 2) % 3] : null;
-                      if (next) {
-                        e.preventDefault();
-                        setMode(next);
-                        document.getElementById(`tab-${next}`)?.focus();
-                      }
-                    }}
-                    className={`inline-flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-1.5 text-[0.95rem] font-semibold transition-colors sm:gap-2 sm:px-2 sm:text-base ${mode === m ? "bg-white text-accent-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink"}`}
-                  >
-                    <Ico className="hidden size-5 shrink-0 min-[360px]:block" />
-                    {c.modes[m]}
-                  </button>
-                );
-              })}
-            </div>
-            <div id="check-input" role="tabpanel" aria-labelledby={`tab-${mode}`} className="rounded-2xl bg-white shadow-[0_1px_2px_rgb(29_31_36/0.04),0_10px_30px_-18px_rgb(29_31_36/0.25)] ring-1 ring-line transition-shadow focus-within:ring-2 focus-within:ring-accent">
-              <label htmlFor={mode === "message" ? "msg" : "line"} className="sr-only">
-                {mode === "message" ? c.label : mode === "link" ? c.link.label : c.phone.label}
+            <div className="rounded-2xl bg-white shadow-[0_1px_2px_rgb(29_31_36/0.04),0_10px_30px_-18px_rgb(29_31_36/0.25)] ring-1 ring-line transition-shadow focus-within:ring-2 focus-within:ring-accent">
+              <label htmlFor="msg" className="sr-only">
+                {c.label}
               </label>
-              {mode !== "message" ? (
-                <input
-                  id="line"
-                  ref={line}
-                  value={text}
-                  onChange={(e) => {
-                    setText(e.target.value);
-                    if (state.k === "error") setState({ k: "idle" });
-                  }}
-                  type={mode === "phone" ? "tel" : "text"}
-                  inputMode={mode === "phone" ? "tel" : "url"}
-                  autoComplete="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  dir="ltr"
-                  maxLength={mode === "link" ? 2048 : 40}
-                  placeholder={mode === "link" ? c.link.placeholder : c.phone.placeholder}
-                  aria-describedby="msg-error"
-                  aria-invalid={state.k === "error" && (state.msg === "empty" || state.msg === "badLink")}
-                  className="focus-frame block min-h-16 w-full rounded-t-2xl bg-transparent px-5 pt-3 text-lg placeholder:text-muted/75 focus:outline-none"
-                />
-              ) : (
               <textarea
                 id="msg"
                 ref={box}
@@ -324,7 +246,6 @@ export function CheckView() {
                 aria-invalid={state.k === "error" && state.msg === "empty"}
                 className="focus-frame block min-h-44 w-full resize-y rounded-t-2xl bg-transparent px-5 pb-2 pt-5 text-lg leading-relaxed placeholder:text-muted/75 focus:outline-none sm:min-h-52"
               />
-              )}
               <div className="flex items-center justify-between gap-3 px-3 pb-3">
                 <div className="flex items-center gap-1">
                   {canPaste && (
@@ -341,35 +262,21 @@ export function CheckView() {
                   )}
                 </div>
                 {/* On phones the counter only shows near the limit, so the two buttons keep their room. */}
-                {mode === "message" && (
-                  <span id="msg-help" className={`shrink-0 text-sm tabular-nums ${text.length > MAX ? "font-semibold text-amber-ink" : "text-muted"} ${text.length > MAX * 0.9 ? "" : "hidden sm:inline"}`}>
-                    {text.length.toLocaleString()}/{MAX.toLocaleString()}
-                  </span>
-                )}
+                <span id="msg-help" className={`shrink-0 text-sm tabular-nums ${text.length > MAX ? "font-semibold text-amber-ink" : "text-muted"} ${text.length > MAX * 0.9 ? "" : "hidden sm:inline"}`}>
+                  {text.length.toLocaleString()}/{MAX.toLocaleString()}
+                </span>
               </div>
             </div>
-            {mode === "message" && text.length > MAX && <p className="mt-2 text-sm text-muted">{fmt(c.tooLong, { max: MAX.toLocaleString() })}</p>}
-            {hint && (
-              <div className="mt-3 flex flex-col gap-2 rounded-xl bg-accent-soft p-4 text-accent-ink sm:flex-row sm:items-center sm:justify-between">
-                <p className="flex gap-2">
-                  <IconInfo className="mt-0.5 size-5 shrink-0" />
-                  <span>{hint === "link" ? c.hint.link : c.hint.phone}</span>
-                </p>
-                <button type="button" onClick={() => setMode(hint, trimmed)} className="btn btn-ghost !min-h-11 shrink-0 !rounded-xl bg-white">
-                  {hint === "link" ? <IconLink className="size-5" /> : <IconPhone className="size-5" />}
-                  {hint === "link" ? c.hint.switchLink : c.hint.switchPhone}
-                </button>
-              </div>
-            )}
+            {text.length > MAX && <p className="mt-2 text-sm text-muted">{fmt(c.tooLong, { max: MAX.toLocaleString() })}</p>}
             {pasteNote && <p className="mt-2 text-sm font-semibold text-amber-ink">{c.errors.pasteDenied}</p>}
 
             <button type="submit" disabled={checking} className="btn btn-primary mt-4 w-full !min-h-14 !rounded-xl text-lg !shadow-none disabled:cursor-wait disabled:opacity-80">
               {checking ? <Spinner /> : <IconShieldCheck className="size-6" />}
-              {checking ? c.checking : submitLabel}
+              {checking ? c.checking : c.submit}
             </button>
             <p className="mt-3 text-center text-sm text-muted">
               <IconLock className="mr-1.5 inline size-4 -translate-y-px align-middle" />
-              {mode === "link" ? c.link.privacy : c.privacy}
+              {c.privacy}
             </p>
           </form>
 
@@ -378,7 +285,7 @@ export function CheckView() {
             <div className="enter mt-8 text-center" style={{ "--d": "240ms" } as React.CSSProperties}>
               <p className="text-sm font-semibold text-muted">{c.examples}</p>
               <ul className="mt-1 flex flex-wrap justify-center">
-                {examples.map((x, i) => (
+                {c.exampleItems.map((x, i) => (
                   <li key={x.label} className="flex items-center">
                     {i > 0 && <span aria-hidden="true" className="px-1 text-line">·</span>}
                     <button
@@ -403,7 +310,7 @@ export function CheckView() {
             {errorText && (
               <div id="msg-error" role="alert" className="mt-6 rounded-2xl bg-amber-soft p-5 text-amber-ink ring-1 ring-amber/40">
                 <p className="font-semibold">{errorText}</p>
-                {state.k === "error" && state.msg !== "empty" && state.msg !== "badLink" && (
+                {state.k === "error" && state.msg !== "empty" && (
                   <button type="button" onClick={() => check()} className="btn btn-ghost mt-3 !min-h-12 !rounded-xl">
                     <IconRestart className="size-5" />
                     {c.errors.retry}
@@ -414,8 +321,8 @@ export function CheckView() {
           </div>
 
           <AnimatePresence mode="wait">
-            {state.k === "done" && state.mode === "link" && <LinkResultCard key={"l" + state.input} r={state.r} headRef={resultHead} onAgain={reset} />}
-            {state.k === "done" && state.mode !== "link" && <ResultCard key={state.mode + state.input + state.r.score} r={state.r} input={state.input} headRef={resultHead} onAgain={reset} again={state.mode === "phone" ? c.phone.again : c.result.again} />}
+            {state.k === "done" && state.r.kind === "link" && <LinkResultCard key={"l" + state.input} r={state.r.link} headRef={resultHead} onAgain={reset} />}
+            {state.k === "done" && state.r.kind !== "link" && <ResultCard key={state.input + state.r.result.score} r={state.r.result} input={state.input} headRef={resultHead} onAgain={reset} />}
           </AnimatePresence>
         </section>
 
@@ -507,7 +414,7 @@ const TONE: Record<Level, { head: string; ink: string; icon: string; bar: string
 /** Reasons and advice shown before "show all". */
 const TOP = 3;
 
-function ResultCard({ r, input, headRef, onAgain, again }: { r: Result; input: string; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void; again: string }) {
+function ResultCard({ r, input, headRef, onAgain }: { r: Result & { links?: LinkResult[]; phoneChecks?: PhoneCheck[] }; input: string; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }) {
   const { t, lang } = useI18n();
   const c = t.check;
   const [all, setAll] = useState(false);
@@ -606,6 +513,9 @@ function ResultCard({ r, input, headRef, onAgain, again }: { r: Result; input: s
             </section>
           )}
 
+          {/* Each link and number in the message, checked on its own */}
+          {r.type === "message" && ((r.links?.length ?? 0) > 0 || (r.phoneChecks?.length ?? 0) > 0) && <Parts links={r.links ?? []} phones={r.phoneChecks ?? []} />}
+
           {/* What to do */}
           <section aria-labelledby="do-title" className={risky ? "" : "text-muted"}>
             <h3 id="do-title" className="text-lg font-bold text-ink">
@@ -641,7 +551,7 @@ function ResultCard({ r, input, headRef, onAgain, again }: { r: Result; input: s
           <div className="grid gap-3 sm:grid-cols-2">
             <button type="button" onClick={onAgain} className="btn btn-primary !min-h-14 !rounded-xl !shadow-none">
               <IconRestart className="size-5" />
-              {again}
+              {c.result.again}
             </button>
             {risky ? (
               <a href="tel:1441" className="btn btn-ghost !min-h-14 !rounded-xl text-ink">
@@ -790,6 +700,48 @@ function LinkResultCard({ r, headRef, onAgain }: { r: LinkResult; headRef: React
         </div>
       </article>
     </m.div>
+  );
+}
+
+/** What the checker found inside a message: every link and every number, each with its own verdict. */
+function Parts({ links, phones }: { links: LinkResult[]; phones: PhoneCheck[] }) {
+  const { t } = useI18n();
+  const c = t.check;
+  const chip = (tone: { head: string; ink: string }, label: string) => (
+    <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-sm font-semibold ${tone.head} ${tone.ink}`}>{label}</span>
+  );
+  return (
+    <section aria-labelledby="parts-title">
+      <h3 id="parts-title" className="text-lg font-bold">{c.parts.title}</h3>
+      <p className="mt-1 text-sm text-muted">{fmt(c.parts.found, { links: links.length, phones: phones.length })}</p>
+      <ul className="mt-3 grid gap-2">
+        {links.map((l, i) => {
+          const top = l.evidence.find((e) => e.kind === "risk") ?? l.evidence[0];
+          return (
+            <li key={`l${i}`} className="rounded-xl bg-canvas p-3 ring-1 ring-line">
+              <div className="flex flex-wrap items-center gap-2">
+                <IconLink className="size-5 shrink-0 text-muted" />
+                <span dir="ltr" className="min-w-0 break-all font-semibold">{l.displayHost}</span>
+                {chip(LINK_TONE[l.verdict], c.link.verdictShort[l.verdict])}
+              </div>
+              {top && <p lang="th" className="mt-1 pl-7 text-[0.95rem] text-muted">{top.title}</p>}
+              {l.checks.feeds !== "completed" && <p className="mt-0.5 pl-7 text-sm text-muted">{c.link.checks.feeds[l.checks.feeds as keyof typeof c.link.checks.feeds] ?? ""}</p>}
+            </li>
+          );
+        })}
+        {phones.map((p, i) => (
+          <li key={`p${i}`} className="rounded-xl bg-canvas p-3 ring-1 ring-line">
+            <div className="flex flex-wrap items-center gap-2">
+              <IconPhone className="size-5 shrink-0 text-muted" />
+              <span dir="ltr" className="font-semibold tabular-nums">{p.number}</span>
+              {/* A number that is on no list is not shown as safe: the message around it may still be a scam. */}
+              {p.level === "safe" ? chip({ head: "bg-white ring-1 ring-line", ink: "text-muted" }, c.parts.phoneNotListed) : chip(TONE[p.level], c.result[p.level].title)}
+            </div>
+            {p.level !== "safe" && p.reasons[0] && <p lang="th" className="mt-1 pl-7 text-[0.95rem] text-muted">{p.reasons[0]}</p>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -524,6 +524,14 @@
         "text": "รับสมัครงานพาร์ทไทม์ ทำผ่านมือถือ วันละ 1,500 บาท ไม่ต้องมีประสบการณ์ สนใจแอดไลน์ @job88"
       },
       {
+        "label": "Fake link",
+        "text": "https://ktb-secure-login.xyz/verify"
+      },
+      {
+        "label": "Message + link + number",
+        "text": "กรมสรรพากร: ท่านมีสิทธิ์รับเงินคืนภาษี 4,850 บาท ยืนยันที่ https://bit.ly/3rdTax หรือโทร 02-123-4567 ภายในวันนี้"
+      },
+      {
         "label": "A note from family",
         "text": "แม่ วันนี้กลับบ้านช้านะ ไม่ต้องรอกินข้าว"
       }
@@ -586,7 +594,7 @@
         },
         {
           "q": "Can I check whether a link is fake?",
-          "a": "Yes. Choose “Link” and paste one link; you don’t need to open it, and the checker doesn’t open it either. It shows the site the link really goes to and looks for short links that hide where they go, site names posing as a bank or agency, look-alike letters, app download links (.apk) and known official domains, and it says which checks were done. “No risk signs found” does not mean 100% safe."
+          "a": "Yes. Paste just the link, or the whole message with the link in it: the checker sorts it out and checks every link on its own, without opening it. It shows the site the link really goes to and looks for short links that hide where they go, site names posing as a bank or agency, look-alike letters, app download links (.apk) and known official domains, and it says which checks were done. “No risk signs found” does not mean 100% safe."
         },
         {
           "q": "Does this site keep the message I paste?",
@@ -628,37 +636,7 @@
       ]
     },
     "related": "Read more",
-    "modes": {
-      "label": "What do you want to check?",
-      "message": "Message",
-      "link": "Link",
-      "phone": "Phone number"
-    },
-    "hint": {
-      "link": "This looks like a single link. The “Link” mode shows more about it.",
-      "phone": "This looks like a phone number. You can check it in the “Phone number” mode.",
-      "switchLink": "Check as a link",
-      "switchPhone": "Check as a phone number"
-    },
     "link": {
-      "label": "Suspicious link",
-      "placeholder": "Paste one link, e.g. https://example.com/login",
-      "submit": "Check link",
-      "privacy": "The link is not opened; only how it is written is checked · It is sent to the check server and not stored",
-      "examples": [
-        {
-          "label": "Fake bank link",
-          "text": "https://ktb-secure-login.xyz/verify"
-        },
-        {
-          "label": "Short link",
-          "text": "bit.ly/3kTbank"
-        },
-        {
-          "label": "Official site",
-          "text": "https://www.scb.co.th/"
-        }
-      ],
       "verdict": {
         "dangerous": "Dangerous",
         "suspicious": "Suspicious",
@@ -693,30 +671,17 @@
         }
       },
       "again": "Check another link",
-      "errors": {
-        "empty": "Paste the link you want to check",
-        "multiple_links": "There is more than one link. Check one at a time, or use the “Message” mode for the whole text",
-        "not_a_link": "This isn't a single link. For a message, use the “Message” mode",
-        "unsupported_scheme": "Only web links (http or https) can be checked",
-        "invalid_host": "The site name in this link can't be read. Copy the whole link again",
-        "too_long": "The link is too long"
+      "verdictShort": {
+        "dangerous": "Dangerous",
+        "suspicious": "Suspicious",
+        "no_known_risk": "No risk signs found",
+        "unknown": "Not enough information"
       }
     },
-    "phone": {
-      "label": "Suspicious phone number",
-      "placeholder": "e.g. 02 123 4567 or +66 81 234 5678",
-      "submit": "Check number",
-      "examples": [
-        {
-          "label": "1441 hotline",
-          "text": "1441"
-        },
-        {
-          "label": "Foreign number",
-          "text": "+1 202 555 0143"
-        }
-      ],
-      "again": "Check another number"
+    "parts": {
+      "title": "Each part, checked on its own",
+      "found": "This message has {links} link(s) and {phones} phone number(s). Each was checked separately (no link was opened).",
+      "phoneNotListed": "Not on the known scam lists"
     }
   },
   "articles": {
