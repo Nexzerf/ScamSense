@@ -46,7 +46,7 @@ class CheckApiTest {
 
     @Test fun messageEndpointChecksEachLinkWithoutCountingItTwice() {
         val dir = Files.createTempDirectory("feeds").toFile()
-        File(dir, "openphish.txt").writeText("https://phish.example/login\n") // test fixture
+        File(dir, "phishtank.csv").writeText("phish_id,url\n1,https://phish.example/login\n") // test fixture
         val withList = CheckApi(null, FeedStore(dir).also { it.reload() }, RateLimiter(1000))
         val plain = obj(api.handle("POST", "/check/message", """{"text":"สวัสดีค่ะ ดูรายละเอียดที่ https://phish.example/login"}""".toByteArray(), "x"))
         val listed = obj(withList.handle("POST", "/check/message", """{"text":"สวัสดีค่ะ ดูรายละเอียดที่ https://phish.example/login"}""".toByteArray(), "x"))

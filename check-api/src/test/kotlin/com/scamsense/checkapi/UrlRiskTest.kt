@@ -56,7 +56,7 @@ class UrlRiskTest {
 
     @Test fun aListedLinkIsDangerousAndOnlyThatLink() {
         val dir = Files.createTempDirectory("feeds").toFile()
-        File(dir, "openphish.txt").writeText("https://phish.example/login\n") // test fixture, not real data
+        File(dir, "phishtank.csv").writeText("phish_id,url\n1,https://phish.example/login\n") // test fixture, not real data
         val feeds = FeedStore(dir).also { it.reload() }
         val hit = report("https://PHISH.example/login", feeds)
         assertEquals("dangerous", hit.verdict); assertTrue("feed_phishing" in codes(hit))
@@ -67,10 +67,9 @@ class UrlRiskTest {
 
     @Test fun cleanStructureWithFreshListsIsNoKnownRisk() {
         val dir = Files.createTempDirectory("feeds").toFile()
-        File(dir, "openphish.txt").writeText("https://phish.example/login\n")
+        File(dir, "phishtank.csv").writeText("phish_id,url\n1,https://phish.example/login\n")
         File(dir, "urlhaus.csv").writeText("# test fixture\n1,2026-12-17,\"http://malware.example/x.exe\",online,,malware_download,,,\n")
-        File(dir, "phishtank.csv").writeText("phish_id,url\n1,https://phish2.example/\n")
-        val feeds = FeedStore(dir).also { it.reload() }
+                val feeds = FeedStore(dir).also { it.reload() }
         assertEquals("completed", feeds.coverage())
         assertEquals("no_known_risk", report("https://plain-unknown-site.example/", feeds).verdict)
         assertEquals("dangerous", report("http://malware.example/x.exe", feeds).verdict)

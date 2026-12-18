@@ -22,9 +22,16 @@ here by the same engine as the Android app v1.47.0: the app's rules (keywords, k
 patterns, links, phone numbers) together with its AI message model (message-ai-v7).
 
 ```
-POST /check   {"text": "..."}   ->  level (safe | suspicious | dangerous), score 0-100, reasons, advice
+POST /check          {"text": "..."}   ->  level (safe | suspicious | dangerous), score 0-100, reasons, advice (unchanged)
+POST /check/message  {"text": "..."}   ->  as /check for a message, plus each link in it checked as below
+POST /check/url      {"url": "...", "inspect": false}  ->  verdict, the real host, evidence, what was checked
+POST /check/phone    {"text": "..."}   ->  as /check for a phone number
 GET  /health
 ```
+
+The link check never opens a link and does not use the AI model: see [URL-CHECK.md](URL-CHECK.md)
+(sources, threat lists and their terms, what is disabled and why). The model is optional: without it
+the server still checks links and numbers, and messages by the rules alone (`/health` says `model: missing`).
 
 Privacy: a message is checked in memory and answered. It is not written to disk or to the log.
 Only the website's own origin may call it from a browser, at most 20 checks a minute per visitor.

@@ -59,6 +59,9 @@ fun main() {
     val model = if (modelFile.isFile && vocabFile.isFile) runCatching { OnnxMessageModel(modelFile, vocabFile, threads = 2) }
         .onFailure { println("check-api: model not loaded (${it.javaClass.simpleName})") }.getOrNull() else null
     val feeds = FeedStore(FEED_DIR).also { it.reload() }
+    // Picks up a new snapshot an operator (or a scheduled job) put in FEED_DIR, without a restart.
+    Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "feeds").apply { isDaemon = true } }
+        .scheduleWithFixedDelay({ runCatching { feeds.reload() } }, 10, 10, TimeUnit.MINUTES)
     val api = CheckApi(model, feeds, RateLimiter(RATE_PER_MINUTE))
 
     val server = HttpServer.create(InetSocketAddress(PORT), 64)

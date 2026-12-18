@@ -34,16 +34,14 @@ class FeedStore(private val dir: File?, private val clock: () -> Instant = Insta
     @Volatile private var snapshots: Map<String, Snapshot> = emptyMap()
 
     val sources: List<Source> = listOf(
-        // OpenPhish community feed: one URL per line.
-        Source("openphish", "openphish.txt", Threat.PHISHING, Duration.ofHours(24)) { text ->
-            text.lineSequence().map { it.trim() }.filter { it.startsWith("http://") || it.startsWith("https://") }.toList()
-        },
-        // URLhaus CSV (csv_online): comment lines start with '#'; the third column is the URL.
+        // OpenPhish's free Community Feed is not listed: its terms (checked 2026-12-18) allow personal use
+        // only and forbid customer protection and showing its data to others. See URL-CHECK.md.
+        // URLhaus CSV export (needs a free abuse.ch Auth-Key): '#' comment lines; the third column is the URL.
         Source("urlhaus", "urlhaus.csv", Threat.MALWARE, Duration.ofHours(24)) { text ->
             text.lineSequence().filter { it.isNotBlank() && !it.startsWith("#") }
                 .mapNotNull { line -> csvFields(line).getOrNull(2)?.takeIf { it.startsWith("http://") || it.startsWith("https://") } }.toList()
         },
-        // PhishTank verified_online.csv: header row, the second column is the URL.
+        // PhishTank online-valid.csv (hourly; an application key from free registration): header row, second column is the URL.
         Source("phishtank", "phishtank.csv", Threat.PHISHING, Duration.ofHours(24)) { text ->
             text.lineSequence().drop(1).filter { it.isNotBlank() }
                 .mapNotNull { line -> csvFields(line).getOrNull(1)?.takeIf { it.startsWith("http://") || it.startsWith("https://") } }.toList()

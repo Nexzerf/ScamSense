@@ -23,24 +23,24 @@ class FeedStoreTest {
         val store = FeedStore(dir) { now }
         store.reload()
         assertEquals("unavailable", store.coverage())
-        File(dir, "openphish.txt").writeText("https://phish.example/a\n")
+        File(dir, "phishtank.csv").writeText("phish_id,url\n1,https://phish.example/a\n")
         store.reload()
         // Only the lists that are present count (an operator enables the ones it may use); this one is fresh.
         assertEquals("completed", store.coverage())
         now = now.plus(Duration.ofDays(3))
         assertEquals("stale", store.coverage())
-        assertEquals("stale", store.status().first { it.name == "openphish" }.state)
+        assertEquals("stale", store.status().first { it.name == "phishtank" }.state)
     }
 
     @Test fun aBadSnapshotNeverReplacesTheLastGoodOne() {
         val dir = Files.createTempDirectory("feeds").toFile()
         val store = FeedStore(dir)
-        assertTrue(store.install("openphish", "https://phish.example/a\n".toByteArray()))
-        assertFalse(store.install("openphish", "<html>not a list</html>".toByteArray()))
-        assertFalse(store.install("openphish", ByteArray(0)))
+        assertTrue(store.install("phishtank", "phish_id,url\n1,https://phish.example/a\n".toByteArray()))
+        assertFalse(store.install("phishtank", "<html>not a list</html>".toByteArray()))
+        assertFalse(store.install("phishtank", ByteArray(0)))
         assertFalse(store.install("unknown-list", "https://x.example/\n".toByteArray()))
         assertEquals(1, store.match("https://phish.example/a").size)
-        assertFalse(File(dir, "openphish.txt.tmp").exists())
+        assertFalse(File(dir, "phishtank.csv.tmp").exists())
     }
 
     @Test fun csvWithQuotes() {
