@@ -25,6 +25,8 @@ class UrlRiskService(
     /** Domain registration date (RDAP); null = not asked (tests, or turned off). */
     private val domainAge: DomainAge? = null,
     private val clock: () -> java.time.Instant = java.time.Instant::now,
+    /** Opening the page in Cloudflare's URL Scanner is offered (on the visitor's request only). */
+    private val scanAvailable: Boolean = false,
 ) {
 
     data class Evidence(val source: String, val kind: String, val code: String, val title: String, val detail: String, val weight: Int)
@@ -148,7 +150,7 @@ class UrlRiskService(
             "structure" to "completed",
             "feeds" to feedCoverage,
             "domainAge" to ageCheck,
-            "destination" to if (inspectRequested) "disabled" else "not_requested",
+            "destination" to when { scanAvailable -> "available"; inspectRequested -> "disabled"; else -> "not_requested" },
         )
         return Report(verdict, link, checks, ev, advice(verdict), feeds.status())
     }

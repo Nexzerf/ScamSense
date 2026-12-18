@@ -1,0 +1,169 @@
+package com.scamsense.checkapi
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import java.net.ProxySelector
+import java.net.URI
+import java.net.URLEncoder
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+/**
+ * Opens a link in Cloudflare's URL Scanner (a browser on Cloudflare's machines, not on this server) and
+ * returns what it saw: a phone-sized screenshot, where the link really ended up, and Cloudflare's own
+ * malicious/phishing verdict at the time of the scan.
+ *
+ * Only on the visitor's explicit request (a button that says so). The free plan allows Public scans
+ * only (checked 2026-12-18, https://developers.cloudflare.com/security-center/investigate/scan-limits/):
+ * every scan is listed on Cloudflare Radar and searchable. So the query string and fragment, where
+ * personal tokens usually are, are cut before the link is sent. Limits of that plan: 5,000 public scans
+ * a month and one every 10 seconds; this keeps to [MIN_GAP] and [DAILY_CAP].
+ *
+ * Needs env CF_ACCOUNT_ID and CF_URLSCAN_TOKEN (Custom Token, Account > URL Scanner > Edit). The token is
+ * never sent to the browser or logged: screenshots go through this server.
+ */
+class UrlScanner(
+    private val accountId: String,
+    private val token: String,
+    private val http: Http = Http.Real,
+    private val clock: () -> Instant = Instant::now,
+) {
+    interface Http {
+        fun send(method: String, uri: URI, token: String, json: String?): Pair<Int, ByteArray>
+
+        object Real : Http {
+            private val client = HttpClient.newBuilder().proxy(ProxySelector.getDefault())
+                .connectTimeout(Duration.ofSeconds(6)).build()
+
+            override fun send(method: String, uri: URI, token: String, json: String?): Pair<Int, ByteArray> {
+                val b = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(15))
+                    .header("Authorization", "Bearer $token")
+                    .header("User-Agent", "OnTumMai-check-api/1")
+                val req = if (json != null) b.header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json)).build() else b.GET().build()
+                val res = client.send(req, HttpResponse.BodyHandlers.ofInputStream())
+                return res.statusCode() to res.body().use { it.readNBytes(MAX_BYTES + 1) }
+            }
+        }
+    }
+
+    sealed interface Submit {
+        data class Ok(val scanId: String, val sentUrl: String) : Submit
+        /** busy (wait [retryAfterSeconds]), quota (today's share used), failed (Cloudflare refused or unreachable). */
+        data class Refused(val code: String, val retryAfterSeconds: Long = 0) : Submit
+    }
+
+    private val base = "https://api.cloudflare.com/client/v4/accounts/${URLEncoder.encode(accountId, Charsets.UTF_8)}/urlscanner/v2"
+    private var lastSubmit: Instant = Instant.EPOCH
+    private var day: LocalDate = LocalDate.MIN
+    private var usedToday = 0
+
+    fun submit(link: ParsedLink): Submit {
+        val sent = shareableUrl(link)
+        synchronized(this) {
+            val now = clock()
+            val today = LocalDate.ofInstant(now, ZoneOffset.UTC)
+            if (today != day) { day = today; usedToday = 0 }
+            if (usedToday >= DAILY_CAP) return Submit.Refused("quota")
+            val wait = Duration.between(now, lastSubmit.plus(MIN_GAP))
+            if (!wait.isNegative && !wait.isZero) return Submit.Refused("busy", (wait.toMillis() + 999) / 1000)
+            lastSubmit = now; usedToday++
+        }
+        val body = buildJsonObject {
+            put("url", sent)
+            put("visibility", "Public")
+            putJsonArray("screenshotsResolutions") { add(JsonPrimitive("mobile")) }
+        }.toString()
+        val (status, bytes) = runCatching { http.send("POST", URI.create("$base/scan"), token, body) }
+            .getOrElse { return Submit.Refused("failed") }
+        val obj = parse(bytes)
+        if (status in 200..299) obj?.str("uuid")?.takeIf(::validId)?.let { return Submit.Ok(it, sent) }
+        // "hostname was recently scanned": reuse the newest scan of the same address, if there is one.
+        if (status == 409 || status == 429) recent(sent)?.let { return Submit.Ok(it, sent) }
+        return Submit.Refused(if (status == 429) "busy" else "failed", if (status == 429) MIN_GAP.toSeconds() else 0)
+    }
+
+    private fun recent(sent: String): String? {
+        val q = URLEncoder.encode("task.url:\"${sent.replace("\"", "")}\"", Charsets.UTF_8)
+        val (status, bytes) = runCatching { http.send("GET", URI.create("$base/search?q=$q&size=1"), token, null) }.getOrNull() ?: return null
+        if (status != 200) return null
+        val results = parse(bytes)?.get("results") as? JsonArray ?: return null
+        return (results.firstOrNull() as? JsonObject)?.obj("task")?.str("uuid")?.takeIf(::validId)
+    }
+
+    /** null = unknown scan id or Cloudflare unreachable; Pending while it runs. */
+    fun result(scanId: String): JsonObject? {
+        if (!validId(scanId)) return null
+        val (status, bytes) = runCatching { http.send("GET", URI.create("$base/result/$scanId"), token, null) }.getOrNull() ?: return null
+        if (status == 404) return buildJsonObject { put("status", "pending") }
+        if (status != 200) return null
+        val o = parse(bytes) ?: return null
+        val task = o.obj("task"); val page = o.obj("page"); val overall = o.obj("verdicts")?.obj("overall")
+        val success = task?.get("success")?.let { (it as? JsonPrimitive)?.booleanOrNull }
+        val phishing = (o.obj("meta")?.obj("processors")?.obj("phishing")?.get("data") as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
+        val categories = (overall?.get("categories") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
+        return buildJsonObject {
+            put("status", if (success == false) "failed" else "done")
+            put("submittedUrl", task?.str("url"))
+            put("finalUrl", page?.str("url"))
+            put("finalDomain", page?.str("domain"))
+            put("title", page?.str("title")?.take(200))
+            put("country", page?.str("country"))
+            put("malicious", overall?.get("malicious")?.let { (it as? JsonPrimitive)?.booleanOrNull })
+            putJsonArray("categories") { categories.take(10).forEach { add(JsonPrimitive(it)) } }
+            putJsonArray("phishing") { phishing.take(10).forEach { add(JsonPrimitive(it)) } }
+            put("scannedAt", task?.str("time"))
+            put("screenshot", if (success == false) null else "/check/url/scan/$scanId/screenshot.png")
+            put("reportUrl", "https://radar.cloudflare.com/scan/$scanId")
+        }
+    }
+
+    /** The phone-sized screenshot (PNG), or null. */
+    fun screenshot(scanId: String): ByteArray? {
+        if (!validId(scanId)) return null
+        val (status, bytes) = runCatching {
+            http.send("GET", URI.create("$base/screenshots/$scanId.png?resolution=mobile"), token, null)
+        }.getOrNull() ?: return null
+        val png = bytes.size > 8 && bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte()
+        return if (status == 200 && png && bytes.size <= MAX_BYTES) bytes else null
+    }
+
+    companion object {
+        val MIN_GAP: Duration = Duration.ofSeconds(10)
+        /** 5,000 a month on the free plan: about 160 a day, with a margin. */
+        const val DAILY_CAP = 150
+        const val MAX_BYTES = 5 * 1024 * 1024
+        private val ID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+        private val json = Json { ignoreUnknownKeys = true }
+
+        fun validId(s: String) = ID.matches(s)
+
+        /** scheme://host[:port]/path: the query string and fragment (where personal tokens usually are) are cut. */
+        fun shareableUrl(link: ParsedLink): String {
+            val path = link.rest.substringBefore('#').substringBefore('?').ifEmpty { "/" }
+            val port = link.port?.let { ":$it" } ?: ""
+            return "${link.scheme}://${link.asciiHost}$port${if (path.startsWith("/")) path else "/$path"}"
+        }
+
+        private fun parse(bytes: ByteArray): JsonObject? = runCatching {
+            val o = json.parseToJsonElement(bytes.decodeToString()) as JsonObject
+            // The Cloudflare API wraps answers in {"result": ...} on some endpoints; v2 scan answers are bare.
+            (o["result"] as? JsonObject)?.takeIf { "task" in it || "uuid" in it || "results" in it } ?: o
+        }.getOrNull()
+
+        private fun JsonObject.obj(k: String) = this[k] as? JsonObject
+        private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.content
+    }
+}

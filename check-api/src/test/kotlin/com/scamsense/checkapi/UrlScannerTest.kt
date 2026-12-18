@@ -1,0 +1,104 @@
+package com.scamsense.checkapi
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.net.URI
+import java.time.Duration
+import java.time.Instant
+
+/** No network: Cloudflare's answers are made up in the shape of its API reference (read 2026-12-18). */
+class UrlScannerTest {
+    private val id = "095be615-a8ad-4c33-8e9c-c7612fbf6c9f"
+    private class Fake : UrlScanner.Http {
+        val calls = ArrayList<Triple<String, URI, String?>>()
+        var answers: (String, URI) -> Pair<Int, ByteArray> = { _, _ -> 500 to ByteArray(0) }
+        override fun send(method: String, uri: URI, token: String, json: String?): Pair<Int, ByteArray> {
+            calls += Triple(method, uri, json); return answers(method, uri)
+        }
+    }
+    private fun link(s: String) = (UrlInput.parse(s) as LinkInput.Ok).link
+
+    @Test fun theQueryStringIsCutBeforeAPublicScan() {
+        assertEquals("https://bad.example/login", UrlScanner.shareableUrl(link("https://Bad.example/login?user=0812345678&t=secret#x")))
+        assertEquals("http://bad.example:8080/", UrlScanner.shareableUrl(link("http://bad.example:8080?a=1")))
+        val f = Fake().apply { answers = { _, _ -> 200 to """{"uuid":"$id","visibility":"public"}""".toByteArray() } }
+        val r = UrlScanner("acc", "tok", f).submit(link("https://bad.example/login?user=0812345678"))
+        assertEquals(UrlScanner.Submit.Ok(id, "https://bad.example/login"), r)
+        val body = f.calls.single().third!!
+        assertFalse("0812345678" in body); assertTrue("\"Public\"" in body); assertTrue("mobile" in body)
+        assertEquals("https://api.cloudflare.com/client/v4/accounts/acc/urlscanner/v2/scan", f.calls.single().second.toString())
+    }
+
+    @Test fun keepsToTheFreePlanLimits() {
+        var now = Instant.parse("2026-12-18T00:00:00Z")
+        val f = Fake().apply { answers = { _, _ -> 200 to """{"uuid":"$id"}""".toByteArray() } }
+        val s = UrlScanner("acc", "tok", f) { now }
+        assertTrue(s.submit(link("https://a.example/")) is UrlScanner.Submit.Ok)
+        val busy = s.submit(link("https://b.example/")) as UrlScanner.Submit.Refused
+        assertEquals("busy", busy.code); assertTrue(busy.retryAfterSeconds in 1..10)
+        repeat(UrlScanner.DAILY_CAP) { now = now.plus(Duration.ofSeconds(11)); s.submit(link("https://c.example/")) }
+        now = now.plus(Duration.ofSeconds(11))
+        assertEquals("quota", (s.submit(link("https://d.example/")) as UrlScanner.Submit.Refused).code)
+        now = now.plus(Duration.ofDays(1))
+        assertTrue(s.submit(link("https://e.example/")) is UrlScanner.Submit.Ok)
+    }
+
+    @Test fun aRecentlyScannedAddressReusesTheNewestScan() {
+        val f = Fake().apply { answers = { m, u -> if (m == "POST") 409 to """{"errors":[{"detail":"recently scanned"}]}""".toByteArray()
+            else if ("/search" in u.toString()) 200 to """{"results":[{"task":{"uuid":"$id","url":"https://x.example/"}}]}""".toByteArray()
+            else 500 to ByteArray(0) } }
+        assertEquals(UrlScanner.Submit.Ok(id, "https://x.example/"), UrlScanner("acc", "tok", f).submit(link("https://x.example/")))
+    }
+
+    @Test fun resultPendingDoneAndScreenshot() {
+        val report = """{"task":{"uuid":"$id","url":"https://bad.example/login","success":true,"status":"Finished","time":"2026-12-18T10:00:00Z"},
+            "page":{"url":"https://evil.example/kbank/","domain":"evil.example","title":"K PLUS","country":"US"},
+            "meta":{"processors":{"phishing":{"data":["Kasikornbank"]}}},
+            "verdicts":{"overall":{"malicious":true,"categories":["Phishing"],"hasVerdicts":true}}}"""
+        var done = false
+        val png = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10, 0, 0)
+        val f = Fake().apply { answers = { _, u -> when {
+            "/result/" in u.toString() -> if (done) 200 to report.toByteArray() else 404 to ByteArray(0)
+            "/screenshots/" in u.toString() -> 200 to png
+            else -> 500 to ByteArray(0) } } }
+        val s = UrlScanner("acc", "tok", f)
+        assertEquals("pending", s.result(id)!!["status"]!!.jsonPrimitive.content)
+        done = true
+        val r = s.result(id)!!
+        assertEquals("done", r["status"]!!.jsonPrimitive.content)
+        assertEquals("https://evil.example/kbank/", r["finalUrl"]!!.jsonPrimitive.content)
+        assertTrue(r["malicious"]!!.jsonPrimitive.boolean)
+        assertEquals("/check/url/scan/$id/screenshot.png", r["screenshot"]!!.jsonPrimitive.content)
+        assertNotNull(s.screenshot(id))
+        assertTrue(f.calls.last().second.toString().endsWith("/screenshots/$id.png?resolution=mobile"))
+        // Not a scan id: nothing is asked.
+        val before = f.calls.size
+        assertNull(s.result("../../accounts")); assertNull(s.screenshot("x")); assertEquals(before, f.calls.size)
+    }
+
+    @Test fun theApiOffersTheScanOnlyWhenConfigured() {
+        val feeds = FeedStore(null).also { it.reload() }
+        val off = CheckApi(null, feeds, RateLimiter(100))
+        assertEquals(503, off.handle("POST", "/check/url/scan", """{"url":"https://x.example/"}""".toByteArray(), "ip").status)
+        val res = off.handle("POST", "/check/url", """{"url":"https://x.example/"}""".toByteArray(), "ip")
+        assertEquals("not_requested", res.body!!.jsonObject["checks"]!!.jsonObject["destination"]!!.jsonPrimitive.content)
+
+        val f = Fake().apply { answers = { _, _ -> 200 to """{"uuid":"$id"}""".toByteArray() } }
+        val on = CheckApi(null, feeds, RateLimiter(100), scanner = UrlScanner("acc", "tok", f))
+        val c = on.handle("POST", "/check/url", """{"url":"https://x.example/"}""".toByteArray(), "ip")
+        assertEquals("available", c.body!!.jsonObject["checks"]!!.jsonObject["destination"]!!.jsonPrimitive.content)
+        val sub = on.handle("POST", "/check/url/scan", """{"url":"https://x.example/a?b=c"}""".toByteArray(), "ip")
+        assertEquals(200, sub.status)
+        val o = Json.parseToJsonElement(sub.body.toString()).jsonObject
+        assertEquals(id, o["scan"]!!.jsonPrimitive.content); assertEquals("https://x.example/a", o["sentUrl"]!!.jsonPrimitive.content)
+        assertEquals(404, on.handle("GET", "/check/url/scan/not-an-id", ByteArray(0), "ip").status)
+    }
+}

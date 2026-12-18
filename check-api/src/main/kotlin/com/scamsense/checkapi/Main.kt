@@ -76,7 +76,11 @@ fun main() {
     // Domain age from the registries' RDAP services (only the domain name is sent). DOMAIN_AGE=off turns it off.
     val domainAge = if (env["DOMAIN_AGE"]?.trim()?.lowercase() == "off") null else DomainAge()
     domainAge?.let { d -> feedTasks.scheduleWithFixedDelay({ d.refreshBootstrap() }, 1, 24 * 60, TimeUnit.MINUTES) }
-    val api = CheckApi(model, feeds, RateLimiter(RATE_PER_MINUTE), domainAge)
+    // Cloudflare URL Scanner: only when both are set (free account: every scan is public, see UrlScanner).
+    val scanner = env["CF_ACCOUNT_ID"]?.trim()?.takeIf { it.isNotEmpty() }?.let { acc ->
+        env["CF_URLSCAN_TOKEN"]?.trim()?.takeIf { it.isNotEmpty() }?.let { tok -> UrlScanner(acc, tok) }
+    }
+    val api = CheckApi(model, feeds, RateLimiter(RATE_PER_MINUTE), domainAge, scanner)
 
     val server = HttpServer.create(InetSocketAddress(PORT), 64)
     server.executor = Executors.newFixedThreadPool(8)
@@ -85,22 +89,39 @@ fun main() {
             cors(ex)
             val body = if (ex.requestMethod == "POST") ex.requestBody.readNBytes(CheckApi.MAX_BODY_BYTES + 1) else ByteArray(0)
             val r = api.handle(ex.requestMethod, ex.requestURI.path, body, clientIp(ex))
-            if (r.status == 204) ex.sendResponseHeaders(204, -1) else send(ex, r.status, r.body!!)
+            when {
+                r.status == 204 -> ex.sendResponseHeaders(204, -1)
+                r.bytes != null -> {
+                    ex.responseHeaders.add("Content-Type", r.contentType ?: "application/octet-stream")
+                    ex.sendResponseHeaders(r.status, r.bytes.size.toLong())
+                    ex.responseBody.use { it.write(r.bytes) }
+                }
+                else -> send(ex, r.status, r.body!!)
+            }
         }.onFailure { runCatching { send(ex, 500, buildJsonObject { put("error", "server") }) } }
         ex.close()
     }
     server.start()
-    println("check-api: listening on :$PORT, origins=$ALLOWED_ORIGINS, model=${if (model != null) modelFile.length().toString() + " bytes" else "missing"}, feeds=${feeds.coverage()}")
+    println("check-api: listening on :$PORT, origins=$ALLOWED_ORIGINS, model=${if (model != null) modelFile.length().toString() + " bytes" else "missing"}, feeds=${feeds.coverage()}, scan=${if (scanner != null) "ready" else "off"}")
 }
 
 /** Everything but the socket: routes, limits and answers, so it can be tested without a server. */
-class CheckApi(model: MessageModel?, private val feeds: FeedStore, private val limiter: RateLimiter, domainAge: DomainAge? = null) {
+class CheckApi(
+    model: MessageModel?,
+    private val feeds: FeedStore,
+    private val limiter: RateLimiter,
+    domainAge: DomainAge? = null,
+    private val scanner: UrlScanner? = null,
+) {
 
-    data class Response(val status: Int, val body: JsonElement?)
+    /** A JSON answer, or [bytes] of [contentType] (the scan screenshot). */
+    data class Response(val status: Int, val body: JsonElement?, val bytes: ByteArray? = null, val contentType: String? = null)
 
     private val recording = model?.let(::RecordingModel)
     private val analyzer = ScamAnalyzer(messageModel = { recording })
-    private val urls = UrlRiskService(feeds, domainAge = domainAge)
+    private val urls = UrlRiskService(feeds, domainAge = domainAge, scanAvailable = scanner != null)
+    /** Polling a scan's result: a few requests a minute per visitor, kept apart from the check limit. */
+    private val pollLimiter = RateLimiter(40)
     /** Two inferences at a time: the free host has 2 vCPUs. Links and numbers do not wait for it. */
     private val inference = Semaphore(2, true)
     val modelReady: Boolean get() = recording != null
@@ -117,8 +138,10 @@ class CheckApi(model: MessageModel?, private val feeds: FeedStore, private val l
             put("ok", true); put("engine", ENGINE)
             put("model", if (modelReady) "ready" else "missing")
             put("feeds", feeds.coverage())
+            put("scan", if (scanner != null) "ready" else "off")
             put("about", "Checker for https://ontummai.pncs.space/check/. POST /check/message, /check/url, /check/phone (and /check)")
         })
+        if (path.startsWith("/check/url/scan")) return scan(method, path, body, ip)
         val route = when (path) { "/check", "/check/message", "/check/url", "/check/phone", "/check/auto" -> path; else -> return Response(404, error("not_found")) }
         if (method != "POST") return Response(405, error("method"))
         if (!limiter.allowed(ip)) return Response(429, error("rate_limited"))
@@ -130,6 +153,41 @@ class CheckApi(model: MessageModel?, private val feeds: FeedStore, private val l
             "/check/message" -> text(obj)?.let { analyze(CheckType.MESSAGE, it, links = true) } ?: Response(400, error("bad_request"))
             "/check/auto" -> text(obj)?.let(::auto) ?: Response(400, error("bad_request"))
             else -> text(obj)?.let { analyze(detectType(it), it, links = false) } ?: Response(400, error("bad_request"))
+        }
+    }
+
+    /**
+     * POST /check/url/scan {"url"}: open the page in Cloudflare's URL Scanner (public scan, query string cut).
+     * GET /check/url/scan/{id}: the result ("pending" while it runs). GET /check/url/scan/{id}/screenshot.png.
+     */
+    private fun scan(method: String, path: String, body: ByteArray, ip: String): Response {
+        val s = scanner ?: return Response(503, error("scan_off"))
+        val parts = path.removePrefix("/check/url/scan").trim('/').split('/').filter { it.isNotEmpty() }
+        if (parts.isEmpty()) {
+            if (method != "POST") return Response(405, error("method"))
+            if (!limiter.allowed(ip)) return Response(429, error("rate_limited"))
+            if (body.size > MAX_BODY_BYTES) return Response(413, error("too_long"))
+            val url = runCatching { Json.parseToJsonElement(body.decodeToString()).jsonObject["url"]?.jsonPrimitive?.content }.getOrNull()
+                ?: return Response(400, error("bad_request"))
+            val link = (UrlInput.parse(url) as? LinkInput.Ok)?.link ?: return Response(422, error("invalid_url"))
+            return when (val r = s.submit(link)) {
+                is UrlScanner.Submit.Ok -> Response(200, buildJsonObject {
+                    put("scan", r.scanId); put("sentUrl", r.sentUrl); put("visibility", "public")
+                })
+                is UrlScanner.Submit.Refused -> Response(if (r.code == "failed") 502 else 429, buildJsonObject {
+                    put("error", "scan_${r.code}"); if (r.retryAfterSeconds > 0) put("retryAfter", r.retryAfterSeconds)
+                })
+            }
+        }
+        if (method != "GET") return Response(405, error("method"))
+        if (!pollLimiter.allowed(ip)) return Response(429, error("rate_limited"))
+        val id = parts[0]
+        if (!UrlScanner.validId(id)) return Response(404, error("not_found"))
+        return when {
+            parts.size == 1 -> s.result(id)?.let { Response(200, it) } ?: Response(502, error("scan_unavailable"))
+            parts.size == 2 && parts[1] == "screenshot.png" ->
+                s.screenshot(id)?.let { Response(200, null, it, "image/png") } ?: Response(404, error("not_found"))
+            else -> Response(404, error("not_found"))
         }
     }
 

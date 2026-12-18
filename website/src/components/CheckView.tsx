@@ -321,7 +321,7 @@ export function CheckView() {
           </div>
 
           <AnimatePresence mode="wait">
-            {state.k === "done" && state.r.kind === "link" && <LinkResultCard key={"l" + state.input} r={state.r.link} headRef={resultHead} onAgain={reset} />}
+            {state.k === "done" && state.r.kind === "link" && <LinkResultCard key={"l" + state.input} r={state.r.link} url={state.input.trim()} headRef={resultHead} onAgain={reset} />}
             {state.k === "done" && state.r.kind !== "link" && <ResultCard key={state.input + state.r.result.score} r={state.r.result} input={state.input} headRef={resultHead} onAgain={reset} />}
           </AnimatePresence>
         </section>
@@ -589,7 +589,7 @@ const LINK_TONE: Record<LinkVerdict, { head: string; ink: string; icon: string; 
 };
 
 /** A link's answer: where it really goes, what was found, and which checks were (not) done. */
-function LinkResultCard({ r, headRef, onAgain }: { r: LinkResult; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }) {
+function LinkResultCard({ r, url, headRef, onAgain }: { r: LinkResult; url: string; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }) {
   const { t } = useI18n();
   const c = t.check;
   const l = c.link;
@@ -679,6 +679,7 @@ function LinkResultCard({ r, headRef, onAgain }: { r: LinkResult; headRef: React
               })}
             </ul>
           </section>
+          {r.checks.destination === "available" && <ScanPanel url={url} />}
           <section aria-labelledby="link-do">
             <h3 id="link-do" className="text-lg font-bold">{c.doNow}</h3>
             <ul lang="th" className="mt-3 grid gap-2">
@@ -768,4 +769,115 @@ function Marked({ text, ranges }: { text: string; ranges: [number, number][] }) 
 
 function Spinner({ className = "" }: { className?: string }) {
   return <span aria-hidden="true" className={`inline-block size-5 shrink-0 animate-spin rounded-full border-[2.5px] border-current border-r-transparent motion-reduce:animate-none ${className}`} />;
+}
+
+/** Cloudflare's answer about one scan, as check-api passes it on. */
+type Scan = {
+  status: "pending" | "done" | "failed";
+  finalUrl?: string | null;
+  finalDomain?: string | null;
+  title?: string | null;
+  malicious?: boolean | null;
+  categories?: string[];
+  phishing?: string[];
+  scannedAt?: string | null;
+  screenshot?: string | null;
+  reportUrl?: string;
+};
+
+/**
+ * "Open the page for me": only when the visitor asks. Cloudflare's URL Scanner opens the page in its own
+ * browser; on the free plan the scan is public, which the button says before anything is sent.
+ */
+function ScanPanel({ url }: { url: string }) {
+  const { t } = useI18n();
+  const s = t.check.scan;
+  type St = { k: "idle" } | { k: "sending" } | { k: "waiting"; id: string; sent: string; since: number } | { k: "done"; scan: Scan; sent: string; img: string | null } | { k: "error"; code: string; wait?: number };
+  const [st, setSt] = useState<St>({ k: "idle" });
+
+  useEffect(() => {
+    if (st.k !== "waiting") return;
+    let stop = false;
+    const tick = async () => {
+      if (stop) return;
+      try {
+        const res = await fetch(`${API}/check/url/scan/${st.id}`);
+        if (res.ok) {
+          const scan = (await res.json()) as Scan;
+          if (scan.status !== "pending") {
+            // Loaded straight from the checking server (allowed by the page's img-src).
+            if (!stop) setSt({ k: "done", scan, sent: st.sent, img: scan.screenshot ? `${API}${scan.screenshot}` : null });
+            return;
+          }
+        }
+      } catch { /* try again below */ }
+      if (Date.now() - st.since > 150_000) { if (!stop) setSt({ k: "error", code: "timeout" }); return; }
+      setTimeout(tick, 8000);
+    };
+    const first = setTimeout(tick, 12000);
+    return () => { stop = true; clearTimeout(first); };
+  }, [st]);
+
+  const start = async () => {
+    setSt({ k: "sending" });
+    try {
+      const res = await fetch(`${API}/check/url/scan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
+      const o = await res.json();
+      if (res.ok && o.scan) setSt({ k: "waiting", id: o.scan, sent: o.sentUrl, since: Date.now() });
+      else setSt({ k: "error", code: String(o.error ?? "scan_failed"), wait: o.retryAfter });
+    } catch {
+      setSt({ k: "error", code: "network" });
+    }
+  };
+
+  return (
+    <section aria-labelledby="scan-title" className="rounded-xl bg-canvas p-4 ring-1 ring-line">
+      <h3 id="scan-title" className="text-lg font-bold">{s.title}</h3>
+      {st.k === "idle" && (
+        <>
+          <p className="mt-1 text-[0.95rem] text-muted">{s.what}</p>
+          <p className="mt-2 text-sm font-semibold text-amber-ink">{s.publicWarning}</p>
+          <button type="button" onClick={start} className="btn btn-primary mt-3 w-full !rounded-xl">{s.button}</button>
+        </>
+      )}
+      {(st.k === "sending" || st.k === "waiting") && (
+        <p role="status" className="mt-2 text-[0.95rem]">{s.waiting}{st.k === "waiting" && <span dir="ltr" className="mt-1 block break-all text-sm text-muted">{st.sent}</span>}</p>
+      )}
+      {st.k === "error" && (
+        <div className="mt-2">
+          <p role="alert" className="text-[0.95rem]">{(s.errors as Record<string, string>)[st.code] ?? s.errors.scan_failed}{st.wait ? ` (${st.wait} ${s.seconds})` : ""}</p>
+          <button type="button" onClick={() => setSt({ k: "idle" })} className="btn mt-2 w-full !rounded-xl">{s.retry}</button>
+        </div>
+      )}
+      {st.k === "done" && <ScanResult scan={st.scan} sent={st.sent} img={st.img} />}
+    </section>
+  );
+}
+
+function ScanResult({ scan, sent, img }: { scan: Scan; sent: string; img: string | null }) {
+  const { t } = useI18n();
+  const s = t.check.scan;
+  if (scan.status === "failed") return <p className="mt-2 text-[0.95rem]">{s.failed}</p>;
+  const bad = scan.malicious === true || (scan.phishing?.length ?? 0) > 0;
+  const moved = scan.finalUrl && scan.finalUrl.replace(/\/$/, "") !== sent.replace(/\/$/, "");
+  return (
+    <div className="mt-3 grid gap-3 [&>*]:min-w-0">
+      <p className={`rounded-lg px-3 py-2 font-semibold ${bad ? "bg-[#FDEDED] text-[#9B1C1C]" : "bg-white text-ink ring-1 ring-line"}`}>
+        {bad ? s.malicious : scan.malicious === false ? s.notMalicious : s.noVerdict}
+        {bad && (scan.phishing?.length ?? 0) > 0 && <span className="block text-sm font-normal">{s.posesAs} {scan.phishing!.join(", ")}</span>}
+      </p>
+      {moved && (
+        <p className="text-[0.95rem]">{s.endedAt} <span dir="ltr" className="break-all font-semibold [overflow-wrap:anywhere]">{scan.finalUrl}</span></p>
+      )}
+      {scan.title && <p className="text-[0.95rem] text-muted">{s.pageTitle} “{scan.title}”</p>}
+      {img && (
+        <figure>
+          {/* eslint-disable-next-line @next/next/no-img-element -- a one-off image from the checking server */}
+          <img src={img} alt={s.screenshotAlt} className="mx-auto max-h-[640px] w-auto rounded-lg ring-1 ring-line" />
+          <figcaption className="mt-1 text-center text-sm text-muted">{s.screenshotCaption}</figcaption>
+        </figure>
+      )}
+      <p className="text-sm text-muted">{s.disclaimer}{scan.reportUrl && <> · <a href={scan.reportUrl} target="_blank" rel="noopener noreferrer" className="underline">{s.report}</a></>}</p>
+    </div>
+  );
 }

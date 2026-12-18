@@ -33,7 +33,8 @@ for (const page of pages) {
     "default-src 'self'",
     `script-src 'self' ${[...hashes].join(" ")}`,
     "style-src 'self' 'unsafe-inline'", // style="" attributes from animations
-    "img-src 'self' data:",
+    // The checker page shows the scan screenshot, which the checking server serves.
+    `img-src 'self' data:${(extraConnect[page] ?? []).map((o) => ` ${o}`).join("")}`,
     "font-src 'self'",
     `connect-src 'self'${(extraConnect[page] ?? []).map((o) => ` ${o}`).join("")}`,
     "frame-src 'none'",

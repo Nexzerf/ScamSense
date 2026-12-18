@@ -121,7 +121,7 @@ GET  /health         {"ok":true,"model":"ready|missing","feeds":"completed|parti
   * โดเมนจากรายการ URLhaus 40 โดเมน: 16 โดเมนจดไม่ถึง 30 วัน ได้ `suspicious` โดยไม่ต้องพึ่งรายการ
   * เวลา p50 0.1–0.6 วินาที ช้าสุด 1.2 วินาที (หมดเวลาที่ 5 วินาที)
 
-## การเปิดหน้าเว็บและภาพหน้าจอ: Cloudflare URL Scanner (เตรียมไว้ ยังไม่เปิดใช้)
+## การเปิดหน้าเว็บและภาพหน้าจอ: Cloudflare URL Scanner
 
 ข้อมูลจากเอกสารทางการ (อ่านเมื่อ 2026-12-18):
 https://developers.cloudflare.com/radar/investigate/url-scanner/ และ https://developers.cloudflare.com/security-center/investigate/scan-limits/
@@ -134,7 +134,22 @@ https://developers.cloudflare.com/radar/investigate/url-scanner/ และ https
   * แปลว่าบัญชีฟรีทุกการสแกนจะเป็นสาธารณะ อยู่ในรายการ recent scans และค้นหาได้บน Cloudflare Radar
   * Unlisted มีตั้งแต่แผน Self serve (แผนเสียเงิน) 500 ครั้ง/เดือน
   * อาจได้ "hostname was recently scanned" หรือ 429 เมื่อถี่เกิน
-* **ยังไม่ได้เขียนโค้ด** รอเลือกวิธีจัดการเรื่องสแกนเป็นสาธารณะ
+* **ทางที่เลือก (ผู้ดูแลเลือก 2026-12-18): บัญชีฟรี สแกนแบบสาธารณะ เฉพาะเมื่อผู้ใช้กดเอง**
+
+`UrlScanner.kt` เปิดใช้เมื่อตั้งทั้ง `CF_ACCOUNT_ID` และ `CF_URLSCAN_TOKEN` บน Render (ไม่มีก็ปิด และหน้าเว็บไม่แสดงปุ่ม)
+
+* `POST /check/url/scan {"url"}` ส่งให้ Cloudflare สแกน ได้ `{"scan": id, "sentUrl", "visibility": "public"}`
+  * **ตัด query string และ fragment ทิ้งก่อนส่ง** ส่งไปแค่ `scheme://host[:port]/path` เพราะผลสแกนเป็นสาธารณะ และข้อมูลส่วนตัวมักอยู่หลัง `?`
+  * ขอภาพหน้าจอขนาดมือถืออย่างเดียว
+  * เว้นอย่างน้อย 10 วินาทีระหว่างการส่ง (ข้อจำกัดของแผนฟรี) และไม่เกิน 150 ครั้งต่อวัน (โควตา 5,000 ต่อเดือน) เกินแล้วตอบ `scan_busy` / `scan_quota`
+  * Cloudflare ตอบว่าเพิ่งสแกนชื่อนี้ไป: ใช้ผลสแกนล่าสุดของที่อยู่เดียวกันแทน
+* `GET /check/url/scan/{id}` ผล: `pending` ระหว่างสแกน หรือ `done` / `failed` พร้อม `finalUrl`, `title`, `malicious`, `phishing`, `categories`, `reportUrl`
+* `GET /check/url/scan/{id}/screenshot.png` ภาพหน้าจอ ผ่านเซิร์ฟเวอร์นี้ (token ไม่ไปถึงเบราว์เซอร์และไม่ลง log)
+* รับเฉพาะ scan id รูปแบบ UUID จึงใช้เส้นทางนี้เรียก API อื่นของ Cloudflare ไม่ได้
+* เมื่อเปิดใช้ ผลตรวจลิงก์มี `checks.destination = "available"` หน้าเว็บจึงแสดงกล่อง "เปิดดูหน้าเว็บแทนคุณ" พร้อมคำเตือนว่าผลเป็นสาธารณะ และห้ามกดถ้าลิงก์มีข้อมูลส่วนตัว
+* การเลือกประเทศที่ใช้สแกน (เช่น `TH`) ไม่ได้ใช้ เพราะหน้าแดชบอร์ดระบุว่าเป็นความสามารถของลูกค้า Enterprise
+* **ทดสอบแล้ว:** unit test กับคำตอบจำลองตามรูปแบบในเอกสาร API (ตัด query, จังหวะ 10 วินาที, โควตาต่อวัน, ใช้ผลเดิม, pending/done, ภาพหน้าจอ, id ผิดรูป) และทดสอบหน้าเว็บในเบราว์เซอร์กับคำตอบจำลอง
+* **ยังไม่ได้ทดสอบกับ Cloudflare จริง** เพราะยังไม่มี token
 
 ## ชั้นที่ 3: เปิดหน้าเว็บปลายทาง (ปิดไว้)
 
@@ -161,7 +176,7 @@ https://developers.cloudflare.com/radar/investigate/url-scanner/ และ https
 
 ## การทดสอบที่รันจริง (2026-12-18)
 
-* `./gradlew :check-api:test`: 41 test ผ่าน ครอบคลุม
+* `./gradlew :check-api:test`: 46 test ผ่าน ครอบคลุม
   * test ล็อกพฤติกรรม `POST /check` เดิม
   * การแยกส่วนลิงก์: IDN, โดเมนไทย, private suffix, IP, พอร์ต, หลายลิงก์, scheme อื่น
   * verdict, รายการเว็บอันตรายจาก fixture ทดสอบ, ข้อมูลหาย/เก่า, สลับไฟล์ atomic, rate limit

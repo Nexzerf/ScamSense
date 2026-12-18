@@ -16,6 +16,8 @@ Singapore, Docker (`./check-api/Dockerfile`, context `./check-api`), branch
 `claude/youthful-heisenberg-2futus`, env `ALLOWED_ORIGINS` and `RATE_PER_MINUTE`, and optionally
 `URLHAUS_AUTH_KEY` (free abuse.ch key: the URLhaus list is then downloaded every hour; never put it in git).
 Domain age is looked up from the registries' RDAP services (only the domain name is sent); `DOMAIN_AGE=off` turns it off.
+With `CF_ACCOUNT_ID` and `CF_URLSCAN_TOKEN` (Cloudflare Custom Token, Account > URL Scanner > Edit), a visitor can ask
+for the page to be opened by Cloudflare's URL Scanner (public scan, query string cut): `POST /check/url/scan`.
 Auto-deploy is off so website commits don't rebuild it: after changing `check-api/`, deploy it
 from the Render dashboard (Manual Deploy). The same Dockerfile also runs as a Hugging Face Docker Space.
 

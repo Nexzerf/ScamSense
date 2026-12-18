@@ -620,6 +620,36 @@
     },
     "scoreLabel": "Risk score",
     "scoreNote": "A score from the rules and the AI, not a probability · 30+ suspicious · 60+ dangerous",
+    "scan": {
+      "title": "Open the page for me (screenshot)",
+      "what": "Cloudflare URL Scanner opens this page in Cloudflare's own browser and sends back a screenshot, where the link really ends up, and Cloudflare's verdict. Your device never opens the link.",
+      "publicWarning": "The scan is public on Cloudflare Radar (anyone can find it). The part after a ? is cut before sending, but if the link is yours or has personal data in it (e.g. a password-reset link), don't press this.",
+      "button": "Open this page (public scan)",
+      "waiting": "Cloudflare is opening the page. This takes about 30–60 seconds.",
+      "seconds": "seconds",
+      "retry": "Try again",
+      "failed": "Cloudflare could not open this page (it may be down, or the site name may not exist).",
+      "malicious": "Cloudflare found this page dangerous. Don't enter anything on it.",
+      "posesAs": "Poses as:",
+      "notMalicious": "Cloudflare did not find this page dangerous at the time of the scan.",
+      "noVerdict": "Cloudflare has no verdict for this page yet.",
+      "endedAt": "The link ended up at",
+      "pageTitle": "Page title:",
+      "screenshotAlt": "Screenshot of the page Cloudflare opened (phone size)",
+      "screenshotCaption": "What Cloudflare saw. If it looks like a bank or agency but the site name isn't theirs, it's a fake.",
+      "disclaimer": "Some scam sites show scanners an ordinary page, so this is one piece of evidence, not a promise that the site is safe.",
+      "report": "Full report on Cloudflare",
+      "errors": {
+        "scan_busy": "Someone else is scanning. One link can be scanned every 10 seconds; try again.",
+        "scan_quota": "Today's scan quota is used up. Try again tomorrow.",
+        "scan_off": "Opening pages is turned off right now.",
+        "scan_failed": "Could not send the link to Cloudflare. Try again.",
+        "invalid_url": "This link can't be scanned.",
+        "rate_limited": "Too many checks. Wait a moment and try again.",
+        "network": "Can't reach the server. Try again.",
+        "timeout": "Cloudflare took too long. Try again."
+      }
+    },
     "listed": {
       "reason": "A link is on a dangerous-links list",
       "detail": "A link in this message matches a link on URLhaus (abuse.ch), a list of links used to spread malware. See \"Each part, checked on its own\".",
@@ -676,6 +706,7 @@
           "not_applicable": "Domain age: not needed (official domain, IP address, or a site on a shared platform)"
         },
         "destination": {
+          "available": "Page not opened yet (use the button below to have Cloudflare open it)",
           "not_requested": "The web page was not opened",
           "disabled": "Opening the web page is turned off on the server"
         }
