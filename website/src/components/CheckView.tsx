@@ -8,7 +8,7 @@ import { fmt, useI18n } from "@/i18n/I18nProvider";
 import { DownloadButton } from "./Download";
 import { Faq } from "./Faq";
 import { Footer } from "./Footer";
-import { IconArrow, IconClose, IconCopy, IconLock, IconPhone, IconRestart, IconShieldAlert, IconShieldCheck } from "./Icons";
+import { IconArrow, IconClose, IconCopy, IconInfo, IconLink, IconLock, IconMessageSearch, IconPhone, IconRestart, IconShieldAlert, IconShieldCheck } from "./Icons";
 import { Navbar } from "./Navbar";
 import { PageMeta } from "./PageMeta";
 import { Reveal } from "./Reveal";
@@ -35,28 +35,49 @@ type Result = {
   advice: string[];
   ai: { used: boolean; probability: number | null };
 };
+/** The answer of POST /check/url (check-api/URL-CHECK.md). No score: it is not calibrated. */
+type LinkVerdict = "dangerous" | "suspicious" | "no_known_risk" | "unknown";
+type Evidence = { source: string; kind: "risk" | "info"; code: string; title: string; detail: string };
+type LinkResult = {
+  verdict: LinkVerdict;
+  displayHost: string;
+  asciiHost: string;
+  registrableDomain: string | null;
+  checks: { structure: string; feeds: string; destination: string };
+  evidence: Evidence[];
+  advice: string[];
+  feeds: { name: string; state: string; snapshot: string | null }[];
+};
+type Mode = "message" | "link" | "phone";
+const MODES: Mode[] = ["message", "link", "phone"];
+const ENDPOINT: Record<Mode, string> = { message: "/check/message", link: "/check/url", phone: "/check/phone" };
 type State =
   | { k: "idle" }
   | { k: "checking"; slow: boolean }
-  | { k: "done"; r: Result; input: string }
-  | { k: "error"; msg: "network" | "rate" | "busy" | "empty"; serverMsg?: string };
+  | { k: "done"; mode: "message" | "phone"; r: Result; input: string }
+  | { k: "done"; mode: "link"; r: LinkResult; input: string }
+  | { k: "error"; msg: "network" | "rate" | "busy" | "empty" | "badLink"; serverMsg?: string; reason?: string };
+
+/** One link alone ("https://…", "bit.ly/x"), or one phone number: offered a better mode, never switched silently. */
+const LONE_LINK = /^(https?:\/\/)?[^\s/@]+\.[a-z\u0E00-\u0E7F]{2,}([/?#]\S*)?$/i;
+const LONE_PHONE = /^\+?[\d\s\-().#]{3,20}$/;
 
 class Retry extends Error {}
 
 /** One check. Throws Retry while the server is still waking up (no answer, or the host's own 5xx page). */
-async function postCheck(text: string, signal: AbortSignal): Promise<{ ok: true; r: Result } | { ok: false; code: string; message?: string }> {
+async function postCheck(path: string, payload: object, signal: AbortSignal): Promise<{ ok: true; r: unknown } | { ok: false; code: string; message?: string; reason?: string }> {
   let res: Response;
   try {
     // text/plain keeps this a "simple" request: no CORS preflight round trip.
-    res = await fetch(`${API}/check`, { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify({ text }), signal });
+    res = await fetch(`${API}${path}`, { method: "POST", headers: { "Content-Type": "text/plain;charset=UTF-8" }, body: JSON.stringify(payload), signal });
   } catch (e) {
     if (signal.aborted) throw e;
     throw new Retry();
   }
   const body = await res.json().catch(() => null);
   if (!body) throw new Retry(); // not our server answering yet
-  if (res.ok) return { ok: true, r: body as Result };
-  return { ok: false, code: String(body.error ?? "network"), message: body.message };
+  if (res.ok) return { ok: true, r: body };
+  return { ok: false, code: String(body.error ?? "network"), message: body.message, reason: body.reason };
 }
 
 /**
@@ -92,11 +113,17 @@ function marks(text: string, signals: Signal[]): [number, number][] {
 export function CheckView() {
   const { t, lang } = useI18n();
   const c = t.check;
-  const [text, setText] = useState("");
+  const [mode, setModeRaw] = useState<Mode>("message");
+  // Each mode keeps its own input, so switching back and forth loses nothing.
+  const [texts, setTexts] = useState<Record<Mode, string>>({ message: "", link: "", phone: "" });
+  const text = texts[mode];
+  const setText = (v: string) => setTexts((t) => ({ ...t, [mode]: v }));
   const [state, setState] = useState<State>({ k: "idle" });
   const [pasteNote, setPasteNote] = useState(false);
   const [canPaste, setCanPaste] = useState(false);
   const box = useRef<HTMLTextAreaElement>(null);
+  const line = useRef<HTMLInputElement>(null);
+  const focusInput = (opts?: FocusOptions) => (mode === "message" ? box.current : line.current)?.focus(opts);
   const resultHead = useRef<HTMLHeadingElement>(null);
   const abort = useRef<AbortController | null>(null);
 
@@ -112,11 +139,19 @@ export function CheckView() {
     if (state.k === "done") resultHead.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [state.k]);
 
-  async function check(value = text) {
+  /** Switching mode drops a check in flight, so an old answer can never replace the new one. */
+  function setMode(m: Mode, carry?: string) {
+    abort.current?.abort();
+    setModeRaw(m);
+    if (carry !== undefined) setTexts((t) => ({ ...t, [m]: carry }));
+    setState({ k: "idle" });
+  }
+
+  async function check(value = text, m: Mode = mode) {
     const input = value.trim();
     if (!input) {
       setState({ k: "error", msg: "empty" });
-      box.current?.focus();
+      focusInput();
       return;
     }
     abort.current?.abort();
@@ -125,12 +160,15 @@ export function CheckView() {
     setState({ k: "checking", slow: false });
     const slowTimer = setTimeout(() => setState((s) => (s.k === "checking" ? { k: "checking", slow: true } : s)), 3500);
     const deadline = Date.now() + WAKE_MS;
-    const sent = input.slice(0, MAX);
+    const sent = m === "link" ? input : input.slice(0, MAX);
+    const payload = m === "link" ? { url: sent, inspect: false } : { text: sent };
     try {
       for (;;) {
         try {
-          const out = await postCheck(sent, ctl.signal);
-          if (out.ok) setState({ k: "done", r: out.r, input: sent });
+          const out = await postCheck(ENDPOINT[m], payload, ctl.signal);
+          if (ctl.signal.aborted) return;
+          if (out.ok) setState(m === "link" ? { k: "done", mode: "link", r: out.r as LinkResult, input: sent } : { k: "done", mode: m, r: out.r as Result, input: sent });
+          else if (out.code === "invalid_url") setState({ k: "error", msg: "badLink", reason: out.reason });
           else if (out.code === "rate_limited") setState({ k: "error", msg: "rate" });
           else if (out.code === "busy") setState({ k: "error", msg: "busy" });
           else if (out.code === "invalid") setState({ k: "error", msg: "empty", serverMsg: out.message });
@@ -158,10 +196,10 @@ export function CheckView() {
         setText(s);
         setState({ k: "idle" });
       }
-      box.current?.focus();
+      focusInput();
     } catch {
       setPasteNote(true);
-      box.current?.focus();
+      focusInput();
     }
   }
 
@@ -171,12 +209,19 @@ export function CheckView() {
     setState({ k: "idle" });
     setPasteNote(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    box.current?.focus({ preventScroll: true });
+    focusInput({ preventScroll: true });
   }
 
   const checking = state.k === "checking";
   const errorText =
-    state.k === "error" ? (state.msg === "empty" ? (lang === "th" && state.serverMsg) || c.errors.empty : c.errors[state.msg]) : null;
+    state.k !== "error" ? null
+    : state.msg === "badLink" ? (c.link.errors as Record<string, string>)[state.reason ?? ""] ?? c.link.errors.invalid_host
+    : state.msg === "empty" ? (lang === "th" && state.serverMsg) || (mode === "link" ? c.link.errors.empty : c.errors.empty)
+    : c.errors[state.msg];
+  const trimmed = text.trim();
+  const hint = mode === "message" && trimmed && !checking ? (LONE_LINK.test(trimmed) ? "link" : LONE_PHONE.test(trimmed) ? "phone" : null) : null;
+  const examples = mode === "message" ? c.exampleItems : mode === "link" ? c.link.examples : c.phone.examples;
+  const submitLabel = mode === "message" ? c.submit : mode === "link" ? c.link.submit : c.phone.submit;
 
   return (
     <>
@@ -203,10 +248,62 @@ export function CheckView() {
               check();
             }}
           >
-            <div className="rounded-2xl bg-white shadow-[0_1px_2px_rgb(29_31_36/0.04),0_10px_30px_-18px_rgb(29_31_36/0.25)] ring-1 ring-line transition-shadow focus-within:ring-2 focus-within:ring-accent">
-              <label htmlFor="msg" className="sr-only">
-                {c.label}
+            <div role="tablist" aria-label={c.modes.label} className="mb-3 grid grid-cols-3 gap-1 rounded-2xl bg-canvas p-1 ring-1 ring-line">
+              {MODES.map((m) => {
+                const Ico = m === "message" ? IconMessageSearch : m === "link" ? IconLink : IconPhone;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    role="tab"
+                    id={`tab-${m}`}
+                    aria-selected={mode === m}
+                    aria-controls="check-input"
+                    tabIndex={mode === m ? 0 : -1}
+                    onClick={() => setMode(m)}
+                    onKeyDown={(e) => {
+                      const i = MODES.indexOf(mode);
+                      const next = e.key === "ArrowRight" ? MODES[(i + 1) % 3] : e.key === "ArrowLeft" ? MODES[(i + 2) % 3] : null;
+                      if (next) {
+                        e.preventDefault();
+                        setMode(next);
+                        document.getElementById(`tab-${next}`)?.focus();
+                      }
+                    }}
+                    className={`inline-flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-1.5 text-[0.95rem] font-semibold transition-colors sm:gap-2 sm:px-2 sm:text-base ${mode === m ? "bg-white text-accent-ink shadow-sm ring-1 ring-line" : "text-muted hover:text-ink"}`}
+                  >
+                    <Ico className="hidden size-5 shrink-0 min-[360px]:block" />
+                    {c.modes[m]}
+                  </button>
+                );
+              })}
+            </div>
+            <div id="check-input" role="tabpanel" aria-labelledby={`tab-${mode}`} className="rounded-2xl bg-white shadow-[0_1px_2px_rgb(29_31_36/0.04),0_10px_30px_-18px_rgb(29_31_36/0.25)] ring-1 ring-line transition-shadow focus-within:ring-2 focus-within:ring-accent">
+              <label htmlFor={mode === "message" ? "msg" : "line"} className="sr-only">
+                {mode === "message" ? c.label : mode === "link" ? c.link.label : c.phone.label}
               </label>
+              {mode !== "message" ? (
+                <input
+                  id="line"
+                  ref={line}
+                  value={text}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    if (state.k === "error") setState({ k: "idle" });
+                  }}
+                  type={mode === "phone" ? "tel" : "text"}
+                  inputMode={mode === "phone" ? "tel" : "url"}
+                  autoComplete="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  dir="ltr"
+                  maxLength={mode === "link" ? 2048 : 40}
+                  placeholder={mode === "link" ? c.link.placeholder : c.phone.placeholder}
+                  aria-describedby="msg-error"
+                  aria-invalid={state.k === "error" && (state.msg === "empty" || state.msg === "badLink")}
+                  className="focus-frame block min-h-16 w-full rounded-t-2xl bg-transparent px-5 pt-3 text-lg placeholder:text-muted/75 focus:outline-none"
+                />
+              ) : (
               <textarea
                 id="msg"
                 ref={box}
@@ -227,6 +324,7 @@ export function CheckView() {
                 aria-invalid={state.k === "error" && state.msg === "empty"}
                 className="focus-frame block min-h-44 w-full resize-y rounded-t-2xl bg-transparent px-5 pb-2 pt-5 text-lg leading-relaxed placeholder:text-muted/75 focus:outline-none sm:min-h-52"
               />
+              )}
               <div className="flex items-center justify-between gap-3 px-3 pb-3">
                 <div className="flex items-center gap-1">
                   {canPaste && (
@@ -243,21 +341,35 @@ export function CheckView() {
                   )}
                 </div>
                 {/* On phones the counter only shows near the limit, so the two buttons keep their room. */}
-                <span id="msg-help" className={`shrink-0 text-sm tabular-nums ${text.length > MAX ? "font-semibold text-amber-ink" : "text-muted"} ${text.length > MAX * 0.9 ? "" : "hidden sm:inline"}`}>
-                  {text.length.toLocaleString()}/{MAX.toLocaleString()}
-                </span>
+                {mode === "message" && (
+                  <span id="msg-help" className={`shrink-0 text-sm tabular-nums ${text.length > MAX ? "font-semibold text-amber-ink" : "text-muted"} ${text.length > MAX * 0.9 ? "" : "hidden sm:inline"}`}>
+                    {text.length.toLocaleString()}/{MAX.toLocaleString()}
+                  </span>
+                )}
               </div>
             </div>
-            {text.length > MAX && <p className="mt-2 text-sm text-muted">{fmt(c.tooLong, { max: MAX.toLocaleString() })}</p>}
+            {mode === "message" && text.length > MAX && <p className="mt-2 text-sm text-muted">{fmt(c.tooLong, { max: MAX.toLocaleString() })}</p>}
+            {hint && (
+              <div className="mt-3 flex flex-col gap-2 rounded-xl bg-accent-soft p-4 text-accent-ink sm:flex-row sm:items-center sm:justify-between">
+                <p className="flex gap-2">
+                  <IconInfo className="mt-0.5 size-5 shrink-0" />
+                  <span>{hint === "link" ? c.hint.link : c.hint.phone}</span>
+                </p>
+                <button type="button" onClick={() => setMode(hint, trimmed)} className="btn btn-ghost !min-h-11 shrink-0 !rounded-xl bg-white">
+                  {hint === "link" ? <IconLink className="size-5" /> : <IconPhone className="size-5" />}
+                  {hint === "link" ? c.hint.switchLink : c.hint.switchPhone}
+                </button>
+              </div>
+            )}
             {pasteNote && <p className="mt-2 text-sm font-semibold text-amber-ink">{c.errors.pasteDenied}</p>}
 
             <button type="submit" disabled={checking} className="btn btn-primary mt-4 w-full !min-h-14 !rounded-xl text-lg !shadow-none disabled:cursor-wait disabled:opacity-80">
               {checking ? <Spinner /> : <IconShieldCheck className="size-6" />}
-              {checking ? c.checking : c.submit}
+              {checking ? c.checking : submitLabel}
             </button>
             <p className="mt-3 text-center text-sm text-muted">
               <IconLock className="mr-1.5 inline size-4 -translate-y-px align-middle" />
-              {c.privacy}
+              {mode === "link" ? c.link.privacy : c.privacy}
             </p>
           </form>
 
@@ -266,7 +378,7 @@ export function CheckView() {
             <div className="enter mt-8 text-center" style={{ "--d": "240ms" } as React.CSSProperties}>
               <p className="text-sm font-semibold text-muted">{c.examples}</p>
               <ul className="mt-1 flex flex-wrap justify-center">
-                {c.exampleItems.map((x, i) => (
+                {examples.map((x, i) => (
                   <li key={x.label} className="flex items-center">
                     {i > 0 && <span aria-hidden="true" className="px-1 text-line">·</span>}
                     <button
@@ -291,7 +403,7 @@ export function CheckView() {
             {errorText && (
               <div id="msg-error" role="alert" className="mt-6 rounded-2xl bg-amber-soft p-5 text-amber-ink ring-1 ring-amber/40">
                 <p className="font-semibold">{errorText}</p>
-                {state.k === "error" && state.msg !== "empty" && (
+                {state.k === "error" && state.msg !== "empty" && state.msg !== "badLink" && (
                   <button type="button" onClick={() => check()} className="btn btn-ghost mt-3 !min-h-12 !rounded-xl">
                     <IconRestart className="size-5" />
                     {c.errors.retry}
@@ -302,7 +414,8 @@ export function CheckView() {
           </div>
 
           <AnimatePresence mode="wait">
-            {state.k === "done" && <ResultCard key={state.input + state.r.score} r={state.r} input={state.input} headRef={resultHead} onAgain={reset} />}
+            {state.k === "done" && state.mode === "link" && <LinkResultCard key={"l" + state.input} r={state.r} headRef={resultHead} onAgain={reset} />}
+            {state.k === "done" && state.mode !== "link" && <ResultCard key={state.mode + state.input + state.r.score} r={state.r} input={state.input} headRef={resultHead} onAgain={reset} again={state.mode === "phone" ? c.phone.again : c.result.again} />}
           </AnimatePresence>
         </section>
 
@@ -394,7 +507,7 @@ const TONE: Record<Level, { head: string; ink: string; icon: string; bar: string
 /** Reasons and advice shown before "show all". */
 const TOP = 3;
 
-function ResultCard({ r, input, headRef, onAgain }: { r: Result; input: string; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }) {
+function ResultCard({ r, input, headRef, onAgain, again }: { r: Result; input: string; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void; again: string }) {
   const { t, lang } = useI18n();
   const c = t.check;
   const [all, setAll] = useState(false);
@@ -528,7 +641,7 @@ function ResultCard({ r, input, headRef, onAgain }: { r: Result; input: string; 
           <div className="grid gap-3 sm:grid-cols-2">
             <button type="button" onClick={onAgain} className="btn btn-primary !min-h-14 !rounded-xl !shadow-none">
               <IconRestart className="size-5" />
-              {c.result.again}
+              {again}
             </button>
             {risky ? (
               <a href="tel:1441" className="btn btn-ghost !min-h-14 !rounded-xl text-ink">
@@ -550,6 +663,132 @@ function ResultCard({ r, input, headRef, onAgain }: { r: Result; input: string; 
         </div>
         <DownloadButton compact className="shrink-0 !min-h-12 !bg-white !text-accent-ink ring-1 ring-line hover:!bg-accent-soft" />
       </aside>
+    </m.div>
+  );
+}
+
+const LINK_TONE: Record<LinkVerdict, { head: string; ink: string; icon: string; bar: string }> = {
+  dangerous: TONE.dangerous,
+  suspicious: TONE.suspicious,
+  // Never green: "no risk found in what was checked" is not "safe", and "unknown" is not either.
+  no_known_risk: { head: "bg-accent-soft", ink: "text-accent-ink", icon: "bg-accent text-white", bar: "bg-accent" },
+  unknown: { head: "bg-canvas", ink: "text-ink", icon: "bg-muted text-white", bar: "bg-muted" },
+};
+
+/** A link's answer: where it really goes, what was found, and which checks were (not) done. */
+function LinkResultCard({ r, headRef, onAgain }: { r: LinkResult; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }) {
+  const { t } = useI18n();
+  const c = t.check;
+  const l = c.link;
+  const tone = LINK_TONE[r.verdict];
+  const risky = r.verdict === "dangerous" || r.verdict === "suspicious";
+  const found = r.evidence.filter((e) => e.kind === "risk");
+  const notes = r.evidence.filter((e) => e.kind === "info");
+  const checkText = (k: "structure" | "feeds" | "destination") => (l.checks[k] as Record<string, string>)[r.checks[k]] ?? r.checks[k];
+  const freshest = r.feeds.map((f) => f.snapshot).filter(Boolean).sort().pop();
+  return (
+    <m.div data-motion initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.45, ease }} className="mt-8 scroll-mt-28">
+      <article className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgb(29_31_36/0.04),0_16px_40px_-24px_rgb(29_31_36/0.35)] ring-1 ring-line">
+        <div className={`px-6 pb-7 pt-8 text-center sm:px-10 ${tone.head}`}>
+          <span aria-hidden="true" className={`mx-auto grid size-16 place-items-center rounded-full ${tone.icon}`}>
+            {risky ? <IconShieldAlert className="size-9" /> : r.verdict === "no_known_risk" ? <IconShieldCheck className="size-9" /> : <IconInfo className="size-9" />}
+          </span>
+          <h2 ref={headRef} tabIndex={-1} className={`mt-4 scroll-mt-44 text-2xl font-bold focus:outline-none sm:text-3xl ${tone.ink}`}>
+            {l.verdict[r.verdict]}
+          </h2>
+          <p className={`mt-2 text-lg font-semibold ${tone.ink}`}>{l.verdictSub[r.verdict]}</p>
+          {/* The real site, as text: never a link to open. */}
+          <div className="mx-auto mt-6 max-w-md rounded-xl bg-white/80 p-4 text-left ring-1 ring-line">
+            <p className="text-sm font-semibold text-muted">{l.host}</p>
+            <p dir="ltr" className="mt-1 break-all font-[family-name:var(--font-en)] text-xl font-bold text-ink">{r.displayHost}</p>
+            {r.asciiHost !== r.displayHost && (
+              <p className="mt-1 text-sm text-muted">
+                {l.ascii}: <span dir="ltr" className="break-all">{r.asciiHost}</span>
+              </p>
+            )}
+            {r.registrableDomain && r.registrableDomain !== r.displayHost && (
+              <p className="mt-1 text-sm text-muted">
+                {l.registrable}: <span dir="ltr" className="break-all">{r.registrableDomain}</span>
+              </p>
+            )}
+          </div>
+        </div>
+
+        <div className="grid gap-7 px-6 py-7 sm:px-10">
+          {found.length > 0 && (
+            <section aria-labelledby="link-found">
+              <h3 id="link-found" className="text-lg font-bold">{l.found}</h3>
+              <ul lang="th" className="mt-3 grid gap-3">
+                {found.map((e, i) => (
+                  <li key={`${e.code}-${i}`} className="flex gap-3">
+                    <span aria-hidden="true" className={`mt-[0.6em] size-2 shrink-0 rounded-full ${tone.bar}`} />
+                    <span>
+                      <span className="font-semibold">{e.title}</span>
+                      <span className="mt-0.5 block text-[0.95rem] text-muted">{e.detail}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {notes.length > 0 && (
+            <section aria-labelledby="link-notes">
+              <h3 id="link-notes" className="text-lg font-bold">{l.notes}</h3>
+              <ul lang="th" className="mt-3 grid gap-3">
+                {notes.map((e, i) => (
+                  <li key={`${e.code}-${i}`} className="flex gap-3">
+                    <IconInfo className="mt-0.5 size-5 shrink-0 text-accent" />
+                    <span>
+                      <span className="font-semibold">{e.title}</span>
+                      <span className="mt-0.5 block text-[0.95rem] text-muted">{e.detail}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <section aria-labelledby="link-cov">
+            <h3 id="link-cov" className="text-lg font-bold">{l.coverage}</h3>
+            <ul className="mt-3 grid gap-2">
+              {(["structure", "feeds", "destination"] as const).map((k) => {
+                const done = r.checks[k] === "completed";
+                return (
+                  <li key={k} className="flex gap-3">
+                    {done ? <IconShieldCheck className="mt-0.5 size-5 shrink-0 text-accent" /> : <IconInfo className="mt-0.5 size-5 shrink-0 text-muted" />}
+                    <span>
+                      {checkText(k)}
+                      {k === "feeds" && freshest && r.checks.feeds !== "unavailable" && <span className="block text-sm text-muted" dir="ltr">{freshest}</span>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+          <section aria-labelledby="link-do">
+            <h3 id="link-do" className="text-lg font-bold">{c.doNow}</h3>
+            <ul lang="th" className="mt-3 grid gap-2">
+              {r.advice.map((a) => (
+                <li key={a} className="flex gap-3">
+                  <IconArrow className="mt-1 size-5 shrink-0 text-accent" />
+                  <span>{a}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <button type="button" onClick={onAgain} className="btn btn-primary !min-h-14 !rounded-xl !shadow-none">
+              <IconRestart className="size-5" />
+              {l.again}
+            </button>
+            {risky ? (
+              <a href="tel:1441" className="btn btn-ghost !min-h-14 !rounded-xl text-ink">
+                <IconPhone className="size-5" />
+                {c.result.call}
+              </a>
+            ) : null}
+          </div>
+        </div>
+      </article>
     </m.div>
   );
 }

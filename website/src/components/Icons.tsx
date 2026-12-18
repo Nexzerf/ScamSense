@@ -73,3 +73,6 @@ export const IconShieldAlert = (p: SVGProps<SVGSVGElement>) => (
 export const IconShieldCheck = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><path d="M12 3.2 5 6v5.6c0 4.3 2.9 7.8 7 9.2 4.1-1.4 7-4.9 7-9.2V6l-7-2.8Z" /><path d="m8.8 12.2 2.2 2.2 4.3-4.6" /></Icon>
 );
+export const IconLink = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M10.2 13.8a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.3 1.3" /><path d="M13.8 10.2a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.3-1.3" /></Icon>
+);
