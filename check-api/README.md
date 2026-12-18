@@ -13,7 +13,8 @@ short_description: Checks a pasted SMS with the OnTumMai app's scam engine
 
 Runs on Render at <https://ontummai-check.onrender.com>: free web service `ontummai-check`,
 Singapore, Docker (`./check-api/Dockerfile`, context `./check-api`), branch
-`claude/youthful-heisenberg-2futus`, env `ALLOWED_ORIGINS` and `RATE_PER_MINUTE`.
+`claude/youthful-heisenberg-2futus`, env `ALLOWED_ORIGINS` and `RATE_PER_MINUTE`, and optionally
+`URLHAUS_AUTH_KEY` (free abuse.ch key: the URLhaus list is then downloaded every hour; never put it in git).
 Auto-deploy is off so website commits don't rebuild it: after changing `check-api/`, deploy it
 from the Render dashboard (Manual Deploy). The same Dockerfile also runs as a Hugging Face Docker Space.
 

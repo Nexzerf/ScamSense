@@ -49,6 +49,8 @@ private val env = System.getenv()
 private val PORT = env["PORT"]?.toIntOrNull() ?: 7860
 private val MODEL_DIR = File(env["MODEL_DIR"] ?: "/app/model")
 private val FEED_DIR = env["FEED_DIR"]?.takeIf { it.isNotBlank() }?.let(::File)
+/** Free abuse.ch Auth-Key: when set, the URLhaus list is downloaded every hour (FeedFetcher). Never logged. */
+private val URLHAUS_AUTH_KEY = env["URLHAUS_AUTH_KEY"]?.trim()?.takeIf { it.isNotEmpty() }
 private val ALLOWED_ORIGINS = (env["ALLOWED_ORIGINS"] ?: "https://ontummai.pncs.space")
     .split(',').map { it.trim().trimEnd('/') }.filter { it.isNotEmpty() }.toSet()
 private val RATE_PER_MINUTE = env["RATE_PER_MINUTE"]?.toIntOrNull() ?: 20
@@ -60,10 +62,17 @@ fun main() {
     // the rules alone, and every answer says the AI is missing.
     val model = if (modelFile.isFile && vocabFile.isFile) runCatching { OnnxMessageModel(modelFile, vocabFile, threads = 2) }
         .onFailure { println("check-api: model not loaded (${it.javaClass.simpleName})") }.getOrNull() else null
-    val feeds = FeedStore(FEED_DIR).also { it.reload() }
+    // With a URLhaus key and no FEED_DIR, snapshots go to a temporary folder: Render's free tier has
+    // no lasting disk, so the list is downloaded again after each restart.
+    val feedDir = FEED_DIR ?: URLHAUS_AUTH_KEY?.let { File(System.getProperty("java.io.tmpdir"), "ontummai-feeds") }
+    val feeds = FeedStore(feedDir).also { it.reload() }
+    val feedTasks = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "feeds").apply { isDaemon = true } }
     // Picks up a new snapshot an operator (or a scheduled job) put in FEED_DIR, without a restart.
-    Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "feeds").apply { isDaemon = true } }
-        .scheduleWithFixedDelay({ runCatching { feeds.reload() } }, 10, 10, TimeUnit.MINUTES)
+    feedTasks.scheduleWithFixedDelay({ runCatching { feeds.reload() } }, 10, 10, TimeUnit.MINUTES)
+    URLHAUS_AUTH_KEY?.let { key ->
+        val fetcher = FeedFetcher(feeds, key)
+        feedTasks.scheduleWithFixedDelay({ runCatching { fetcher.fetchUrlhaus() } }, 5, FeedFetcher.INTERVAL.toSeconds(), TimeUnit.SECONDS)
+    }
     val api = CheckApi(model, feeds, RateLimiter(RATE_PER_MINUTE))
 
     val server = HttpServer.create(InetSocketAddress(PORT), 64)
