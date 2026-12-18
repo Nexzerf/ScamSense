@@ -414,7 +414,7 @@ const TONE: Record<Level, { head: string; ink: string; icon: string; bar: string
 /** Reasons and advice shown before "show all". */
 const TOP = 3;
 
-function ResultCard({ r, input, headRef, onAgain }: { r: Result & { links?: LinkResult[]; phoneChecks?: PhoneCheck[] }; input: string; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }) {
+function ResultCard({ r, input, headRef, onAgain }: { r: Result & { links?: LinkResult[]; phoneChecks?: PhoneCheck[]; listedLink?: boolean }; input: string; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }) {
   const { t, lang } = useI18n();
   const c = t.check;
   const [all, setAll] = useState(false);
@@ -422,7 +422,10 @@ function ResultCard({ r, input, headRef, onAgain }: { r: Result & { links?: Link
   const risky = r.level !== "safe";
   // Strongest first. A safe result lists the engine's notes instead (e.g. "looks like an OTP message").
   const found = r.signals.filter((s) => s.weight > 0).sort((a, b) => b.weight - a.weight);
-  const reasons = found.length ? found : r.signals;
+  // A link on a dangerous-links list raises the verdict without changing the score (see check-api):
+  // say so first, so the reasons and the score bar do not seem to contradict the verdict.
+  const listed: Signal[] = r.listedLink ? [{ category: "link", title: c.listed.reason, detail: c.listed.detail, evidence: null, weight: 100 }] : [];
+  const reasons = [...listed, ...(found.length ? found : r.signals)];
   const shown = all ? reasons : reasons.slice(0, TOP);
   const advice = all ? r.advice : r.advice.slice(0, TOP);
   const hasMore = reasons.length > TOP || r.advice.length > TOP || reasons.some((s) => s.detail);
@@ -475,11 +478,11 @@ function ResultCard({ r, input, headRef, onAgain }: { r: Result & { links?: Link
                 <span key={at} aria-hidden="true" className="absolute -inset-y-1 w-0.5 rounded-full bg-white" style={{ left: `${at}%` }} />
               ))}
             </div>
-            <p className={`mt-2 text-sm ${tone.ink} opacity-80`}>{c.scoreNote}</p>
+            <p className={`mt-2 text-sm ${tone.ink} opacity-80`}>{r.listedLink ? c.listed.scoreNote : c.scoreNote}</p>
           </div>
         </div>
 
-        <div className="grid gap-7 px-6 py-7 sm:px-10">
+        <div className="grid gap-7 px-6 py-7 sm:px-10 [&>*]:min-w-0">
           {/* Why */}
           {shown.length > 0 && (
             <section aria-labelledby="why-title">
@@ -506,7 +509,7 @@ function ResultCard({ r, input, headRef, onAgain }: { r: Result & { links?: Link
               <h3 id="marked-title" className="text-lg font-bold">
                 {c.marked}
               </h3>
-              <p lang="th" className="mt-3 whitespace-pre-wrap break-words rounded-xl bg-canvas p-4 leading-relaxed">
+              <p lang="th" className="mt-3 whitespace-pre-wrap break-words [overflow-wrap:anywhere] rounded-xl bg-canvas p-4 leading-relaxed">
                 <Marked text={input} ranges={ranges} />
               </p>
               <p className="mt-2 text-sm text-muted">{c.markedNote}</p>
@@ -624,7 +627,7 @@ function LinkResultCard({ r, headRef, onAgain }: { r: LinkResult; headRef: React
           </div>
         </div>
 
-        <div className="grid gap-7 px-6 py-7 sm:px-10">
+        <div className="grid gap-7 px-6 py-7 sm:px-10 [&>*]:min-w-0">
           {found.length > 0 && (
             <section aria-labelledby="link-found">
               <h3 id="link-found" className="text-lg font-bold">{l.found}</h3>

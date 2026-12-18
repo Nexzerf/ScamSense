@@ -620,6 +620,11 @@
     },
     "scoreLabel": "Risk score",
     "scoreNote": "A score from the rules and the AI, not a probability · 30+ suspicious · 60+ dangerous",
+    "listed": {
+      "reason": "A link is on a dangerous-links list",
+      "detail": "A link in this message matches a link on URLhaus (abuse.ch), a list of links used to spread malware. See \"Each part, checked on its own\".",
+      "scoreNote": "Dangerous because a link is on a dangerous-links list, not because of the score · the score covers only the message's wording (rules and AI)"
+    },
     "why": "Why this result",
     "doNow": "What to do now",
     "marked": "What the system found in your message",
