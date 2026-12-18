@@ -30,11 +30,18 @@ class UrlRiskTest {
     }
 
     @Test fun anOfficialDomainIsEvidenceNotAGuarantee() {
-        val r = report("https://www.scb.co.th/")
+        val r = report("https://www.pea.co.th/")
         assertEquals("no_known_risk", r.verdict)
         assertTrue("official_domain" in codes(r))
         assertTrue(r.advice.none { "ปลอดภัย 100" in it })
         assertEquals("no_known_risk", report("https://efiling.rd.go.th/").verdict)
+    }
+
+    @Test fun anUnconfirmedListEntryIsNotUsed() {
+        // In the list, but its own page could not be checked (verified = no): no "official" evidence at all.
+        val r = report("https://www.scb.co.th/")
+        assertTrue("official_domain" !in codes(r))
+        assertEquals("unknown", r.verdict)
     }
 
     @Test fun aPlatformWhereAnyoneCanPublishIsNeverGreenByItself() {

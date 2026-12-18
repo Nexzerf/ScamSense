@@ -72,7 +72,7 @@ class CheckApiTest {
 
     @Test fun linkChecksNeverOpenTheLinkOrUseTheModel() {
         // No model is loaded at all here, and the answer is complete.
-        val o = obj(post("/check/url", """{"url":"https://www.scb.co.th/"}"""))
+        val o = obj(post("/check/url", """{"url":"https://www.pea.co.th/"}"""))
         assertEquals("no_known_risk", o["verdict"]!!.jsonPrimitive.content)
         assertEquals("completed", o["checks"]!!.jsonObject["structure"]!!.jsonPrimitive.content)
         assertTrue(Json.encodeToString(kotlinx.serialization.json.JsonElement.serializer(), o).contains("engineVersion"))

@@ -1,37 +1,39 @@
 # Thai official domains used as ONE piece of evidence by /check/url. Never a guarantee of safety.
-# columns: rule	domain_or_suffix	owner	kind	scope	source	compiled	verified
+# columns: rule	domain_or_suffix	owner	kind	scope	source	checked	verified
 # rule: domain = this registrable domain and its subdomains; suffix = any domain under this Thai second-level suffix.
 # kind "user-content": the organisation's platform, where other people publish (sellers, accounts): never "no known risk" by itself.
-# verified: whether the entry was re-checked against the organisation's own pages for this release (no = the build
-# environment could not reach them; check before relying on it, see check-api/URL-CHECK.md).
-suffix	go.th	Thai government agencies	government	domains under the suffix	THNIC registration rules for .go.th (https://www.thnic.co.th/)	2026-12-17	no
-suffix	mi.th	Thai military units	government	domains under the suffix	THNIC registration rules for .mi.th (https://www.thnic.co.th/)	2026-12-17	no
-suffix	ac.th	Thai academic institutions	academic	domains under the suffix	THNIC registration rules for .ac.th (https://www.thnic.co.th/)	2026-12-17	no
-domain	kasikornbank.com	Kasikornbank	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	kbank.co.th	Kasikornbank	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	scb.co.th	Siam Commercial Bank	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	krungthai.com	Krungthai Bank	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	bangkokbank.com	Bangkok Bank	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	krungsri.com	Bank of Ayudhya (Krungsri)	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	ttbbank.com	TMBThanachart Bank	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	gsb.or.th	Government Savings Bank	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	baac.or.th	Bank for Agriculture and Agricultural Cooperatives	bank	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	bot.or.th	Bank of Thailand	government	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	thailandpost.co.th	Thailand Post	logistics	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	thailandpost.com	Thailand Post	logistics	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	kerryexpress.com	Kerry Express	logistics	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	flashexpress.co.th	Flash Express	logistics	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	flashexpress.com	Flash Express	logistics	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	pea.co.th	Provincial Electricity Authority	utility	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	mea.or.th	Metropolitan Electricity Authority	utility	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	egat.co.th	Electricity Generating Authority of Thailand	utility	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	truecorp.co.th	True Corporation	telecom	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	ais.co.th	Advanced Info Service (AIS)	telecom	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	dtac.co.th	DTAC	telecom	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	lazada.co.th	Lazada	user-content	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	lazada.com	Lazada	user-content	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	shopee.co.th	Shopee	user-content	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	shopee.com	Shopee	user-content	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	line.me	LINE	user-content	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	line.biz	LINE	user-content	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
-domain	linecorp.com	LINE	company	domain+subdomains	OnTumMai app KnowledgeBase.brandDomains	2026-12-17	no
+# verified: yes = on the date in "checked", the organisation's own page at this domain (or the registry's rules, for a
+#   suffix) was opened and showed the organisation's name; "source" says what was seen. Only "yes" rows are used.
+#   no = could not be confirmed that way ("source" says why); kept so it can be re-checked, never used.
+suffix	go.th	Thai government agencies	government	domains under the suffix	THNIC policy https://www.thnic.co.th/policy: .go.th needs a letter from a ministry, department, province or local government	2026-12-18	yes
+suffix	mi.th	Thai military units	government	domains under the suffix	THNIC policy https://www.thnic.co.th/policy: .mi.th needs a certificate from the Armed Forces communications department	2026-12-18	yes
+suffix	ac.th	Thai academic institutions	academic	domains under the suffix	THNIC policy https://www.thnic.co.th/policy: .ac.th needs the institution's founding document	2026-12-18	yes
+domain	kasikornbank.com	Kasikornbank	bank	domain+subdomains	not confirmed: www.kasikornbank.com answered "Access Denied" (bot protection)	2026-12-18	no
+domain	kbank.co.th	Kasikornbank	bank	domain+subdomains	not confirmed: no connection to kbank.co.th or www.kbank.co.th	2026-12-18	no
+domain	scb.co.th	Siam Commercial Bank	bank	domain+subdomains	not confirmed: www.scb.co.th answered with a bot-protection page	2026-12-18	no
+domain	krungthai.com	Krungthai Bank	bank	domain+subdomains	not confirmed: answered with a bot-protection page	2026-12-18	no
+domain	bangkokbank.com	Bangkok Bank	bank	domain+subdomains	not confirmed: www.bangkokbank.com answered "Access Denied" (bot protection)	2026-12-18	no
+domain	krungsri.com	Bank of Ayudhya (Krungsri)	bank	domain+subdomains	not confirmed: answered with a bot-protection page	2026-12-18	no
+domain	ttbbank.com	TMBThanachart Bank	bank	domain+subdomains	not confirmed: www.ttbbank.com showed only a "ttb" splash page, no bank name	2026-12-18	no
+domain	gsb.or.th	Government Savings Bank	bank	domain+subdomains	https://www.gsb.or.th/ page title "Government Savings Bank – ธนาคารออมสิน"	2026-12-18	yes
+domain	baac.or.th	Bank for Agriculture and Agricultural Cooperatives	bank	domain+subdomains	https://www.baac.or.th/ page title "ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร"	2026-12-18	yes
+domain	bot.or.th	Bank of Thailand	government	domain+subdomains	https://www.bot.or.th/th/coverpage.html page title "Bank of Thailand"	2026-12-18	yes
+domain	thailandpost.co.th	Thailand Post	logistics	domain+subdomains	https://www.thailandpost.co.th/th/index/ names "บริษัท ไปรษณีย์ไทย จำกัด"	2026-12-18	yes
+domain	thailandpost.com	Thailand Post	logistics	domain+subdomains	https://www.thailandpost.com/ sends visitors to www.thailandpost.co.th, whose page links its own services on thailandpost.com subdomains	2026-12-18	yes
+domain	kerryexpress.com	Kerry Express	logistics	domain+subdomains	not confirmed: no connection to kerryexpress.com or th.kerryexpress.com; the brand now appears as KEX (th.kex-express.com answered with a Cloudflare check)	2026-12-18	no
+domain	flashexpress.co.th	Flash Express	logistics	domain+subdomains	https://flashexpress.co.th/ shows "Copyright©2026 Flash Express" and "แฟลช เอ็กซ์เพรส"	2026-12-18	yes
+domain	flashexpress.com	Flash Express	logistics	domain+subdomains	flashexpress.co.th serves its pages' files from flashexpress.com subdomains and links its other countries' sites	2026-12-18	yes
+domain	pea.co.th	Provincial Electricity Authority	utility	domain+subdomains	https://www.pea.co.th/ shows "© สงวนลิขสิทธิ์ 2568 การไฟฟ้าส่วนภูมิภาค"	2026-12-18	yes
+domain	mea.or.th	Metropolitan Electricity Authority	utility	domain+subdomains	https://www.mea.or.th/ shows "© 2023 สงวนลิขสิทธิ์ การไฟฟ้านครหลวง"	2026-12-18	yes
+domain	egat.co.th	Electricity Generating Authority of Thailand	utility	domain+subdomains	https://www.egat.co.th/home/landing/ page title "EGAT - Landing Page - การไฟฟ้าฝ่ายผลิตแห่งประเทศไทย"	2026-12-18	yes
+domain	truecorp.co.th	True Corporation	telecom	domain+subdomains	not confirmed: www.truecorp.co.th sends visitors to www.true.th, which could not be opened from the checking machine	2026-12-18	no
+domain	dtac.co.th	True Corporation (dtac)	telecom	domain+subdomains	https://www.dtac.co.th/home.html shows "© 2569 บริษัท ทรู คอร์ปอเรชั่น จำกัด (มหาชน)"	2026-12-18	yes
+domain	ais.co.th	Advanced Info Service (AIS)	telecom	domain+subdomains	not confirmed: not opened; AIS's site is now ais.th (next row)	2026-12-18	no
+domain	ais.th	Advanced Info Service (AIS)	telecom	domain+subdomains	https://www.ais.th/consumers shows "© 2026 Advanced Info Service PLC."	2026-12-18	yes
+domain	lazada.co.th	Lazada	user-content	domain+subdomains	https://www.lazada.co.th/ page title "Lazada Thailand", "© Lazada 2026"	2026-12-18	yes
+domain	lazada.com	Lazada	user-content	domain+subdomains	https://www.lazada.com/en/ shows "© Lazada Group"	2026-12-18	yes
+domain	shopee.co.th	Shopee	user-content	domain+subdomains	not confirmed: https://shopee.co.th/ returned only an app shell with no company name	2026-12-18	no
+domain	shopee.com	Shopee	user-content	domain+subdomains	not confirmed: not opened	2026-12-18	no
+domain	line.me	LINE	user-content	domain+subdomains	not confirmed: line.me sends visitors to www.line.me, which could not be opened from the checking machine	2026-12-18	no
+domain	line.biz	LINE	user-content	domain+subdomains	not confirmed: https://line.biz/ returned an empty answer	2026-12-18	no
+domain	linecorp.com	LINE	company	domain+subdomains	not confirmed: linecorp.com sends visitors to www.linepluscorp.com, which could not be opened from the checking machine	2026-12-18	no

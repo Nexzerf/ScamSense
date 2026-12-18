@@ -80,7 +80,9 @@ class UrlRiskService(private val feeds: FeedStore, private val official: Officia
             ev += Evidence("official", "info", if (userContent) "official_platform" else "official_domain",
                 if (userContent) "เป็นเว็บของ ${off.owner} แต่มีเนื้อหาจากผู้ใช้อื่น" else "ตรงกับโดเมนทางการของ ${off.owner}",
                 (if (userContent) "หน้าในเว็บนี้อาจเป็นของร้านค้าหรือบัญชีที่ใครก็สร้างได้ " else "") +
-                    "ยังควรระวังถ้ามีคนส่งลิงก์มาให้กรอกรหัสหรือโอนเงิน (ที่มา: ${off.source})", 0)
+                    "ยังควรระวังถ้ามีคนส่งลิงก์มาให้กรอกรหัสหรือโอนเงิน " +
+                    (if (off.rule == "suffix") "(ตามกฎการจดโดเมน .${off.name} ของ THNIC ตรวจเมื่อ ${off.checked})"
+                     else "(ตรวจกับหน้าเว็บของ ${off.owner} เมื่อ ${off.checked})"), 0)
         }
 
         // ---- layer 2: feeds
@@ -158,9 +160,14 @@ class UrlRiskService(private val feeds: FeedStore, private val official: Officia
     }
 }
 
-/** The documented list in resources/official-domains.tsv. */
-class OfficialDomains(private val rows: List<Row>) {
-    data class Row(val rule: String, val name: String, val owner: String, val kind: String, val source: String, val verified: Boolean)
+/**
+ * The documented list in resources/official-domains.tsv. Only rows marked verified (the organisation's own
+ * page, or the registry's rules, were checked on the date given) are used; the others are kept for re-checking.
+ */
+class OfficialDomains(rows: List<Row>) {
+    data class Row(val rule: String, val name: String, val owner: String, val kind: String, val source: String, val checked: String, val verified: Boolean)
+
+    private val rows = rows.filter { it.verified }
 
     fun find(asciiHost: String): Row? = rows.firstOrNull { r ->
         when (r.rule) {
@@ -174,7 +181,7 @@ class OfficialDomains(private val rows: List<Row>) {
             val text = OfficialDomains::class.java.getResourceAsStream("/official-domains.tsv")!!.bufferedReader(Charsets.UTF_8).readText()
             return OfficialDomains(text.lines().filter { it.isNotBlank() && !it.startsWith("#") }.map { l ->
                 val p = l.split('\t')
-                Row(p[0], p[1], p[2], p[3], p[5], p[7] == "yes")
+                Row(p[0], p[1], p[2], p[3], p[5], p[6], p[7] == "yes")
             })
         }
     }
