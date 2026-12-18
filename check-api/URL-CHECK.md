@@ -103,6 +103,39 @@ GET  /health         {"ok":true,"model":"ready|missing","feeds":"completed|parti
 | OpenPhish Community Feed https://openphish.com/terms.html | (ไม่รองรับ) | ใช้ได้เฉพาะงานส่วนตัวและวิจัยอิสระ ห้ามใช้เพื่อปกป้องลูกค้า ตรวจจับ หรือแสดงข้อมูลให้บุคคลอื่น | ไม่ใช้ เงื่อนไขขัดกับการใช้บนเว็บสาธารณะ |
 | PhishDestroy (Hugging Face, MIT) | (ไม่รองรับ) | วัดในงานก่อนหน้าแล้ว: ลิงก์ใน SMS หลอกลวงจริง 361 ลิงก์ไม่มีลิงก์ไหนอยู่ในรายการ และมีลิงก์ถูกกฎหมาย (qrco.de) ปนอยู่ | ไม่ใช้ |
 
+## อายุโดเมน (RDAP จากผู้ดูแลทะเบียนโดเมน)
+
+`DomainAge.kt` ถามวันจดทะเบียนของโดเมนจากบริการ RDAP ของผู้ดูแลทะเบียนแต่ละนามสกุล (ฟรี ไม่ต้องใช้ key) เช่น .th ที่ `rdap.thains.co.th` และ .com ที่ `rdap.verisign.com`
+
+* **รายชื่อเซิร์ฟเวอร์:** ใช้ไฟล์ bootstrap ของ IANA (https://data.iana.org/rdap/dns.json) มีสำเนาใน `resources/rdap-dns.json` (ฉบับ 2026-12-02) และโหลดใหม่วันละครั้ง
+* **ส่งออกไปเฉพาะชื่อโดเมน** (เช่น `example.co.th`) ไม่ส่งลิงก์เต็มหรือข้อความ เก็บผลไว้ในหน่วยความจำ 24 ชั่วโมง (ผลล้มเหลว 10 นาที) สูงสุด 5,000 โดเมน
+* **ไม่ถาม** สำหรับ IP, เว็บบนแพลตฟอร์มที่ใครก็สร้างได้ (อายุของแพลตฟอร์มไม่บอกอะไรเกี่ยวกับเว็บย่อย) และโดเมนทางการที่ยืนยันแล้ว (`checks.domainAge = not_applicable`)
+* **ผลต่อคำตัดสิน:**
+  * จดไม่ถึง 30 วัน: หลักฐานเสี่ยง `domain_new` น้ำหนัก 30 ได้ `suspicious` ด้วยตัวเอง
+  * จด 30 วันขึ้นไป: ข้อมูลประกอบ `domain_age` ถ้าเกิน 1 ปีและไม่มีสัญญาณเสี่ยงอื่น ได้ `no_known_risk` แม้รายการเว็บอันตรายยังโหลดไม่เสร็จ
+  * ไม่พบในทะเบียน: ข้อมูลประกอบ `domain_unregistered`
+  * ถามไม่ได้ (เช่น .xyz ตอบ 403, เครือข่ายล้ม): `checks.domainAge = unavailable` ไม่นับเป็นหลักฐานใด
+* ปิดได้ด้วย `DOMAIN_AGE=off`
+* **วัดจริง 2026-12-18** (jar จริง ปิดรายการ URLhaus เพื่อดูผลของอายุอย่างเดียว):
+  * เว็บไทยที่ใช้ทั่วไป 10 เว็บ (sanook, pantip, thairath, kapook, wongnai, agoda, bitkub, set.or.th, matichon, lineman.co.th): 9 ได้ `no_known_risk` (จดมาแล้ว 10–30 ปี) ส่วน lineman.co.th ไม่พบในทะเบียนจริง
+  * โดเมนจากรายการ URLhaus 40 โดเมน: 16 โดเมนจดไม่ถึง 30 วัน ได้ `suspicious` โดยไม่ต้องพึ่งรายการ
+  * เวลา p50 0.1–0.6 วินาที ช้าสุด 1.2 วินาที (หมดเวลาที่ 5 วินาที)
+
+## การเปิดหน้าเว็บและภาพหน้าจอ: Cloudflare URL Scanner (เตรียมไว้ ยังไม่เปิดใช้)
+
+ข้อมูลจากเอกสารทางการ (อ่านเมื่อ 2026-12-18):
+https://developers.cloudflare.com/radar/investigate/url-scanner/ และ https://developers.cloudflare.com/security-center/investigate/scan-limits/
+
+* **API:** `POST https://api.cloudflare.com/client/v4/accounts/{account_id}/urlscanner/v2/scan` แล้วถามผลที่ `/v2/result/{uuid}` (ระหว่างสแกนตอบ 404 แนะนำถามทุก 10–30 วินาที) ภาพหน้าจอที่ `/v2/screenshots/{uuid}.png` (desktop/mobile/tablet)
+* **ผลที่ได้:** ภาพหน้าจอ, ปลายทางจริงหลัง redirect (`page.url`, `page.history`), `verdicts.overall.malicious`, ประเภทฟิชชิ่ง (`meta.processors.phishing`), หมวดหมู่และอันดับของโดเมน
+* เลือกประเทศที่ใช้สแกนได้ รวม `TH` ซึ่งช่วยกับเว็บที่ซ่อนตัวจากผู้เข้าชมนอกประเทศ
+* **Token:** Custom Token สิทธิ์ Account > URL Scanner > Edit และ account_id
+* **ข้อจำกัดของแผนฟรี (Free / Radar):** สแกนแบบ Public ได้ 5,000 ครั้ง/เดือน, **Unlisted 0 ครั้ง**, 1 ครั้งต่อ 10 วินาที
+  * แปลว่าบัญชีฟรีทุกการสแกนจะเป็นสาธารณะ อยู่ในรายการ recent scans และค้นหาได้บน Cloudflare Radar
+  * Unlisted มีตั้งแต่แผน Self serve (แผนเสียเงิน) 500 ครั้ง/เดือน
+  * อาจได้ "hostname was recently scanned" หรือ 429 เมื่อถี่เกิน
+* **ยังไม่ได้เขียนโค้ด** รอเลือกวิธีจัดการเรื่องสแกนเป็นสาธารณะ
+
 ## ชั้นที่ 3: เปิดหน้าเว็บปลายทาง (ปิดไว้)
 
 `inspect: true` ได้ `checks.destination = "disabled"` พร้อมเหตุผล ระบบไม่เปิดลิงก์เด็ดขาด เหตุผลที่ปิด:
@@ -128,7 +161,7 @@ GET  /health         {"ok":true,"model":"ready|missing","feeds":"completed|parti
 
 ## การทดสอบที่รันจริง (2026-12-18)
 
-* `./gradlew :check-api:test`: 37 test ผ่าน ครอบคลุม
+* `./gradlew :check-api:test`: 41 test ผ่าน ครอบคลุม
   * test ล็อกพฤติกรรม `POST /check` เดิม
   * การแยกส่วนลิงก์: IDN, โดเมนไทย, private suffix, IP, พอร์ต, หลายลิงก์, scheme อื่น
   * verdict, รายการเว็บอันตรายจาก fixture ทดสอบ, ข้อมูลหาย/เก่า, สลับไฟล์ atomic, rate limit

@@ -73,7 +73,10 @@ fun main() {
         val fetcher = FeedFetcher(feeds, key)
         feedTasks.scheduleWithFixedDelay({ runCatching { fetcher.fetchUrlhaus() } }, 5, FeedFetcher.INTERVAL.toSeconds(), TimeUnit.SECONDS)
     }
-    val api = CheckApi(model, feeds, RateLimiter(RATE_PER_MINUTE))
+    // Domain age from the registries' RDAP services (only the domain name is sent). DOMAIN_AGE=off turns it off.
+    val domainAge = if (env["DOMAIN_AGE"]?.trim()?.lowercase() == "off") null else DomainAge()
+    domainAge?.let { d -> feedTasks.scheduleWithFixedDelay({ d.refreshBootstrap() }, 1, 24 * 60, TimeUnit.MINUTES) }
+    val api = CheckApi(model, feeds, RateLimiter(RATE_PER_MINUTE), domainAge)
 
     val server = HttpServer.create(InetSocketAddress(PORT), 64)
     server.executor = Executors.newFixedThreadPool(8)
@@ -91,13 +94,13 @@ fun main() {
 }
 
 /** Everything but the socket: routes, limits and answers, so it can be tested without a server. */
-class CheckApi(model: MessageModel?, private val feeds: FeedStore, private val limiter: RateLimiter) {
+class CheckApi(model: MessageModel?, private val feeds: FeedStore, private val limiter: RateLimiter, domainAge: DomainAge? = null) {
 
     data class Response(val status: Int, val body: JsonElement?)
 
     private val recording = model?.let(::RecordingModel)
     private val analyzer = ScamAnalyzer(messageModel = { recording })
-    private val urls = UrlRiskService(feeds)
+    private val urls = UrlRiskService(feeds, domainAge = domainAge)
     /** Two inferences at a time: the free host has 2 vCPUs. Links and numbers do not wait for it. */
     private val inference = Semaphore(2, true)
     val modelReady: Boolean get() = recording != null

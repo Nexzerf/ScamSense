@@ -43,7 +43,7 @@ type LinkResult = {
   displayHost: string;
   asciiHost: string;
   registrableDomain: string | null;
-  checks: { structure: string; feeds: string; destination: string };
+  checks: { structure: string; feeds: string; domainAge?: string; destination: string };
   evidence: Evidence[];
   advice: string[];
   feeds: { name: string; state: string; snapshot: string | null }[];
@@ -597,7 +597,9 @@ function LinkResultCard({ r, headRef, onAgain }: { r: LinkResult; headRef: React
   const risky = r.verdict === "dangerous" || r.verdict === "suspicious";
   const found = r.evidence.filter((e) => e.kind === "risk");
   const notes = r.evidence.filter((e) => e.kind === "info");
-  const checkText = (k: "structure" | "feeds" | "destination") => (l.checks[k] as Record<string, string>)[r.checks[k]] ?? r.checks[k];
+  const checkText = (k: "structure" | "feeds" | "domainAge" | "destination") => (l.checks[k] as Record<string, string>)[r.checks[k] ?? ""] ?? r.checks[k];
+  // Older servers send no domainAge; "not_requested" means the server does not ask registries.
+  const shown = (["structure", "feeds", "domainAge", "destination"] as const).filter((k) => r.checks[k] && r.checks[k] !== "not_requested" || k === "destination");
   const freshest = r.feeds.map((f) => f.snapshot).filter(Boolean).sort().pop();
   return (
     <m.div data-motion initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.45, ease }} className="mt-8 scroll-mt-28">
@@ -663,7 +665,7 @@ function LinkResultCard({ r, headRef, onAgain }: { r: LinkResult; headRef: React
           <section aria-labelledby="link-cov">
             <h3 id="link-cov" className="text-lg font-bold">{l.coverage}</h3>
             <ul className="mt-3 grid gap-2">
-              {(["structure", "feeds", "destination"] as const).map((k) => {
+              {shown.map((k) => {
                 const done = r.checks[k] === "completed";
                 return (
                   <li key={k} className="flex gap-3">

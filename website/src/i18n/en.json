@@ -594,11 +594,11 @@
         },
         {
           "q": "Can I check whether a link is fake?",
-          "a": "Yes. Paste just the link, or the whole message with the link in it: the checker sorts it out and checks every link on its own, without opening it. It shows the site the link really goes to and looks for short links that hide where they go, site names posing as a bank or agency, look-alike letters, app download links (.apk) and known official domains, and it says which checks were done. “No risk signs found” does not mean 100% safe."
+          "a": "Yes. Paste just the link, or the whole message with the link in it: the checker sorts it out and checks every link on its own, without opening it. It shows the site the link really goes to and looks for short links that hide where they go, site names posing as a bank or agency, look-alike letters, app download links (.apk), confirmed official domains, a list of malware links (URLhaus) and the domain's age from its registry (domains under 30 days old are often scam sites), and it says which checks were done. “No risk signs found” does not mean 100% safe."
         },
         {
           "q": "Does this site keep the message I paste?",
-          "a": "No. The message is sent to the server, checked, and the result comes straight back. The text is not stored. Still, never paste an OTP code or a password."
+          "a": "No. The message is sent to the server, checked, and the result comes straight back. The text is not stored. For a link, only its domain name (e.g. example.com) is sent to the domain registry to ask its age, never the message or the full link. Still, never paste an OTP code or a password."
         },
         {
           "q": "How far can I trust the result?",
@@ -668,7 +668,12 @@
           "completed": "Threat lists: checked",
           "partial": "Threat lists: some checked",
           "stale": "Threat lists: out of date, so “not listed” can't be confirmed",
-          "unavailable": "Threat lists: not checked (not enabled yet)"
+          "unavailable": "Threat lists: still loading (the server has just started), try again shortly"
+        },
+        "domainAge": {
+          "completed": "Domain age: checked with the domain registry",
+          "unavailable": "Domain age: could not be checked this time",
+          "not_applicable": "Domain age: not needed (official domain, IP address, or a site on a shared platform)"
         },
         "destination": {
           "not_requested": "The web page was not opened",

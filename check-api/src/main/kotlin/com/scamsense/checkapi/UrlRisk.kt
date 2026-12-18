@@ -19,7 +19,13 @@ import kotlinx.serialization.json.putJsonObject
  *
  * The SMS AI model is never used for a link alone.
  */
-class UrlRiskService(private val feeds: FeedStore, private val official: OfficialDomains = OfficialDomains.load()) {
+class UrlRiskService(
+    private val feeds: FeedStore,
+    private val official: OfficialDomains = OfficialDomains.load(),
+    /** Domain registration date (RDAP); null = not asked (tests, or turned off). */
+    private val domainAge: DomainAge? = null,
+    private val clock: () -> java.time.Instant = java.time.Instant::now,
+) {
 
     data class Evidence(val source: String, val kind: String, val code: String, val title: String, val detail: String, val weight: Int)
 
@@ -95,8 +101,38 @@ class UrlRiskService(private val feeds: FeedStore, private val official: Officia
                 "พบตรงกันทั้งลิงก์ในรายการ ${h.source} (ข้อมูล ณ ${h.snapshotTime})", 100)
         }
 
+        // ---- domain age (registry's RDAP): only for a domain someone registered for this site. Not for an IP,
+        // a site on a shared platform (the platform's own age says nothing about it) or a confirmed official domain.
+        val reg = link.registrableDomain
+        var ageDays: Long? = null
+        val ageCheck = when {
+            domainAge == null -> "not_requested"
+            link.ipLiteral || link.sharedPlatform != null || off != null || reg == null -> "not_applicable"
+            else -> when (val r = domainAge.lookup(java.net.IDN.toASCII(reg))) {
+                is DomainAge.Result.Registered -> {
+                    val days = java.time.Duration.between(r.created, clock()).toDays().coerceAtLeast(0)
+                    ageDays = days
+                    val since = r.created.toString().take(10)
+                    if (days < NEW_DOMAIN_DAYS) {
+                        ev += Evidence("registry", "risk", "domain_new", if (days == 0L) "โดเมนเพิ่งจดทะเบียนวันนี้" else "โดเมนเพิ่งจดทะเบียนเมื่อ $days วันก่อน",
+                            "$reg จดทะเบียนเมื่อ $since เว็บหลอกส่วนใหญ่ใช้โดเมนที่เพิ่งจด ส่วนเว็บธนาคารและหน่วยงานใช้โดเมนเดิมมาหลายปี", 30)
+                    } else {
+                        ev += Evidence("registry", "info", "domain_age", "โดเมนจดทะเบียนมาแล้ว ${ageText(days)}",
+                            "$reg จดทะเบียนเมื่อ $since (ข้อมูลจากผู้ดูแลทะเบียนโดเมน) โดเมนเก่าก็ถูกนำมาใช้หลอกได้ จึงเป็นเพียงหลักฐานหนึ่ง", 0)
+                    }
+                    "completed"
+                }
+                DomainAge.Result.NotRegistered -> {
+                    ev += Evidence("registry", "info", "domain_unregistered", "ไม่พบชื่อโดเมนนี้ในทะเบียน",
+                        "$reg ยังไม่มีใครจดทะเบียน ลิงก์นี้จึงเปิดไม่ได้ตอนนี้ แต่อาจถูกจดและนำมาใช้ภายหลัง", 0)
+                    "completed"
+                }
+                is DomainAge.Result.Unavailable -> "unavailable"
+            }
+        }
+
         val risk = ev.filter { it.kind == "risk" }
-        val structureScore = risk.filter { it.source == "structure" }.sumOf { it.weight }
+        val structureScore = risk.filter { it.source == "structure" || it.source == "registry" }.sumOf { it.weight }
         val dangerous = hits.isNotEmpty() || appBlock || confusable
         val verdict = when {
             dangerous -> "dangerous"
@@ -104,11 +140,14 @@ class UrlRiskService(private val feeds: FeedStore, private val official: Officia
             risk.isNotEmpty() -> "unknown"
             off != null && off.kind != "user-content" -> "no_known_risk"
             feedCoverage == "completed" -> "no_known_risk"
+            // Lists unavailable, but the domain has been registered for over a year and nothing else is wrong.
+            (ageDays ?: 0) >= OLD_DOMAIN_DAYS -> "no_known_risk"
             else -> "unknown"
         }
         val checks = linkedMapOf(
             "structure" to "completed",
             "feeds" to feedCoverage,
+            "domainAge" to ageCheck,
             "destination" to if (inspectRequested) "disabled" else "not_requested",
         )
         return Report(verdict, link, checks, ev, advice(verdict), feeds.status())
@@ -125,7 +164,17 @@ class UrlRiskService(private val feeds: FeedStore, private val official: Officia
             "อย่ากรอกรหัส OTP หรือรหัสผ่าน ตรวจสอบกับหน่วยงานผ่านช่องทางทางการก่อน")
     }
 
+    private fun ageText(days: Long): String = when {
+        days >= 730 -> "${days / 365} ปี"
+        days >= 60 -> "${days / 30} เดือน"
+        else -> "$days วัน"
+    }
+
     companion object {
+        /** Younger than this: a risk signal strong enough on its own for "suspicious". */
+        const val NEW_DOMAIN_DAYS = 30L
+        const val OLD_DOMAIN_DAYS = 365L
+
         const val DESTINATION_DISABLED =
             "การเปิดหน้าเว็บปลายทางปิดไว้ที่เซิร์ฟเวอร์ เพราะบริการฟรีที่ใช้อยู่ไม่มีวิธีแยกเครือข่ายที่รับประกันได้"
 
