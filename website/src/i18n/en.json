@@ -630,6 +630,8 @@
       "retry": "Try again",
       "failed": "Cloudflare could not open this page. Try again later.",
       "cfError": "Cloudflare says:",
+      "reused": "Cloudflare does not rescan a site that was scanned recently, so this is the newest earlier scan of it (scanned {when}).",
+      "reusedOf": "This scan is of",
       "malicious": "Cloudflare found this page dangerous. Don't enter anything on it.",
       "posesAs": "Poses as:",
       "notMalicious": "Cloudflare did not find this page dangerous at the time of the scan.",

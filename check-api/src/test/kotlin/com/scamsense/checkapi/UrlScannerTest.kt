@@ -95,6 +95,32 @@ class UrlScannerTest {
         assertEquals(kotlinx.serialization.json.JsonNull, r["screenshot"])
     }
 
+    @Test fun aRefusedRescanShowsTheNewestEarlierScanOfTheSameSite() {
+        val old = "11111111-2222-4333-8444-555555555555"
+        val refused = """{"task":{"uuid":"$id","url":"https://www.wikipedia.org/","success":false,"status":"finished",
+            "errors":[{"message":"Refusing to scan: hostname was recently scanned or too many scans to hostname in the last days."}]}}"""
+        val good = """{"task":{"uuid":"$old","url":"https://www.wikipedia.org/","success":true,"status":"finished","time":"2026-12-20T09:00:00Z"},
+            "page":{"url":"https://www.wikipedia.org/","domain":"www.wikipedia.org","title":"Wikipedia"},"verdicts":{"overall":{"malicious":false}}}"""
+        val f = Fake().apply { answers = { _, u -> val s = u.toString(); when {
+            s.endsWith("/result/$id") -> 200 to refused.toByteArray()
+            s.endsWith("/result/$old") -> 200 to good.toByteArray()
+            "/search" in s && "task.url" in java.net.URLDecoder.decode(s, Charsets.UTF_8) ->
+                200 to """{"results":[{"task":{"uuid":"$id"}},{"task":{"uuid":"$old"}}]}""".toByteArray()
+            else -> 200 to """{"results":[]}""".toByteArray() } } }
+        val r = UrlScanner("acc", "tok", f).result(id)!!
+        assertEquals("done", r["status"]!!.jsonPrimitive.content)
+        assertTrue(r["reused"]!!.jsonPrimitive.boolean)
+        assertEquals("Wikipedia", r["title"]!!.jsonPrimitive.content)
+        assertEquals("/check/url/scan/$old/screenshot.png", r["screenshot"]!!.jsonPrimitive.content)
+        assertEquals("2026-12-20T09:00:00Z", r["scannedAt"]!!.jsonPrimitive.content)
+
+        // Any other failure stays a failure, and no earlier scan is looked for.
+        val other = """{"task":{"uuid":"$id","url":"https://x.example/","success":false,"errors":["DNS Error"]}}"""
+        val g = Fake().apply { answers = { _, _ -> 200 to other.toByteArray() } }
+        assertEquals("failed", UrlScanner("acc", "tok", g).result(id)!!["status"]!!.jsonPrimitive.content)
+        assertEquals(1, g.calls.size)
+    }
+
     @Test fun theApiOffersTheScanOnlyWhenConfigured() {
         val feeds = FeedStore(null).also { it.reload() }
         val off = CheckApi(null, feeds, RateLimiter(100))

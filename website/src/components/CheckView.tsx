@@ -784,6 +784,9 @@ type Scan = {
   screenshot?: string | null;
   reportUrl?: string;
   errors?: string[];
+  /** Cloudflare would not rescan the site, so this is its newest earlier scan. */
+  reused?: boolean;
+  submittedUrl?: string | null;
 };
 
 /**
@@ -856,7 +859,7 @@ function ScanPanel({ url }: { url: string }) {
 }
 
 function ScanResult({ scan, sent, img }: { scan: Scan; sent: string; img: string | null }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const s = t.check.scan;
   if (scan.status === "failed")
     return (
@@ -870,9 +873,18 @@ function ScanResult({ scan, sent, img }: { scan: Scan; sent: string; img: string
       </div>
     );
   const bad = scan.malicious === true || (scan.phishing?.length ?? 0) > 0;
-  const moved = scan.finalUrl && scan.finalUrl.replace(/\/$/, "") !== sent.replace(/\/$/, "");
+  const moved = scan.finalUrl && scan.finalUrl.replace(/\/$/, "") !== (scan.reused ? scan.submittedUrl ?? sent : sent).replace(/\/$/, "");
+  const when = scan.scannedAt ? new Date(scan.scannedAt).toLocaleString(lang === "th" ? "th-TH" : "en-GB", { dateStyle: "medium", timeStyle: "short" }) : "";
   return (
     <div className="mt-3 grid gap-3 [&>*]:min-w-0">
+      {scan.reused && (
+        <p className="rounded-lg bg-amber-soft px-3 py-2 text-sm text-amber-ink">
+          {fmt(s.reused, { when })}
+          {scan.submittedUrl && scan.submittedUrl.replace(/\/$/, "") !== sent.replace(/\/$/, "") && (
+            <span className="block">{s.reusedOf} <span dir="ltr" className="break-all [overflow-wrap:anywhere]">{scan.submittedUrl}</span></span>
+          )}
+        </p>
+      )}
       <p className={`rounded-lg px-3 py-2 font-semibold ${bad ? "bg-[#FDEDED] text-[#9B1C1C]" : "bg-white text-ink ring-1 ring-line"}`}>
         {bad ? s.malicious : scan.malicious === false ? s.notMalicious : s.noVerdict}
         {bad && (scan.phishing?.length ?? 0) > 0 && <span className="block text-sm font-normal">{s.posesAs} {scan.phishing!.join(", ")}</span>}

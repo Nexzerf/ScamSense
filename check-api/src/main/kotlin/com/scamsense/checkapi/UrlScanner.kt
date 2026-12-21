@@ -94,16 +94,46 @@ class UrlScanner(
         return Submit.Refused(if (status == 429) "busy" else "failed", if (status == 429) MIN_GAP.toSeconds() else 0)
     }
 
-    private fun recent(sent: String): String? {
-        val q = URLEncoder.encode("task.url:\"${sent.replace("\"", "")}\"", Charsets.UTF_8)
-        val (status, bytes) = runCatching { http.send("GET", URI.create("$base/search?q=$q&size=1"), token, null) }.getOrNull() ?: return null
-        if (status != 200) return null
-        val results = parse(bytes)?.get("results") as? JsonArray ?: return null
-        return (results.firstOrNull() as? JsonObject)?.obj("task")?.str("uuid")?.takeIf(::validId)
+    private fun recent(sent: String): String? = search("task.url:\"${sent.replace("\"", "")}\"", 1).firstOrNull()
+
+    /** Scan ids matching a URL Scanner search (public scans and this account's), newest first as Cloudflare lists them. */
+    private fun search(query: String, size: Int): List<String> {
+        val q = URLEncoder.encode(query, Charsets.UTF_8)
+        val (status, bytes) = runCatching { http.send("GET", URI.create("$base/search?q=$q&size=$size"), token, null) }.getOrNull() ?: return emptyList()
+        if (status != 200) return emptyList()
+        val results = parse(bytes)?.get("results") as? JsonArray ?: return emptyList()
+        return results.mapNotNull { (it as? JsonObject)?.obj("task")?.str("uuid")?.takeIf(::validId) }
     }
 
-    /** null = unknown scan id or Cloudflare unreachable; Pending while it runs. */
+    /**
+     * null = unknown scan id or Cloudflare unreachable; "pending" while it runs.
+     * When Cloudflare refused to scan because the site was scanned recently (it does not rescan a busy
+     * hostname), the newest earlier successful scan of the same address, else of the same hostname, is
+     * returned instead, marked "reused" with what it was a scan of and when.
+     */
     fun result(scanId: String): JsonObject? {
+        val r = report(scanId) ?: return null
+        if (r.str("status") != "failed") return r
+        val errors = (r["errors"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content?.lowercase() }
+        if (errors.none { "recently scanned" in it || "too many scans" in it }) return r
+        val sent = r.str("submittedUrl") ?: return r
+        val host = runCatching { URI(sent).host }.getOrNull()
+        val candidates = (search("task.url:\"${sent.replace("\"", "")}\"", 5) +
+            (host?.let { search("page.domain:\"${it.replace("\"", "")}\"", 5) } ?: emptyList()))
+            .distinct().filter { it != scanId }.take(MAX_REUSE_TRIES)
+        for (c in candidates) {
+            val old = report(c) ?: continue
+            if (old.str("status") != "done") continue
+            return JsonObject(old + mapOf(
+                "reused" to JsonPrimitive(true),
+                "refusedScan" to JsonPrimitive(scanId),
+                "refusedReason" to (r["errors"] ?: JsonArray(emptyList())),
+            ))
+        }
+        return r
+    }
+
+    private fun report(scanId: String): JsonObject? {
         if (!validId(scanId)) return null
         val (status, bytes) = runCatching { http.send("GET", URI.create("$base/result/$scanId"), token, null) }.getOrNull() ?: return null
         if (status == 404) return buildJsonObject { put("status", "pending") }
@@ -161,6 +191,8 @@ class UrlScanner(
         /** 5,000 a month on the free plan: about 160 a day, with a margin. */
         const val DAILY_CAP = 150
         const val MAX_BYTES = 5 * 1024 * 1024
+        /** Earlier scans looked at when Cloudflare refuses to rescan a site. */
+        const val MAX_REUSE_TRIES = 3
         private val ID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
         private val json = Json { ignoreUnknownKeys = true }
 
