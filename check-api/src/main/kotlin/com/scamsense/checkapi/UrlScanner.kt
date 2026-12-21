@@ -217,7 +217,11 @@ class UrlScanner(
             println("check-api: dom fetch error ${got.exceptionOrNull()?.javaClass?.simpleName}"); return null
         }
         // Status and size only (never the page): enough to see why a DOM was not read.
-        if (status != 200) println("check-api: dom status=$status bytes=${bytes.size}")
+        if (status != 200) {
+            // Cloudflare's own error title/detail (its words, no page content): why the DOM was refused.
+            val why = parse(bytes)?.let { o -> (o["errors"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let { e -> "${e.str("title")}: ${e.str("detail")}" } } }
+            println("check-api: dom status=$status ${why?.joinToString("; ")?.take(300) ?: ""}")
+        }
         return if (status == 200) bytes.decodeToString().take(MAX_DOM) else null
     }
 
