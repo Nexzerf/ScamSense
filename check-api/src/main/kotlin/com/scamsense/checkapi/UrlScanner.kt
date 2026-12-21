@@ -167,13 +167,20 @@ class UrlScanner(
     }
 
     /** The phone-sized screenshot (PNG), or null. */
+    /**
+     * The screenshot (PNG), or null: phone-sized first; a scan made by someone else (reused when Cloudflare
+     * refused a rescan) may only have the desktop one, Cloudflare's default.
+     */
     fun screenshot(scanId: String): ByteArray? {
         if (!validId(scanId)) return null
-        val (status, bytes) = runCatching {
-            http.send("GET", URI.create("$base/screenshots/$scanId.png?resolution=mobile"), token, null)
-        }.getOrNull() ?: return null
-        val png = bytes.size > 8 && bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte()
-        return if (status == 200 && png && bytes.size <= MAX_BYTES) bytes else null
+        for (size in listOf("mobile", "desktop")) {
+            val (status, bytes) = runCatching {
+                http.send("GET", URI.create("$base/screenshots/$scanId.png?resolution=$size"), token, null)
+            }.getOrNull() ?: continue
+            val png = bytes.size > 8 && bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte()
+            if (status == 200 && png && bytes.size <= MAX_BYTES) return bytes
+        }
+        return null
     }
 
     /** Cloudflare's own words for why a scan failed (task.errors: strings or objects with a message). */

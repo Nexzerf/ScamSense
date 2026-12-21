@@ -121,6 +121,16 @@ class UrlScannerTest {
         assertEquals(1, g.calls.size)
     }
 
+    @Test fun aScanWithoutAPhoneScreenshotFallsBackToDesktop() {
+        val png = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10, 1, 2)
+        val f = Fake().apply { answers = { _, u -> if ("resolution=desktop" in u.toString()) 200 to png else 404 to "{}".toByteArray() } }
+        val s = UrlScanner("acc", "tok", f)
+        assertNotNull(s.screenshot(id))
+        assertEquals(listOf("mobile", "desktop"), f.calls.map { it.second.toString().substringAfter("resolution=") })
+        val none = Fake().apply { answers = { _, _ -> 404 to "{}".toByteArray() } }
+        assertNull(UrlScanner("acc", "tok", none).screenshot(id))
+    }
+
     @Test fun theApiOffersTheScanOnlyWhenConfigured() {
         val feeds = FeedStore(null).also { it.reload() }
         val off = CheckApi(null, feeds, RateLimiter(100))

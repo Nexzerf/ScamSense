@@ -638,7 +638,7 @@
       "noVerdict": "Cloudflare has no verdict for this page yet.",
       "endedAt": "The link ended up at",
       "pageTitle": "Page title:",
-      "screenshotAlt": "Screenshot of the page Cloudflare opened (phone size)",
+      "screenshotAlt": "Screenshot of the page Cloudflare opened",
       "screenshotCaption": "What Cloudflare saw. If it looks like a bank or agency but the site name isn't theirs, it's a fake.",
       "disclaimer": "Some scam sites show scanners an ordinary page, so this is one piece of evidence, not a promise that the site is safe.",
       "report": "Full report on Cloudflare",

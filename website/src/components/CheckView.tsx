@@ -860,6 +860,8 @@ function ScanPanel({ url }: { url: string }) {
 
 function ScanResult({ scan, sent, img }: { scan: Scan; sent: string; img: string | null }) {
   const { t, lang } = useI18n();
+  // No screenshot at all (neither phone nor desktop size): show nothing rather than a broken image.
+  const [imgFailed, setImgFailed] = useState(false);
   const s = t.check.scan;
   if (scan.status === "failed")
     return (
@@ -893,10 +895,10 @@ function ScanResult({ scan, sent, img }: { scan: Scan; sent: string; img: string
         <p className="text-[0.95rem]">{s.endedAt} <span dir="ltr" className="break-all font-semibold [overflow-wrap:anywhere]">{scan.finalUrl}</span></p>
       )}
       {scan.title && <p className="text-[0.95rem] text-muted">{s.pageTitle} “{scan.title}”</p>}
-      {img && (
+      {img && !imgFailed && (
         <figure>
           {/* eslint-disable-next-line @next/next/no-img-element -- a one-off image from the checking server */}
-          <img src={img} alt={s.screenshotAlt} className="mx-auto max-h-[640px] w-auto rounded-lg ring-1 ring-line" />
+          <img src={img} alt={s.screenshotAlt} onError={() => setImgFailed(true)} className="mx-auto max-h-[640px] w-auto max-w-full rounded-lg ring-1 ring-line" />
           <figcaption className="mt-1 text-center text-sm text-muted">{s.screenshotCaption}</figcaption>
         </figure>
       )}
