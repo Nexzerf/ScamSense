@@ -325,19 +325,19 @@
     "specs": [
       {
         "label": "System",
-        "value": "Android {android} or newer (call screening needs Android 10+, in-call listening Android 11+)"
+        "value": "Android {android} or newer · call screening needs Android 10+ · in-call listening Android 11+"
       },
       {
         "label": "Device",
-        "value": "Phone or tablet. AI checks and in-call listening need an ARM phone (almost all phones)"
+        "value": "Phone or tablet (AI and in-call listening need an ARM chip)"
       },
       {
         "label": "Free space",
-        "value": "App {size}; AI message check adds ~157 MB and in-call listening ~135 MB (both optional)"
+        "value": "App {size} · AI message check +157 MB · in-call listening +135 MB (optional)"
       },
       {
         "label": "Internet",
-        "value": "Only to download the app and models once; every check runs on the phone"
+        "value": "Only to install the first time; checks run on the phone"
       },
       {
         "label": "SIM card",
@@ -345,17 +345,15 @@
       },
       {
         "label": "Wi‑Fi",
-        "value": "Needed once to turn on in-call listening (in-app wireless-debugging pairing)"
+        "value": "Needed once to set up in-call listening"
       }
     ],
     "limitTitle": "Honest limitations",
     "limits": [
-      "Android only — no iPhone version yet",
-      "Cannot block a bank transfer itself, only show a warning on top",
-      "It can miss things: on 235 real Thai scam SMS it warned on 214 (91%) with AI on, and it still flags 23 of 193 normal messages (12%)",
-      "The app and its voice are Thai only",
-      "Browsers inside other apps, such as LINE's, skip the link check",
-      "A research prototype, still being developed"
+      "Android only",
+      "Can't block a bank transfer, only show a warning on top",
+      "Links opened in other apps' browsers, such as LINE's, aren't checked",
+      "It can still miss a scam or warn by mistake: if anyone asks for money or a code, check with the organisation directly"
     ]
   },
   "privacy": {
