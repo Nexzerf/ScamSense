@@ -114,8 +114,13 @@ class UrlScanner(
         val phishing = (o.obj("meta")?.obj("processors")?.obj("phishing")?.get("data") as? JsonArray)
             ?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
         val categories = (overall?.get("categories") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
+        if (success == false) {
+            // Field names only (no link, no values): enough to see what Cloudflare sent for a failed scan.
+            println("check-api: scan failed; keys=${o.keys.sorted()} task=${task?.keys?.sorted()} page=${page?.keys?.size ?: 0}")
+        }
         return buildJsonObject {
             put("status", if (success == false) "failed" else "done")
+            put("scanStatus", task?.str("status"))
             put("submittedUrl", task?.str("url"))
             put("finalUrl", page?.str("url"))
             put("finalDomain", page?.str("domain"))
