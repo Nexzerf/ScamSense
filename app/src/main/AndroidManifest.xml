@@ -211,6 +211,22 @@
             </intent-filter>
         </service>
 
+        <!-- Reads the open chat screen of LINE, Messenger, Telegram, WhatsApp and other chat apps
+             (accessibility; only those apps), so a scam message is caught even when no notification
+             comes (the chat is open, or previews are off), and links seen in a chat's own browser. -->
+        <service
+            android:name=".guard.ChatScreenService"
+            android:exported="true"
+            android:label="@string/chat_screen_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/chat_screen_service" />
+        </service>
+
         <!-- Twice a day: new risky apps, weekly caregiver summary. -->
         <service
             android:name=".guard.DailyCheckJob"

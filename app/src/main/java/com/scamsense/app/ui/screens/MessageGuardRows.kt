@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.MarkChatRead
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -14,6 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -23,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.scamsense.app.data.AppSettings
+import com.scamsense.app.guard.ChatScreenService
 import com.scamsense.app.guard.MessageWatchService
 import com.scamsense.app.guard.AppScanner
 import com.scamsense.app.guard.LinkGuard
@@ -39,6 +42,7 @@ fun MessageGuardRows(
     onUpdate: ((AppSettings) -> AppSettings) -> Unit,
     accessOverride: Boolean? = null,
     linkGuardOverride: Boolean? = null,
+    screenOverride: Boolean? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -46,9 +50,11 @@ fun MessageGuardRows(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
     val access = accessOverride ?: remember(tick) { MessageWatchService.isEnabled(context) }
 
+    val screen = screenOverride ?: remember(tick) { ChatScreenService.isEnabled(context) }
+
     ToggleRow(
         "ตรวจ SMS และข้อความแชทให้อัตโนมัติ",
-        "SMS, LINE, Messenger, WhatsApp",
+        "SMS, LINE, Messenger, Telegram, WhatsApp, Facebook และแอปแชทอื่น",
         settings.messageGuard,
     ) { v -> onUpdate { it.copy(messageGuard = v) } }
     if (settings.messageGuard) {
@@ -70,6 +76,29 @@ fun MessageGuardRows(
                 Text("เปิดข้อมูลแอป OnTumMai", style = MaterialTheme.typography.labelLarge)
             }
         }
+        Spacer(Modifier.size(12.dp))
+        StatusRow(Icons.Rounded.Forum, "อ่านข้อความบนหน้าจอแชท", screen,
+            if (screen) "เปิดอยู่ ตรวจข้อความในห้องแชทที่เปิดอยู่ด้วย" else "แนะนำ จับข้อความที่ไม่มีการแจ้งเตือน")
+        if (!screen) {
+            Spacer(Modifier.size(10.dp))
+            BigOutlinedButton("เปิดการอ่านหน้าจอแชท", icon = Icons.Rounded.Forum, onClick = {
+                scope.launch {
+                    val done = withContext(Dispatchers.IO) { ChatScreenService.grant(context) }
+                    if (done) tick++ else Intents.openSettings(context, ChatScreenService.settingsIntent())
+                }
+            })
+            Text("ใน \"การช่วยเหลือพิเศษ\" เลือก \"OnTumMai ตรวจข้อความในแชท\" แล้วเปิด " +
+                "อ่านเฉพาะแอปแชท (LINE, Messenger, Telegram, WhatsApp ฯลฯ) ตรวจในเครื่อง ไม่เก็บและไม่ส่งข้อความ " +
+                "ถ้าขึ้น \"การตั้งค่าที่จำกัด\": เปิดข้อมูลแอป → ⋮ → \"อนุญาตการตั้งค่าที่จำกัด\"",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp))
+        }
+        Spacer(Modifier.size(12.dp))
+        ToggleRow(
+            "ตรวจลิงก์ออนไลน์ด้วย",
+            "ส่งเฉพาะลิงก์ (ตัดส่วนหลัง ? ออก) ไปตรวจกับรายการเว็บอันตรายของ Google และ URLhaus กับอายุโดเมน ไม่ส่งข้อความ",
+            settings.onlineLinkCheck,
+        ) { v -> onUpdate { it.copy(onlineLinkCheck = v) } }
         Spacer(Modifier.size(12.dp))
         ToggleRow(
             "ข้อความอันตราย: เตือนเต็มจอ",
@@ -107,8 +136,32 @@ private fun LinkGuardRows(activeOverride: Boolean?) {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp))
     } else {
+        InAppBrowserSteps()
         TextButton(onClick = { Intents.openSettings(context, LinkGuard.defaultAppsSettings()) }) {
             Text("ปิดการตรวจลิงก์ (เลือกเบราว์เซอร์อื่นเป็นค่าเริ่มต้น)", style = MaterialTheme.typography.labelLarge)
         }
     }
 }
+
+/**
+ * LINE and Telegram open links in their own browser, past the link opener: how to send them to the
+ * phone's browser (OnTumMai) instead. Messenger has no such setting; its chats are read on screen.
+ */
+@Composable
+private fun InAppBrowserSteps() {
+    var open by remember { mutableStateOf(false) }
+    TextButton(onClick = { open = !open }) {
+        Text(if (open) "ซ่อนวิธีตั้งค่า LINE และ Telegram" else "ให้ลิงก์ใน LINE และ Telegram ผ่าน OnTumMai ด้วย",
+            style = MaterialTheme.typography.labelLarge)
+    }
+    if (open) {
+        Text(IN_APP_BROWSER_STEPS, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 12.dp))
+    }
+}
+
+/** Shown in settings; kept here so a test can check it names both apps. */
+internal const val IN_APP_BROWSER_STEPS =
+    "LINE และ Telegram เปิดลิงก์ในเบราว์เซอร์ของตัวเอง ลิงก์จึงไม่ผ่านการตรวจ ให้ตั้งค่าแบบนี้หนึ่งครั้ง\n\n" +
+    "LINE: หน้าหลัก → ⚙ ตั้งค่า → LINE Labs → เปิด \"เปิดลิงก์ในเบราว์เซอร์เริ่มต้น\"\n\n" +
+    "Telegram: ☰ → การตั้งค่า → การตั้งค่าแชท → ปิด \"เบราว์เซอร์ในแอป\" (In-App Browser)\n\n" +
+    "Messenger ไม่มีตัวเลือกนี้ ให้เปิด \"อ่านข้อความบนหน้าจอแชท\" ด้านบนแทน OnTumMai จะเห็นลิงก์ในแชทก่อนกด"

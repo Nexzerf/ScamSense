@@ -9,7 +9,7 @@ import { DownloadButton } from "./Download";
 import { Faq } from "./Faq";
 import { Footer } from "./Footer";
 import { IconArrow, IconClose, IconCopy, IconInfo, IconLink, IconLock, IconPhone, IconRestart, IconShieldAlert, IconShieldCheck } from "./Icons";
-import { LinkReport, OPENED_FROM, type LinkResult, type LinkVerdict, type OpenedFrom } from "./LinkReport";
+import { LinkReport, OPENED_FROM, PagePreview, pageFindings, useScan, type LinkResult, type LinkVerdict, type OpenedFrom } from "./LinkReport";
 import { Navbar } from "./Navbar";
 import { PageMeta } from "./PageMeta";
 import { Reveal } from "./Reveal";
@@ -333,7 +333,7 @@ export function CheckView() {
 
           <AnimatePresence mode="wait">
             {state.k === "done" && state.r.kind === "link" && <LinkReport key={"l" + state.input} r={state.r.link} url={state.input.trim()} from={from} headRef={resultHead} onAgain={reset} />}
-            {state.k === "done" && state.r.kind !== "link" && <ResultCard key={state.input + state.r.result.score} r={state.r.result} input={state.input} headRef={resultHead} onAgain={reset} />}
+            {state.k === "done" && state.r.kind !== "link" && <ResultCard key={state.input + state.r.result.score} r={state.r.result} input={state.input} from={from} headRef={resultHead} onAgain={reset} />}
           </AnimatePresence>
         </section>
 
@@ -425,18 +425,40 @@ const TONE: Record<Level, { head: string; ink: string; icon: string; bar: string
 /** Reasons and advice shown before "show all". */
 const TOP = 3;
 
-function ResultCard({ r, input, headRef, onAgain }: { r: Result & { links?: LinkResult[]; phoneChecks?: PhoneCheck[]; listedLink?: boolean }; input: string; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }) {
+/** The link in a message to open and look at: the first one not already settled (listed, or a confirmed official site). */
+function linkToOpen(links: LinkResult[] | undefined): { link: LinkResult; url: string } | null {
+  const l = links?.find((x) => x.checks.destination === "available" && x.verdict !== "dangerous" && !x.officialOwner);
+  if (!l) return null;
+  return { link: l, url: l.scanUrl ?? `${l.scheme ?? "https"}://${l.asciiHost}${l.path ?? "/"}` };
+}
+
+function ResultCard({ r, input, from, headRef, onAgain }: { r: Result & { links?: LinkResult[]; phoneChecks?: PhoneCheck[]; listedLink?: boolean }; input: string; from: OpenedFrom; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }) {
   const { t, lang } = useI18n();
   const c = t.check;
+  const rp = c.report;
   const [all, setAll] = useState(false);
-  const tone = TONE[r.level];
-  const risky = r.level !== "safe";
+  // A message with a link: the link's page is opened too, as for a link on its own, and what it
+  // shows counts in the verdict (a scam or gambling page makes the message dangerous; a blank page
+  // makes a "safe" message one to be careful with).
+  const toOpen = r.type === "message" ? linkToOpen(r.links) : null;
+  const scan = useScan(toOpen?.url ?? "", !!toOpen, !!toOpen, from);
+  const { pageGambling, pageBad, pageEmpty } = pageFindings(scan.st);
+  const pending = !!toOpen && r.level !== "dangerous" && (scan.st.k === "idle" || scan.st.k === "running");
+  const level: Level = pageBad ? "dangerous" : pageEmpty && r.level === "safe" ? "suspicious" : r.level;
+  const byPage = level !== r.level;
+  const tone = TONE[level];
+  const risky = level !== "safe";
+  const locale = lang === "th" ? "th-TH" : "en-GB";
+  const when = (d: Date) => d.toLocaleString(locale, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   // Strongest first. A safe result lists the engine's notes instead (e.g. "looks like an OTP message").
   const found = r.signals.filter((s) => s.weight > 0).sort((a, b) => b.weight - a.weight);
   // A link on a dangerous-links list raises the verdict without changing the score (see check-api):
   // say so first, so the reasons and the score bar do not seem to contradict the verdict.
   const listed: Signal[] = r.listedLink ? [{ category: "link", title: c.listed.reason, detail: c.listed.detail, evidence: null, weight: 100 }] : [];
-  const reasons = [...listed, ...(found.length ? found : r.signals)];
+  const fromPage: Signal[] = pageGambling ? [{ category: "link", title: rp.reasonGambling, detail: rp.reasonGamblingDetail, evidence: null, weight: 100 }]
+    : pageBad ? [{ category: "link", title: rp.reasonPage, detail: rp.reasonPageDetail, evidence: null, weight: 100 }]
+    : pageEmpty ? [{ category: "link", title: rp.reasonEmpty, detail: rp.reasonEmptyDetail, evidence: null, weight: 60 }] : [];
+  const reasons = [...fromPage, ...listed, ...(found.length ? found : r.signals)];
   const shown = all ? reasons : reasons.slice(0, TOP);
   const advice = all ? r.advice : r.advice.slice(0, TOP);
   const hasMore = reasons.length > TOP || r.advice.length > TOP || reasons.some((s) => s.detail);
@@ -446,21 +468,22 @@ function ResultCard({ r, input, headRef, onAgain }: { r: Result & { links?: Link
     <m.div data-motion initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.45, ease }} className="mt-8 scroll-mt-28">
       <article className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgb(29_31_36/0.04),0_16px_40px_-24px_rgb(29_31_36/0.35)] ring-1 ring-line">
         {/* Verdict */}
-        <div className={`px-6 pb-7 pt-8 text-center sm:px-10 ${tone.head}`}>
+        <div className={`px-6 pb-7 pt-8 text-center sm:px-10 ${pending ? "bg-canvas" : tone.head}`}>
           <m.span
             data-motion
             aria-hidden="true"
             initial={{ scale: 0.6, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ type: "spring", stiffness: 320, damping: 20, delay: 0.05 }}
-            className={`mx-auto grid size-16 place-items-center rounded-full ${tone.icon}`}
+            className={`mx-auto grid size-16 place-items-center rounded-full ${pending ? "bg-white ring-1 ring-line" : tone.icon}`}
           >
-            {risky ? <IconShieldAlert className="size-9" /> : <IconShieldCheck className="size-9" />}
+            {pending ? <Spinner className="!size-8 text-accent-ink" /> : risky ? <IconShieldAlert className="size-9" /> : <IconShieldCheck className="size-9" />}
           </m.span>
-          <h2 ref={headRef} tabIndex={-1} className={`mt-4 scroll-mt-44 text-3xl font-bold focus:outline-none sm:text-4xl ${tone.ink}`}>
-            {c.result[r.level].title}
+          <h2 ref={headRef} tabIndex={-1} className={`mt-4 scroll-mt-44 text-3xl font-bold focus:outline-none sm:text-4xl ${pending ? "text-ink" : tone.ink}`}>
+            {pending ? rp.pendingTitle : c.result[level].title}
           </h2>
-          <p className={`mt-2 text-lg font-semibold ${tone.ink}`}>{c.verdict[r.level]}</p>
+          <p className={`mt-2 text-lg font-semibold ${pending ? "text-muted" : tone.ink}`}>{pending ? rp.pendingSub : c.verdict[level]}</p>
+          {!pending && <>
 
           <div className="mx-auto mt-6 max-w-md text-left">
             <p className={`flex items-baseline justify-between font-semibold ${tone.ink}`}>
@@ -489,13 +512,14 @@ function ResultCard({ r, input, headRef, onAgain }: { r: Result & { links?: Link
                 <span key={at} aria-hidden="true" className="absolute -inset-y-1 w-0.5 rounded-full bg-white" style={{ left: `${at}%` }} />
               ))}
             </div>
-            <p className={`mt-2 text-sm ${tone.ink} opacity-80`}>{r.listedLink ? c.listed.scoreNote : c.scoreNote}</p>
+            <p className={`mt-2 text-sm ${tone.ink} opacity-80`}>{byPage ? c.pageCheck.scoreNote : r.listedLink ? c.listed.scoreNote : c.scoreNote}</p>
           </div>
+          </>}
         </div>
 
         <div className="grid gap-7 px-6 py-7 sm:px-10 [&>*]:min-w-0">
           {/* Why */}
-          {shown.length > 0 && (
+          {!pending && shown.length > 0 && (
             <section aria-labelledby="why-title">
               <h3 id="why-title" className="text-lg font-bold">
                 {c.why}
@@ -515,7 +539,7 @@ function ResultCard({ r, input, headRef, onAgain }: { r: Result & { links?: Link
           )}
 
           {/* Where, in the visitor's own text */}
-          {risky && ranges.length > 0 && (
+          {!pending && risky && ranges.length > 0 && (
             <section aria-labelledby="marked-title">
               <h3 id="marked-title" className="text-lg font-bold">
                 {c.marked}
@@ -530,12 +554,23 @@ function ResultCard({ r, input, headRef, onAgain }: { r: Result & { links?: Link
           {/* Each link and number in the message, checked on its own */}
           {r.type === "message" && ((r.links?.length ?? 0) > 0 || (r.phoneChecks?.length ?? 0) > 0) && <Parts links={r.links ?? []} phones={r.phoneChecks ?? []} />}
 
+          {/* The link's page, opened and looked at */}
+          {toOpen && (
+            <section aria-labelledby="page-title">
+              <h3 id="page-title" className="text-lg font-bold">{c.pageCheck.title}</h3>
+              <p dir="ltr" className="mt-1 break-all text-sm text-muted">{toOpen.link.displayHost}</p>
+              <div className="mt-3">
+                <PagePreview st={scan.st} pageBad={pageBad} onStart={scan.start} onRetry={scan.retry} when={when} />
+              </div>
+            </section>
+          )}
+
           {/* What to do */}
-          <section aria-labelledby="do-title" className={risky ? "" : "text-muted"}>
+          {!pending && <section aria-labelledby="do-title" className={risky ? "" : "text-muted"}>
             <h3 id="do-title" className="text-lg font-bold text-ink">
               {c.doNow}
             </h3>
-            <p className={`mt-2 text-lg font-semibold ${risky ? tone.ink : ""}`}>{c.result[r.level].lead}</p>
+            <p className={`mt-2 text-lg font-semibold ${risky ? tone.ink : ""}`}>{c.result[level].lead}</p>
             {risky && advice.length > 0 && (
               <ul lang="th" className="mt-3 grid gap-2">
                 {advice.map((a) => (
@@ -546,9 +581,9 @@ function ResultCard({ r, input, headRef, onAgain }: { r: Result & { links?: Link
                 ))}
               </ul>
             )}
-          </section>
+          </section>}
 
-          {hasMore && (
+          {!pending && hasMore && (
             <button
               type="button"
               onClick={() => setAll((v) => !v)}

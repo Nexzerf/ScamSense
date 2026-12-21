@@ -35,7 +35,7 @@ export type LinkResult = {
 };
 
 /** Cloudflare's answer about one scan, as check-api passes it on. */
-type Scan = {
+export type Scan = {
   status: "pending" | "done" | "failed";
   finalUrl?: string | null;
   title?: string | null;
@@ -52,7 +52,7 @@ type Scan = {
   content?: "ok" | "empty" | "unknown";
 };
 
-type ScanState =
+export type ScanState =
   | { k: "off" }
   | { k: "idle" }
   | { k: "running"; sent?: string; since: number }
@@ -70,7 +70,7 @@ export const OPENED_FROM: { id: OpenedFrom; name?: string }[] = [
   { id: "line", name: "LINE" }, { id: "telegram", name: "Telegram" }, { id: "messenger", name: "Messenger" }, { id: "android" },
 ];
 
-function useScan(url: string, available: boolean, auto: boolean, from: OpenedFrom) {
+export function useScan(url: string, available: boolean, auto: boolean, from: OpenedFrom) {
   const [st, setSt] = useState<ScanState>(available ? { k: "idle" } : { k: "off" });
   const started = useRef(false);
   const gone = useRef(false);
@@ -125,6 +125,18 @@ function useScan(url: string, available: boolean, auto: boolean, from: OpenedFro
 
   const retry = () => { started.current = false; start(); };
   return { st, start, retry };
+}
+
+/**
+ * What the opened page shows: a scam or gambling page (bad), or a loading screen / blank page with
+ * nothing to judge (empty: it can vouch for nothing). Shared by the link report and a message's links.
+ */
+export function pageFindings(st: ScanState) {
+  const page = st.k === "done" ? st.scan : null;
+  const pageGambling = !!page && page.status === "done" && page.gambling === true;
+  const pageBad = !!page && page.status === "done" && (page.malicious === true || (page.phishing?.length ?? 0) > 0 || pageGambling);
+  const pageEmpty = !!page && page.status === "done" && !pageBad && page.content === "empty";
+  return { page, pageGambling, pageBad, pageEmpty };
 }
 
 type Tone = "good" | "bad" | "warn" | "muted" | "busy";
@@ -186,11 +198,7 @@ export function LinkReport({ r, url, from = "line", headRef, onAgain }: { r: Lin
   const [copied, setCopied] = useState(false);
 
   // The page itself, as the scanner's browser saw it, settles a doubtful link.
-  const page = st.k === "done" ? st.scan : null;
-  const pageGambling = !!page && page.status === "done" && page.gambling === true;
-  const pageBad = !!page && page.status === "done" && (page.malicious === true || (page.phishing?.length ?? 0) > 0 || pageGambling);
-  // A loading screen or blank page was all there was to see: nothing on it can vouch for the site.
-  const pageEmpty = !!page && page.status === "done" && !pageBad && page.content === "empty";
+  const { page, pageGambling, pageBad, pageEmpty } = pageFindings(st);
   // The page is being opened: no verdict yet, so the answer doesn't flip from "no risk" to "dangerous".
   const pending = autoScan && (st.k === "idle" || st.k === "running");
   const verdict: LinkVerdict = pageBad ? "dangerous" : pageEmpty && r.verdict === "no_known_risk" ? "unknown" : r.verdict;
@@ -411,7 +419,7 @@ function Row({ k, v }: { k: string; v: ReactNode }) {
 }
 
 /** A small preview of the page; tap to see it whole. Never more prominent than the verdict. */
-function PagePreview({ st, pageBad, onStart, onRetry, when }: { st: ScanState; pageBad: boolean; onStart: () => void; onRetry: () => void; when: (d: Date) => string }) {
+export function PagePreview({ st, pageBad, onStart, onRetry, when }: { st: ScanState; pageBad: boolean; onStart: () => void; onRetry: () => void; when: (d: Date) => string }) {
   const { t } = useI18n();
   const sc = t.check.scan;
   const rp = t.check.report;

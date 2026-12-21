@@ -20,8 +20,27 @@ object MessageText {
         "com.whatsapp" to "WhatsApp",
         "com.whatsapp.w4b" to "WhatsApp",
         "org.telegram.messenger" to "Telegram",
+        "org.telegram.messenger.web" to "Telegram",
+        "org.thunderdog.challegram" to "Telegram",
+        "com.facebook.katana" to "Facebook",
+        "com.facebook.lite" to "Facebook",
+        "com.instagram.android" to "Instagram",
+        "com.zhiliaoapp.musically" to "TikTok",
+        "com.ss.android.ugc.trill" to "TikTok",
+        "com.viber.voip" to "Viber",
+        "com.tencent.mm" to "WeChat",
+        "org.thoughtcrime.securesms" to "Signal",
+        "com.discord" to "Discord",
+        "com.kakao.talk" to "KakaoTalk",
         "com.google.android.gm" to "Gmail",
     )
+
+    /**
+     * Chat apps whose screens are read while open ([ChatScreenService]). Not SMS and mail (their
+     * notifications carry the whole message), nor Facebook, Instagram and TikTok, whose screens are
+     * mostly feeds: their messages are checked from notifications.
+     */
+    val CHAT_APPS: Set<String> = APPS.filterValues { it !in setOf("ข้อความ", "Gmail", "Facebook", "Instagram", "TikTok") }.keys
 
     /** App name to show ("LINE"), or null when [pkg] is not a messaging app. */
     fun appName(pkg: String, defaultSmsPackage: String?): String? =

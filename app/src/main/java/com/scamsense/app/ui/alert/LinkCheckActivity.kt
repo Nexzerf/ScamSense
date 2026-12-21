@@ -19,6 +19,7 @@ import com.scamsense.app.guard.FlaggedLinks
 import com.scamsense.app.guard.LinkGuard
 import com.scamsense.app.guard.LinkGuardPolicy
 import com.scamsense.app.guard.LinkGuardPolicy.Verdict
+import com.scamsense.app.guard.OnlineLinkCheck
 import com.scamsense.app.guard.ProtectionStats
 import com.scamsense.app.livecall.CaregiverAlert
 import com.scamsense.app.ui.theme.ScamSenseTheme
@@ -37,8 +38,10 @@ import java.util.Locale
 /**
  * The phone's link opener while link checking is on ([LinkGuard]). Every tapped web link
  * arrives here. A safe link is handed to the real browser at once, with nothing on screen
- * (transparent window); a risky one is stopped with a full-screen warning. Checking is local
- * (the same rules as the "check a link" screen); the link is not sent anywhere.
+ * (transparent window); a risky one is stopped with a full-screen warning. Checking is on the
+ * phone first (the same rules as the "check a link" screen); with "check links online too" on, a
+ * link that looks fine is also asked about online for a few seconds ([OnlineLinkCheck]: only the
+ * link, cut before "?"), and opens on the phone's own answer if that takes too long.
  */
 class LinkCheckActivity : ComponentActivity() {
 
@@ -56,10 +59,19 @@ class LinkCheckActivity : ComponentActivity() {
                 }.getOrNull() as? AnalysisOutcome.Success
                 r?.result to FlaggedLinks.find(this@LinkCheckActivity, url)
             }
-            val verdict = LinkGuardPolicy.decide(result?.level, flagged)
+            var verdict = LinkGuardPolicy.decide(result?.level, flagged)
+            var onlineReasons = emptyList<String>()
+            // Looks fine on the phone: ask the link checker too, briefly (a tapped link is waiting).
+            if (verdict == Verdict.OPEN && settings.onlineLinkCheck) {
+                val a = OnlineLinkCheck.check(url, ONLINE_WAIT_MS)
+                if (a != null && (a.dangerous || a.suspicious)) {
+                    verdict = if (a.dangerous) Verdict.BLOCK else Verdict.WARN
+                    onlineReasons = a.reasons
+                }
+            }
             if (verdict == Verdict.OPEN) { open(uri); return@launch }
             ProtectionStats.record(this@LinkCheckActivity, ProtectionStats.Event.LINK_BLOCKED, System.currentTimeMillis())
-            show(uri, verdict, result, flagged)
+            show(uri, verdict, result, flagged, onlineReasons)
         }
     }
 
@@ -70,7 +82,7 @@ class LinkCheckActivity : ComponentActivity() {
         finish()
     }
 
-    private fun show(uri: Uri, verdict: Verdict, result: RiskResult?, flagged: FlaggedLinks.Entry?) {
+    private fun show(uri: Uri, verdict: Verdict, result: RiskResult?, flagged: FlaggedLinks.Entry?, onlineReasons: List<String> = emptyList()) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -85,7 +97,7 @@ class LinkCheckActivity : ComponentActivity() {
                 LinkWarningContent(
                     host = uri.host.orEmpty(),
                     verdict = verdict,
-                    reasons = result?.signals?.map { it.title }.orEmpty(),
+                    reasons = (onlineReasons + result?.signals?.map { it.title }.orEmpty()).distinct(),
                     fromMessage = flagged?.from,
                     caregiverName = settings.caregiverName, caregiverPhone = settings.caregiverPhone,
                     onClose = ::finish,
@@ -109,6 +121,9 @@ class LinkCheckActivity : ComponentActivity() {
     }
 
     companion object {
+        /** How long a tapped link waits for the online check before it opens on the phone's own check. */
+        private const val ONLINE_WAIT_MS = 3_500
+
         /** Caregiver SMS: a link OnTumMai blocked was opened anyway. */
         fun caregiverMessage(host: String, from: String?, at: Long): String {
             val time = SimpleDateFormat("HH:mm", Locale.US).format(Date(at))

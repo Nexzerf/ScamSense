@@ -64,6 +64,8 @@ data class AppSettings(
     val messageGuard: Boolean = true,
     /** Dangerous message: full-screen warning, and the messaging app's own notification is hidden. */
     val strictMessageGuard: Boolean = true,
+    /** Links in messages and tapped links are also asked about online (OnTumMai's link checker; only the link, cut before "?"). */
+    val onlineLinkCheck: Boolean = true,
     /** One SMS a week to the caregiver: what OnTumMai caught. */
     val weeklySummary: Boolean = true,
     /** Stop the user calling back a number OnTumMai knows is a scammer (call-redirection role). */
@@ -136,6 +138,7 @@ class SettingsRepository(private val store: BlobStore) {
         .put("transferGuard", s.transferGuard)
         .put("messageGuard", s.messageGuard)
         .put("strictMessageGuard", s.strictMessageGuard)
+        .put("onlineLinkCheck", s.onlineLinkCheck)
         .put("weeklySummary", s.weeklySummary)
         .put("blockCallBack", s.blockCallBack)
         .put("autoBlockScamNumbers", s.autoBlockScamNumbers)
@@ -171,6 +174,7 @@ class SettingsRepository(private val store: BlobStore) {
             transferGuard = o.optBoolean("transferGuard", true),
             messageGuard = o.optBoolean("messageGuard", true),
             strictMessageGuard = o.optBoolean("strictMessageGuard", true),
+            onlineLinkCheck = o.optBoolean("onlineLinkCheck", true),
             weeklySummary = o.optBoolean("weeklySummary", true),
             blockCallBack = o.optBoolean("blockCallBack", true),
             autoBlockScamNumbers = o.optBoolean("autoBlockScamNumbers", true),

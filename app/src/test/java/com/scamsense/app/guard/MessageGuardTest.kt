@@ -22,6 +22,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class MessageGuardTest {
 
+    /** No network in tests: the link checker answers nothing unless a test says otherwise. */
+    @org.junit.Before fun offline() { MessageCheck.online = { _, _ -> null } }
+
     // ---------------------------------------------------------------- pure helpers
 
     @Test fun onlyMessagingAppsAreWatched() {

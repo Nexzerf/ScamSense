@@ -4,4 +4,6 @@
     <string name="share_label">ตรวจด้วย OnTumMai</string>
     <string name="process_text_label">ตรวจด้วย OnTumMai</string>
     <string name="link_check_label">OnTumMai ตรวจลิงก์</string>
+    <string name="chat_screen_label">OnTumMai ตรวจข้อความในแชท</string>
+    <string name="chat_screen_description">อ่านข้อความและลิงก์บนหน้าจอแชทของ LINE, Messenger, Telegram, WhatsApp และแอปแชทอื่น เพื่อเตือนทันทีเมื่อเจอข้อความหลอกลวง แม้ไม่มีการแจ้งเตือน ตรวจในเครื่อง ไม่ส่งข้อความไปไหน (ถ้าเปิดตรวจลิงก์ออนไลน์ จะส่งเฉพาะลิงก์) และไม่อ่านแอปอื่นนอกจากแอปแชท</string>
 </resources>

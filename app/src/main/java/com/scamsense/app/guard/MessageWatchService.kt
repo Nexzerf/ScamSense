@@ -3,7 +3,6 @@ package com.scamsense.app.guard
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -13,21 +12,11 @@ import android.provider.Settings
 import android.provider.Telephony
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import com.scamsense.app.MainActivity
 import com.scamsense.app.R
 import com.scamsense.app.ScamSenseApplication
-import com.scamsense.app.calls.CallNotifications
 import com.scamsense.app.data.SenderBlock
-import com.scamsense.app.data.withBlocked
 import com.scamsense.app.data.withSenderHidden
-import com.scamsense.app.ui.alert.MessageWarningActivity
-import com.scamsense.core.engine.AnalysisOutcome
-import com.scamsense.core.engine.CheckType
-import com.scamsense.core.engine.RiskLevel
-import com.scamsense.core.engine.RiskResult
-import com.scamsense.core.engine.UserRules
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,14 +24,16 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * Checks new SMS / LINE / Messenger / WhatsApp messages as they arrive (from their
- * notifications), on the phone, with the same engine as the manual check. A scam-like
+ * Checks new SMS and chat messages (LINE, Messenger, Telegram, WhatsApp, Facebook, ...) as they
+ * arrive (from their notifications), with [MessageCheck]: on the phone, with the same engine as the
+ * manual check, and its links online when that is on. A scam-like
  * message gets a warning notification that opens the full result. A dangerous one (strict
  * mode, the default) also brings up a full-screen warning, and the messaging app's own
  * notification is removed so its link cannot be tapped from there; its links are remembered
  * so [LinkGuard] stops them later. A sender the user blocked ([SenderBlock]) has its
- * notifications removed from then on without being checked. Message text is never sent anywhere; only flagged
- * messages are kept, in the encrypted history (if enabled).
+ * notifications removed from then on without being checked. Message text is never sent anywhere (only its
+ * links, cut before "?", when online link checking is on); only flagged messages are kept, in the
+ * encrypted history (if enabled).
  */
 class MessageWatchService : NotificationListenerService() {
 
@@ -84,73 +75,7 @@ class MessageWatchService : NotificationListenerService() {
     }
 
     private suspend fun check(app: String, from: String, text: String, now: Long, key: String? = null) {
-        val container = (application as ScamSenseApplication).container
-        val settings = container.settingsRepository.ensureLoaded()
-        if (!settings.messageGuard) return
-        val outcome = runCatching {
-            container.analyzer.analyze(CheckType.MESSAGE, text, UserRules(settings.customBlockWords, settings.blockedNumbers))
-        }.getOrNull() as? AnalysisOutcome.Success ?: return
-        val r = outcome.result
-        if (r.level == RiskLevel.SAFE) return
-        val who = listOf(app, from).filter { it.isNotBlank() }.joinToString(" · ")
-        val saved = r.copy(summary = "ข้อความจาก $who: ${r.summary}", analyzedAt = now)
-        if (settings.saveHistory) container.historyRepository.add(saved)
-        val dangerous = r.level == RiskLevel.DANGEROUS
-        FlaggedLinks.add(this, r.extractedUrls, dangerous, who, now)
-        val strict = dangerous && settings.strictMessageGuard
-        // The messaging app's own notification would let the link be tapped: take it away.
-        val hidden = strict && key != null && runCatching { cancelNotification(key); true }.getOrDefault(false)
-        if (dangerous) {
-            ProtectionStats.record(this, ProtectionStats.Event.DANGEROUS_MESSAGE, now)
-            // "Call us back on 08x…": block calling those numbers (official numbers are kept out).
-            if (settings.autoBlockScamNumbers && r.extractedPhones.isNotEmpty()) {
-                container.settingsRepository.update { it.withBlocked(r.extractedPhones, com.scamsense.app.data.BlockSource.MESSAGE) }
-            }
-            // A scam link often leads to "log in to your bank": watch the bank apps for a while.
-            TransferGuard.onRisk(this, RiskWindow(now, now + RiskWindow.DANGEROUS_MS, who, true, RiskWindow.Source.MESSAGE, r.matchedScamType),
-                settings.transferGuard)
-        }
-        val fullScreen = if (strict) {
-            MessageWarningActivity.intent(this, MessageWarningActivity.Mode.MESSAGE, who, r.matchedScamType, now, hidden, settings.saveHistory)
-                .putExtra(MessageWarningActivity.EXTRA_APP, app).putExtra(MessageWarningActivity.EXTRA_FROM, from)
-        } else null
-        val shown = fullScreen != null && com.scamsense.app.livecall.ScamAlert.canShowOnTop(this) &&
-            runCatching { startActivity(fullScreen); true }.getOrDefault(false)
-        warn(saved, who, text, settings.saveHistory, if (shown) null else fullScreen)
-    }
-
-    /** [fullScreen]: shown from the notification when it could not be opened directly. */
-    private fun warn(r: RiskResult, who: String, text: String, inHistory: Boolean, fullScreen: Intent? = null) {
-        if (!CallNotifications.canPost(this)) return
-        ensureChannel(this)
-        val dangerous = r.level == RiskLevel.DANGEROUS
-        // Open the saved result; without history, check the text again from the share flow.
-        val open = if (inHistory) Intent(this, MainActivity::class.java).setAction(ACTION_OPEN_RESULT).putExtra(EXTRA_AT, r.analyzedAt)
-        else Intent(this, MainActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-        open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        val pi = PendingIntent.getActivity(this, r.analyzedAt.toInt(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val title = if (dangerous) "อันตราย! ข้อความจาก $who" else "ระวัง ข้อความจาก $who น่าสงสัย"
-        val body = listOfNotNull(
-            r.matchedScamType,
-            if (dangerous) "อย่ากดลิงก์ อย่าโทรกลับ และอย่าโอนเงิน" else "ตรวจให้แน่ใจก่อนทำตาม",
-            "แตะเพื่อดูเหตุผล",
-        ).joinToString("\n")
-        val notification = NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_logo)
-            .setContentTitle(title)
-            .setContentText(body.lineSequence().first())
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .setColor(if (dangerous) 0xFFC81E1E.toInt() else 0xFFB45309.toInt())
-            .setContentIntent(pi)
-            .setAutoCancel(true)
-            .apply {
-                if (fullScreen != null) setFullScreenIntent(PendingIntent.getActivity(this@MessageWatchService, 7000 + (r.analyzedAt % 1000).toInt(),
-                    fullScreen, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT), true)
-            }
-            .build()
-        runCatching { getSystemService(NotificationManager::class.java)?.notify(6000 + (r.analyzedAt % 1000).toInt(), notification) }
+        MessageCheck.run(this, app, from, text, now, hideNotification = key?.let { k -> { cancelNotification(k); true } })
     }
 
     @Suppress("DEPRECATION")
@@ -166,7 +91,7 @@ class MessageWatchService : NotificationListenerService() {
     companion object {
         const val ACTION_OPEN_RESULT = "com.scamsense.app.action.OPEN_RESULT"
         const val EXTRA_AT = "at"
-        private const val CHANNEL = "message_guard"
+        private const val CHANNEL = MessageCheck.CHANNEL
         private val dedupe = MessageText.Dedupe()
 
         fun isEnabled(context: Context): Boolean =

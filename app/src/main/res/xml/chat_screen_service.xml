@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chat apps only (kept in step with MessageText.CHAT_APPS, which the service also sets at start). -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/chat_screen_description"
+    android:notificationTimeout="400"
+    android:packageNames="jp.naver.line.android,com.facebook.orca,com.facebook.mlite,com.whatsapp,com.whatsapp.w4b,org.telegram.messenger,org.telegram.messenger.web,org.thunderdog.challegram,com.viber.voip,com.tencent.mm,org.thoughtcrime.securesms,com.discord,com.kakao.talk" />

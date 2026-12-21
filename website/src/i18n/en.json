@@ -773,9 +773,10 @@
         "timeout": "Cloudflare took too long. Try again."
       }
     },
+    "pageCheck": { "title": "The page behind the message's link", "scoreNote": "This level comes from opening the link's page, not from the score · the score counts only the message's wording (rules and AI)" },
     "listed": {
       "reason": "A link is on a dangerous-links list",
-      "detail": "A link in this message matches a link on URLhaus (abuse.ch), a list of links used to spread malware. See \"Each part, checked on its own\".",
+      "detail": "A link in this message is on the dangerous-sites lists the checker uses. See \"Each part, checked on its own\".",
       "scoreNote": "Dangerous because a link is on a dangerous-links list, not because of the score · the score covers only the message's wording (rules and AI)"
     },
     "why": "Why this result",
@@ -842,7 +843,7 @@
     },
     "parts": {
       "title": "Each part, checked on its own",
-      "found": "This message has {links} link(s) and {phones} phone number(s). Each was checked separately (no link was opened).",
+      "found": "This message has {links} link(s) and {phones} phone number(s). Each was checked separately.",
       "phoneNotListed": "Not on the known scam lists"
     }
   },
