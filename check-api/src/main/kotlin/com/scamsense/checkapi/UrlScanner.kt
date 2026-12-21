@@ -149,9 +149,7 @@ class UrlScanner(
             ?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
         val categories = (overall?.get("categories") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
         val processors = o.obj("meta")?.obj("processors")
-        val siteCategories = listOf("domainCategories", "urlCategories").flatMap { k ->
-            (processors?.obj(k)?.get("data") as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("name") }
-        }.distinct()
+        val siteCategories = categoryNames(processors)
         val title = page?.str("title")
         val done = success != false
         // The page as Chrome rendered it, once the scan is done: a loading screen or a blank page says
@@ -160,13 +158,17 @@ class UrlScanner(
         val lists = o.obj("lists")
         val hosts = listOf("domains", "linkDomains").flatMap { k -> (lists?.get(k) as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content } } +
             listOfNotNull(page?.str("domain"))
-        val linkTexts = (o.obj("data")?.get("links") as? JsonArray).orEmpty()
-            .mapNotNull { (it as? JsonObject)?.let { l -> "${l.str("href") ?: ""} ${l.str("text") ?: ""}" } }
-        val g = gamblingSigns(title, dom, hosts, linkTexts, categories + siteCategories, finalHost = page?.str("domain"))
+        val links = (o.obj("data")?.get("links") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        val linkTexts = links.map { l -> "${l.str("href") ?: ""} ${l.str("text") ?: ""}" }
+        // The free plan gives no DOM, so the words of the page's links stand in for its text.
+        val wordsOfLinks = links.mapNotNull { it.str("text") }
+        val g = gamblingSigns(title, dom, hosts, linkTexts, categories + siteCategories, finalHost = page?.str("domain"), linkWords = wordsOfLinks)
         val gambling = g.isNotEmpty()
         val visible = dom?.let(::visibleText)
         // Nothing to judge: no title and (almost) no text once rendered. Not "clean".
-        val empty = done && dom != null && (visible?.length ?: 0) < MIN_TEXT && title.isNullOrBlank() && !gambling
+        // Without a DOM: no title and not one link with words on it.
+        val empty = done && title.isNullOrBlank() && !gambling &&
+            (if (dom != null) (visible?.length ?: 0) < MIN_TEXT else wordsOfLinks.none { it.isNotBlank() })
         if (success == false) {
             // Field names only (no link, no values): enough to see what Cloudflare sent for a failed scan.
             println("check-api: scan failed; keys=${o.keys.sorted()} task=${task?.keys?.sorted()} page=${page?.keys?.size ?: 0}")
@@ -185,7 +187,7 @@ class UrlScanner(
             putJsonArray("siteCategories") { siteCategories.take(10).forEach { add(JsonPrimitive(it)) } }
             put("gambling", gambling)
             putJsonArray("gamblingSigns") { g.take(5).forEach { add(JsonPrimitive(it)) } }
-            put("content", when { !done || dom == null -> "unknown"; empty -> "empty"; else -> "ok" })
+            put("content", when { !done -> "unknown"; empty -> "empty"; dom == null && wordsOfLinks.isEmpty() && title.isNullOrBlank() -> "unknown"; else -> "ok" })
             putJsonArray("phishing") { phishing.take(10).forEach { add(JsonPrimitive(it)) } }
             put("scannedAt", task?.str("time"))
             put("screenshot", if (success == false) null else "/check/url/scan/$scanId/screenshot.png")
@@ -269,22 +271,35 @@ class UrlScanner(
          */
         fun gamblingSigns(
             title: String?, dom: String?, hosts: List<String>, links: List<String>, categories: List<String>, finalHost: String? = null,
+            linkWords: List<String> = emptyList(),
         ): List<String> {
             val out = ArrayList<String>()
             // Where the page ended up (after redirects, including ones made by the page's own script).
             finalHost?.lowercase()?.let { h -> GAMBLING_HOST.find(h.substringBeforeLast('.'))?.let { out += "final:$h" } }
             categories.firstOrNull { "gambl" in it.lowercase() }?.let { out += "category:$it" }
             if (title != null) GAMBLING_TITLE.find(title)?.let { out += "title:${it.value}" }
-            if (dom != null) {
-                val text = visibleText(dom) + " " + META_TEXT.findAll(dom).joinToString(" ") { it.groupValues[1] }
-                val words = GAMBLING_WORDS.findAll(text).map { it.value.lowercase() }.toSet()
-                if (words.size >= 3) out += "text:" + words.take(4).joinToString(",")
-            }
+            val text = (dom?.let { d -> visibleText(d) + " " + META_TEXT.findAll(d).joinToString(" ") { it.groupValues[1] } } ?: "") +
+                " " + linkWords.joinToString(" ")
+            val words = GAMBLING_WORDS.findAll(text).map { it.value.lowercase() }.toSet()
+            if (words.size >= 3) out += (if (dom != null) "text:" else "links:") + words.take(4).joinToString(",")
             val gHosts = (hosts + links).map { it.lowercase() }.filter { GAMBLING_HOST.containsMatchIn(it) }
                 .map { h -> h.substringAfter("://").substringBefore('/').ifEmpty { h } }.toSet()
             if (gHosts.size >= 2) out += "hosts:" + gHosts.take(3).joinToString(",")
             return out
         }
+
+        /**
+         * The scanner's category names for the site (e.g. "Gambling"). In domainCategories and urlCategories
+         * an entry's "name" is a host or URL; the categories are in its content and inherited.content.
+         */
+        fun categoryNames(processors: JsonObject?): List<String> =
+            listOf("domainCategories", "urlCategories").flatMap { k ->
+                (processors?.obj(k)?.get("data") as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.flatMap { e ->
+                    listOfNotNull(e["content"], e.obj("inherited")?.get("content")).flatMap { c ->
+                        (c as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("name") }
+                    }
+                }
+            }.distinct()
 
         /** Words in a page title that mark an online-gambling site (Thai and the usual English ones). */
         private val GAMBLING_TITLE = Regex(

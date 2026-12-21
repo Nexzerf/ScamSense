@@ -133,7 +133,7 @@ class UrlScannerTest {
 
     @Test fun aGamblingPageIsMarked() {
         val byTitle = """{"task":{"uuid":"$id","success":true},"page":{"title":"สล็อตเว็บตรง ฝากถอนไม่มีขั้นต่ำ"},"verdicts":{"overall":{"malicious":false}}}"""
-        val byCategory = """{"task":{"uuid":"$id","success":true},"page":{"title":"Welcome"},"meta":{"processors":{"domainCategories":{"data":[{"name":"Gambling","isPrimary":true}]}}},"verdicts":{"overall":{"malicious":false}}}"""
+        val byCategory = """{"task":{"uuid":"$id","success":true},"page":{"title":"Welcome"},"meta":{"processors":{"domainCategories":{"data":[{"name":"play.example","isPrimary":true,"content":[{"id":99,"name":"Gambling"}]}]}}},"verdicts":{"overall":{"malicious":false}}}"""
         val plain = """{"task":{"uuid":"$id","success":true},"page":{"title":"Example Domain"},"verdicts":{"overall":{"malicious":false}}}"""
         for ((body, want) in listOf(byTitle to true, byCategory to true, plain to false)) {
             val f = Fake().apply { answers = { _, _ -> 200 to body.toByteArray() } }
@@ -163,6 +163,35 @@ class UrlScannerTest {
         // One mention is not enough; ordinary hosts are not gambling.
         assertTrue(UrlScanner.gamblingSigns(null, null, listOf("news.example", "cdn.example"), listOf("https://news.example/slot-machine-history"), emptyList()).isEmpty())
         assertTrue(UrlScanner.gamblingSigns("ข่าวเศรษฐกิจวันนี้", "<p>ราคาทองวันนี้</p>", listOf("www.pea.co.th"), emptyList(), emptyList()).isEmpty())
+    }
+
+    @Test fun categoryNamesComeFromContentNotFromTheHost() {
+        val p = Json.parseToJsonElement(
+            """{"domainCategories":{"data":[{"name":"play.example","isPrimary":true,"content":[{"id":99,"name":"Gambling"}],"inherited":{"content":[{"id":1,"name":"Entertainment"}]}}]},
+               "urlCategories":{"data":[{"name":"https://ad.doubleclick.net/x","content":[{"id":2,"name":"Advertising"}]}]}}"""
+        ).jsonObject
+        assertEquals(listOf("Gambling", "Entertainment", "Advertising"), UrlScanner.categoryNames(p))
+        assertTrue(UrlScanner.gamblingSigns(null, null, emptyList(), emptyList(), UrlScanner.categoryNames(p)).isNotEmpty())
+    }
+
+    @Test fun withoutADomTheWordsOfTheLinksAreRead() {
+        val words = listOf("สมัครสมาชิก", "สล็อตเว็บตรง", "บาคาร่าออนไลน์", "ฝากถอนออโต้")
+        assertEquals(1, UrlScanner.gamblingSigns("Home", null, emptyList(), emptyList(), emptyList(), linkWords = words).count { it.startsWith("links:") })
+        // A news site with one link about a gambling story is not marked.
+        assertTrue(UrlScanner.gamblingSigns("ข่าว", null, emptyList(), emptyList(), emptyList(), linkWords = listOf("ตำรวจทลายเว็บพนัน", "ราคาทอง", "กีฬา")).isEmpty())
+    }
+
+    @Test fun withoutADomABlankPageIsStillNotClean() {
+        val dom400 = 400 to """{"errors":[{"title":"DOM not available to account."}]}""".toByteArray()
+        fun run(page: String, links: String): kotlinx.serialization.json.JsonObject {
+            val body = """{"task":{"uuid":"$id","success":true},"page":$page,"data":{"links":$links},"verdicts":{"overall":{"malicious":false}}}"""
+            val f = Fake().apply { answers = { _, u -> if ("/dom/" in u.toString()) dom400 else 200 to body.toByteArray() } }
+            return UrlScanner("acc", "tok", f).result(id)!!
+        }
+        assertEquals("empty", run("""{"title":""}""", "[]")["content"]!!.jsonPrimitive.content)
+        assertEquals("ok", run("""{"title":"ราคาทองวันนี้"}""", """[{"href":"https://a.example/","text":"หน้าแรก"}]""")["content"]!!.jsonPrimitive.content)
+        val g = run("""{"title":"Home"}""", """[{"href":"/r","text":"สมัครสล็อต"},{"href":"/b","text":"บาคาร่า"},{"href":"/w","text":"ฝากถอนออโต้"}]""")
+        assertTrue(g["gambling"]!!.jsonPrimitive.boolean)
     }
 
     @Test fun anotherPageOfTheSameSiteIsNotReused() {
