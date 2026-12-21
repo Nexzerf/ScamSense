@@ -9,7 +9,7 @@ import { DownloadButton } from "./Download";
 import { Faq } from "./Faq";
 import { Footer } from "./Footer";
 import { IconArrow, IconClose, IconCopy, IconInfo, IconLink, IconLock, IconPhone, IconRestart, IconShieldAlert, IconShieldCheck } from "./Icons";
-import { LinkReport, type LinkResult, type LinkVerdict } from "./LinkReport";
+import { LinkReport, OPENED_FROM, type LinkResult, type LinkVerdict, type OpenedFrom } from "./LinkReport";
 import { Navbar } from "./Navbar";
 import { PageMeta } from "./PageMeta";
 import { Reveal } from "./Reveal";
@@ -103,6 +103,16 @@ export function CheckView() {
   const [state, setState] = useState<State>({ k: "idle" });
   const [pasteNote, setPasteNote] = useState(false);
   const [canPaste, setCanPaste] = useState(false);
+  // Which chat app links come from; remembered on this device.
+  const [from, setFromState] = useState<OpenedFrom>("line");
+  useEffect(() => {
+    const v = localStorage.getItem("ontummai.from");
+    if (v && OPENED_FROM.some((o) => o.id === v)) setFromState(v as OpenedFrom);
+  }, []);
+  const setFrom = (v: OpenedFrom) => {
+    setFromState(v);
+    try { localStorage.setItem("ontummai.from", v); } catch {}
+  };
   const box = useRef<HTMLTextAreaElement>(null);
   const resultHead = useRef<HTMLHeadingElement>(null);
   const abort = useRef<AbortController | null>(null);
@@ -258,6 +268,16 @@ export function CheckView() {
                 </span>
               </div>
             </div>
+            <fieldset className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-2">
+              <legend className="sr-only">{c.from.label}</legend>
+              <span aria-hidden className="mr-1 text-sm font-semibold text-muted">{c.from.label}</span>
+              {OPENED_FROM.map((o) => (
+                <label key={o.id} className={`inline-flex min-h-10 cursor-pointer items-center rounded-full px-3.5 text-sm font-semibold ring-1 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent ${from === o.id ? "bg-accent-soft text-accent-ink ring-accent" : "bg-white text-ink ring-line hover:bg-canvas"}`}>
+                  <input type="radio" name="from" value={o.id} checked={from === o.id} onChange={() => setFrom(o.id)} className="sr-only" />
+                  {o.name ?? c.from.other}
+                </label>
+              ))}
+            </fieldset>
             {text.length > MAX && <p className="mt-2 text-sm text-muted">{fmt(c.tooLong, { max: MAX.toLocaleString() })}</p>}
             {pasteNote && <p className="mt-2 text-sm font-semibold text-amber-ink">{c.errors.pasteDenied}</p>}
 
@@ -312,7 +332,7 @@ export function CheckView() {
           </div>
 
           <AnimatePresence mode="wait">
-            {state.k === "done" && state.r.kind === "link" && <LinkReport key={"l" + state.input} r={state.r.link} url={state.input.trim()} headRef={resultHead} onAgain={reset} />}
+            {state.k === "done" && state.r.kind === "link" && <LinkReport key={"l" + state.input} r={state.r.link} url={state.input.trim()} from={from} headRef={resultHead} onAgain={reset} />}
             {state.k === "done" && state.r.kind !== "link" && <ResultCard key={state.input + state.r.result.score} r={state.r.result} input={state.input} headRef={resultHead} onAgain={reset} />}
           </AnimatePresence>
         </section>

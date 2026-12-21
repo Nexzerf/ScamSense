@@ -8,6 +8,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import java.net.ProxySelector
 import java.net.URI
 import java.net.URLEncoder
@@ -69,7 +70,23 @@ class UrlScanner(
     private var day: LocalDate = LocalDate.MIN
     private var usedToday = 0
 
-    fun submit(link: ParsedLink): Submit {
+    /**
+     * How the page is opened: as a Thai visitor's Android phone that tapped the link in a chat app's
+     * built-in browser. Scam and gambling sites often show their real page only to such visitors and a
+     * harmless one to desktop browsers and scanners.
+     */
+    enum class OpenedFrom(val id: String, val userAgent: String, val referer: String?) {
+        LINE("line", "$ANDROID_WV Line/14.21.1/IAB", null),
+        TELEGRAM("telegram", "$ANDROID_WV Telegram-Android/11.5.3 (Samsung SM-A546E; Android 14; SDK 34; AVERAGE)", null),
+        MESSENGER("messenger", "$ANDROID_WV [FB_IAB/Orca-Android;FBAV/489.0.0.53.109;]", "https://l.facebook.com/"),
+        ANDROID("android", ANDROID_CHROME, null);
+
+        companion object {
+            fun of(id: String?): OpenedFrom = entries.firstOrNull { it.id == id?.trim()?.lowercase() } ?: LINE
+        }
+    }
+
+    fun submit(link: ParsedLink, from: OpenedFrom = OpenedFrom.LINE): Submit {
         val sent = shareableUrl(link)
         synchronized(this) {
             val now = clock()
@@ -84,6 +101,9 @@ class UrlScanner(
             put("url", sent)
             put("visibility", "Public")
             putJsonArray("screenshotsResolutions") { add(JsonPrimitive("mobile")) }
+            put("customagent", from.userAgent)
+            from.referer?.let { put("referer", it) }
+            putJsonObject("customHeaders") { put("Accept-Language", "th-TH,th;q=0.9,en;q=0.5") }
         }.toString()
         val (status, bytes) = runCatching { http.send("POST", URI.create("$base/scan"), token, body) }
             .getOrElse { return Submit.Refused("failed") }
@@ -245,6 +265,10 @@ class UrlScanner(
         /** Earlier scans looked at when Cloudflare refuses to rescan a site. */
         const val MAX_REUSE_TRIES = 3
         const val MAX_DOM = 600_000
+        private const val ANDROID_WV = "Mozilla/5.0 (Linux; Android 14; SM-A546E Build/UP1A.231005.007; wv) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.135 Mobile Safari/537.36"
+        private const val ANDROID_CHROME = "Mozilla/5.0 (Linux; Android 14; SM-A546E) AppleWebKit/537.36 " +
+            "(KHTML, like Gecko) Chrome/131.0.6778.135 Mobile Safari/537.36"
         /** Fewer visible characters than this, with no title: the page did not show anything to judge. */
         const val MIN_TEXT = 40
 

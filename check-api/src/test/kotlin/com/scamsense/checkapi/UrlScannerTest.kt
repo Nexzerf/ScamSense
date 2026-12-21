@@ -38,6 +38,26 @@ class UrlScannerTest {
         assertEquals("https://api.cloudflare.com/client/v4/accounts/acc/urlscanner/v2/scan", f.calls.single().second.toString())
     }
 
+    @Test fun thePageIsOpenedAsAThaiAndroidPhoneInTheChosenChatApp() {
+        fun body(from: UrlScanner.OpenedFrom?): kotlinx.serialization.json.JsonObject {
+            val f = Fake().apply { answers = { _, _ -> 200 to """{"uuid":"$id"}""".toByteArray() } }
+            val s = UrlScanner("acc", "tok", f)
+            if (from == null) s.submit(link("https://x.example/")) else s.submit(link("https://x.example/"), from)
+            return Json.parseToJsonElement(f.calls.single().third!!).jsonObject
+        }
+        val line = body(null)
+        assertTrue("Android" in line["customagent"]!!.jsonPrimitive.content && "Line/" in line["customagent"]!!.jsonPrimitive.content)
+        assertEquals("th-TH,th;q=0.9,en;q=0.5", line["customHeaders"]!!.jsonObject["Accept-Language"]!!.jsonPrimitive.content)
+        assertNull(line["referer"])
+        val m = body(UrlScanner.OpenedFrom.MESSENGER)
+        assertTrue("FB_IAB/Orca-Android" in m["customagent"]!!.jsonPrimitive.content)
+        assertEquals("https://l.facebook.com/", m["referer"]!!.jsonPrimitive.content)
+        assertTrue("Telegram-Android" in body(UrlScanner.OpenedFrom.TELEGRAM)["customagent"]!!.jsonPrimitive.content)
+        assertFalse("; wv)" in body(UrlScanner.OpenedFrom.ANDROID)["customagent"]!!.jsonPrimitive.content)
+        assertEquals(UrlScanner.OpenedFrom.TELEGRAM, UrlScanner.OpenedFrom.of(" Telegram "))
+        assertEquals(UrlScanner.OpenedFrom.LINE, UrlScanner.OpenedFrom.of("whatever"))
+    }
+
     @Test fun keepsToTheFreePlanLimits() {
         var now = Instant.parse("2026-12-18T00:00:00Z")
         val f = Fake().apply { answers = { _, _ -> 200 to """{"uuid":"$id"}""".toByteArray() } }

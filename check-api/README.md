@@ -18,6 +18,10 @@ Singapore, Docker (`./check-api/Dockerfile`, context `./check-api`), branch
 Domain age is looked up from the registries' RDAP services (only the domain name is sent); `DOMAIN_AGE=off` turns it off.
 With `CF_ACCOUNT_ID` and `CF_URLSCAN_TOKEN` (Cloudflare Custom Token, Account > URL Scanner > Edit), a visitor can ask
 for the page to be opened by Cloudflare's URL Scanner (public scan, query string cut): `POST /check/url/scan`.
+The page is opened as a Thai visitor's Android phone in the chat app the link came from (`{"url","from"}`,
+from = `line` (default) | `telegram` | `messenger` | `android`): that app's in-app browser user agent, its
+referer (Messenger's link shim) and `Accept-Language: th-TH`, since scam and gambling sites often show their real
+page only to such visitors.
 With `SAFE_BROWSING_KEY` (Google Cloud API key restricted to the Safe Browsing API; free, non-commercial use) each link
 is also looked up in Google Safe Browsing v5 by hash prefix: only 4-byte SHA-256 prefixes of the link's
 host/path expressions are sent, never the link; full hashes are matched here and cached for Google's cache time.

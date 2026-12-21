@@ -535,6 +535,7 @@
         "text": "แม่ วันนี้กลับบ้านช้านะ ไม่ต้องรอกินข้าว"
       }
     ],
+    "from": { "label": "Link came from", "other": "Other" },
     "privacy": "Messages aren't stored · Never paste an OTP or a password · Suspicious links are opened for checking; results are public",
     "result": {
       "dangerous": {
@@ -636,6 +637,9 @@
       "destOf": "Real destination of the short link",
       "shortFrom": "Short link checked",
       "checksTitle": "Each check",
+      "openedAs": "Opened as",
+      "openedAsApp": "Android phone, tapped in {app}",
+      "openedAsPhone": "Android phone",
       "factsTitle": "About the site",
       "tiles": {
         "structure": "Link structure",

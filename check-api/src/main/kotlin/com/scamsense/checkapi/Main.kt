@@ -174,12 +174,14 @@ class CheckApi(
             if (method != "POST") return Response(405, error("method"))
             if (!limiter.allowed(ip)) return Response(429, error("rate_limited"))
             if (body.size > MAX_BODY_BYTES) return Response(413, error("too_long"))
-            val url = runCatching { Json.parseToJsonElement(body.decodeToString()).jsonObject["url"]?.jsonPrimitive?.content }.getOrNull()
-                ?: return Response(400, error("bad_request"))
+            val obj = runCatching { Json.parseToJsonElement(body.decodeToString()).jsonObject }.getOrNull()
+            val url = obj?.get("url")?.jsonPrimitive?.content ?: return Response(400, error("bad_request"))
             val link = (UrlInput.parse(url) as? LinkInput.Ok)?.link ?: return Response(422, error("invalid_url"))
-            return when (val r = s.submit(link)) {
+            // Which chat app the link came from: the page is opened as that app's browser on an Android phone.
+            val from = UrlScanner.OpenedFrom.of(runCatching { obj["from"]?.jsonPrimitive?.content }.getOrNull())
+            return when (val r = s.submit(link, from)) {
                 is UrlScanner.Submit.Ok -> Response(200, buildJsonObject {
-                    put("scan", r.scanId); put("sentUrl", r.sentUrl); put("visibility", "public")
+                    put("scan", r.scanId); put("sentUrl", r.sentUrl); put("visibility", "public"); put("openedAs", from.id)
                 })
                 is UrlScanner.Submit.Refused -> Response(if (r.code == "failed") 502 else 429, buildJsonObject {
                     put("error", "scan_${r.code}"); if (r.retryAfterSeconds > 0) put("retryAfter", r.retryAfterSeconds)

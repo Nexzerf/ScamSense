@@ -64,7 +64,13 @@ type ScanState =
  * link looked suspicious or unknown); otherwise wait for the visitor's button. A "busy" answer (one scan
  * per 10 s on the free plan) is retried by itself a few times.
  */
-function useScan(url: string, available: boolean, auto: boolean) {
+/** The chat app a link came from: the page is opened as that app's browser on an Android phone. */
+export type OpenedFrom = "line" | "telegram" | "messenger" | "android";
+export const OPENED_FROM: { id: OpenedFrom; name?: string }[] = [
+  { id: "line", name: "LINE" }, { id: "telegram", name: "Telegram" }, { id: "messenger", name: "Messenger" }, { id: "android" },
+];
+
+function useScan(url: string, available: boolean, auto: boolean, from: OpenedFrom) {
   const [st, setSt] = useState<ScanState>(available ? { k: "idle" } : { k: "off" });
   const started = useRef(false);
   const gone = useRef(false);
@@ -77,7 +83,7 @@ function useScan(url: string, available: boolean, auto: boolean) {
     setSt({ k: "running", since });
     const submit = async (attempt: number): Promise<void> => {
       try {
-        const res = await fetch(`${API}/check/url/scan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) });
+        const res = await fetch(`${API}/check/url/scan`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, from }) });
         const o = await res.json();
         if (res.ok && o.scan) return poll(o.scan, o.sentUrl);
         if (o.error === "scan_busy" && attempt < 4) {
@@ -166,7 +172,7 @@ function Section({ id, title, children, note }: { id: string; title: string; chi
  * A link's answer as a report. Read top to bottom: the verdict and the site, why to be careful, what to
  * do, each check, the page itself, the facts, then the actions. One surface, no boxes inside it.
  */
-export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: string; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }) {
+export function LinkReport({ r, url, from = "line", headRef, onAgain }: { r: LinkResult; url: string; from?: OpenedFrom; headRef: React.RefObject<HTMLHeadingElement | null>; onAgain: () => void }) {
   const { t, lang } = useI18n();
   const c = t.check;
   const rp = c.report;
@@ -174,7 +180,7 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
   // Opened automatically unless the link is already settled (listed as dangerous) or a confirmed
   // official site: a gambling site on an old, unlisted domain otherwise looks "no risk found".
   const autoScan = available && r.verdict !== "dangerous" && !r.officialOwner;
-  const scan = useScan(r.scanUrl ?? url, available, autoScan);
+  const scan = useScan(r.scanUrl ?? url, available, autoScan, from);
   const st = scan.st;
   const [checkedAt] = useState(() => new Date());
   const [copied, setCopied] = useState(false);
@@ -369,6 +375,9 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
                 {r.registrableDomain && <Row k={c.link.registrable} v={<span dir="ltr">{r.registrableDomain}</span>} />}
                 {finalUrl && !moved && <Row k={rp.endedAt} v={<span dir="ltr">{finalUrl}</span>} />}
                 {page?.status === "done" && page.title && <Row k={rp.pageTitle} v={page.title} />}
+                {page?.status === "done" && !page.reused && (
+                  <Row k={rp.openedAs} v={from === "android" ? rp.openedAsPhone : fmt(rp.openedAsApp, { app: OPENED_FROM.find((o) => o.id === from)?.name ?? "" })} />
+                )}
               </dl>
             </details>
           </Section>
