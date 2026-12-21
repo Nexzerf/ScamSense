@@ -783,6 +783,7 @@ type Scan = {
   scannedAt?: string | null;
   screenshot?: string | null;
   reportUrl?: string;
+  errors?: string[];
 };
 
 /**
@@ -857,7 +858,17 @@ function ScanPanel({ url }: { url: string }) {
 function ScanResult({ scan, sent, img }: { scan: Scan; sent: string; img: string | null }) {
   const { t } = useI18n();
   const s = t.check.scan;
-  if (scan.status === "failed") return <p className="mt-2 text-[0.95rem]">{s.failed}</p>;
+  if (scan.status === "failed")
+    return (
+      <div className="mt-2">
+        <p className="text-[0.95rem]">{s.failed}</p>
+        {(scan.errors?.length ?? 0) > 0 && (
+          <p className="mt-1 text-sm text-muted">
+            {s.cfError} <span dir="ltr" lang="en" className="break-words [overflow-wrap:anywhere]">{scan.errors!.join(" · ")}</span>
+          </p>
+        )}
+      </div>
+    );
   const bad = scan.malicious === true || (scan.phishing?.length ?? 0) > 0;
   const moved = scan.finalUrl && scan.finalUrl.replace(/\/$/, "") !== sent.replace(/\/$/, "");
   return (

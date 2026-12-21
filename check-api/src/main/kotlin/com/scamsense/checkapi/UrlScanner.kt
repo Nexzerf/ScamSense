@@ -121,6 +121,7 @@ class UrlScanner(
         return buildJsonObject {
             put("status", if (success == false) "failed" else "done")
             put("scanStatus", task?.str("status"))
+            putJsonArray("errors") { errorTexts(task).forEach { add(JsonPrimitive(it)) } }
             put("submittedUrl", task?.str("url"))
             put("finalUrl", page?.str("url"))
             put("finalDomain", page?.str("domain"))
@@ -144,6 +145,16 @@ class UrlScanner(
         val png = bytes.size > 8 && bytes[0] == 0x89.toByte() && bytes[1] == 'P'.code.toByte()
         return if (status == 200 && png && bytes.size <= MAX_BYTES) bytes else null
     }
+
+    /** Cloudflare's own words for why a scan failed (task.errors: strings or objects with a message). */
+    private fun errorTexts(task: JsonObject?): List<String> =
+        (task?.get("errors") as? JsonArray).orEmpty().mapNotNull { e ->
+            when (e) {
+                is JsonPrimitive -> e.takeIf { it.isString }?.content
+                is JsonObject -> listOf("message", "detail", "title", "error").firstNotNullOfOrNull { e.str(it) }
+                else -> null
+            }
+        }.map { it.take(200) }.filter { it.isNotBlank() }.take(3)
 
     companion object {
         val MIN_GAP: Duration = Duration.ofSeconds(10)

@@ -2,6 +2,7 @@ package com.scamsense.checkapi
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -82,6 +83,16 @@ class UrlScannerTest {
         // Not a scan id: nothing is asked.
         val before = f.calls.size
         assertNull(s.result("../../accounts")); assertNull(s.screenshot("x")); assertEquals(before, f.calls.size)
+    }
+
+    @Test fun aFailedScanPassesCloudflaresErrorOn() {
+        val failed = """{"task":{"uuid":"$id","success":false,"status":"finished","errors":[{"message":"Navigation timeout"},"second"]},"verdicts":{"overall":{"malicious":false}}}"""
+        val f = Fake().apply { answers = { _, _ -> 200 to failed.toByteArray() } }
+        val r = UrlScanner("acc", "tok", f).result(id)!!
+        assertEquals("failed", r["status"]!!.jsonPrimitive.content)
+        assertEquals("finished", r["scanStatus"]!!.jsonPrimitive.content)
+        assertEquals(listOf("Navigation timeout", "second"), r["errors"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(kotlinx.serialization.json.JsonNull, r["screenshot"])
     }
 
     @Test fun theApiOffersTheScanOnlyWhenConfigured() {
