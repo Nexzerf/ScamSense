@@ -131,6 +131,24 @@ class UrlScannerTest {
         assertNull(UrlScanner("acc", "tok", none).screenshot(id))
     }
 
+    @Test fun aGamblingPageIsMarked() {
+        val byTitle = """{"task":{"uuid":"$id","success":true},"page":{"title":"สล็อตเว็บตรง ฝากถอนไม่มีขั้นต่ำ"},"verdicts":{"overall":{"malicious":false}}}"""
+        val byCategory = """{"task":{"uuid":"$id","success":true},"page":{"title":"Welcome"},"meta":{"processors":{"domainCategories":{"data":[{"name":"Gambling","isPrimary":true}]}}},"verdicts":{"overall":{"malicious":false}}}"""
+        val plain = """{"task":{"uuid":"$id","success":true},"page":{"title":"Example Domain"},"verdicts":{"overall":{"malicious":false}}}"""
+        for ((body, want) in listOf(byTitle to true, byCategory to true, plain to false)) {
+            val f = Fake().apply { answers = { _, _ -> 200 to body.toByteArray() } }
+            assertEquals(want, UrlScanner("acc", "tok", f).result(id)!!["gambling"]!!.jsonPrimitive.boolean)
+        }
+    }
+
+    @Test fun anotherPageOfTheSameSiteIsNotReused() {
+        val refused = """{"task":{"uuid":"$id","url":"https://bit.ly/abc","success":false,"errors":[{"message":"Refusing to scan: hostname was recently scanned"}]}}"""
+        val f = Fake().apply { answers = { _, u -> if ("/result/" in u.toString()) 200 to refused.toByteArray() else 200 to """{"results":[]}""".toByteArray() } }
+        assertEquals("failed", UrlScanner("acc", "tok", f).result(id)!!["status"]!!.jsonPrimitive.content)
+        val searches = f.calls.filter { "/search" in it.second.toString() }.map { java.net.URLDecoder.decode(it.second.toString(), Charsets.UTF_8) }
+        assertTrue(searches.all { "task.url" in it })   // no "page.domain" search for a path other than "/"
+    }
+
     @Test fun theApiOffersTheScanOnlyWhenConfigured() {
         val feeds = FeedStore(null).also { it.reload() }
         val off = CheckApi(null, feeds, RateLimiter(100))

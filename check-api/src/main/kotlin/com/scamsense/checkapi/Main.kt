@@ -80,7 +80,9 @@ fun main() {
     val scanner = env["CF_ACCOUNT_ID"]?.trim()?.takeIf { it.isNotEmpty() }?.let { acc ->
         env["CF_URLSCAN_TOKEN"]?.trim()?.takeIf { it.isNotEmpty() }?.let { tok -> UrlScanner(acc, tok) }
     }
-    val api = CheckApi(model, feeds, RateLimiter(RATE_PER_MINUTE), domainAge, scanner)
+    // Known short links are followed to their destination (only the short-link service is asked). SHORTLINKS=off turns it off.
+    val shortLinks = if (env["SHORTLINKS"]?.trim()?.lowercase() == "off") null else ShortLinks()
+    val api = CheckApi(model, feeds, RateLimiter(RATE_PER_MINUTE), domainAge, scanner, shortLinks)
 
     val server = HttpServer.create(InetSocketAddress(PORT), 64)
     server.executor = Executors.newFixedThreadPool(8)
@@ -112,6 +114,7 @@ class CheckApi(
     private val limiter: RateLimiter,
     domainAge: DomainAge? = null,
     private val scanner: UrlScanner? = null,
+    shortLinks: ShortLinks? = null,
 ) {
 
     /** A JSON answer, or [bytes] of [contentType] (the scan screenshot). */
@@ -119,7 +122,7 @@ class CheckApi(
 
     private val recording = model?.let(::RecordingModel)
     private val analyzer = ScamAnalyzer(messageModel = { recording })
-    private val urls = UrlRiskService(feeds, domainAge = domainAge, scanAvailable = scanner != null)
+    private val urls = UrlRiskService(feeds, domainAge = domainAge, scanAvailable = scanner != null, shortLinks = shortLinks)
     /** Polling a scan's result: a few requests a minute per visitor, kept apart from the check limit. */
     private val pollLimiter = RateLimiter(40)
     /** Two inferences at a time: the free host has 2 vCPUs. Links and numbers do not wait for it. */

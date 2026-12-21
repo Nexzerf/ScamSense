@@ -27,6 +27,8 @@ class UrlRiskService(
     private val clock: () -> java.time.Instant = java.time.Instant::now,
     /** Opening the page in Cloudflare's URL Scanner is offered (on the visitor's request only). */
     private val scanAvailable: Boolean = false,
+    /** Follows known short links to their destination; null = not followed. */
+    private val shortLinks: ShortLinks? = null,
 ) {
 
     data class Evidence(val source: String, val kind: String, val code: String, val title: String, val detail: String, val weight: Int)
@@ -43,9 +45,26 @@ class UrlRiskService(
         val ageDays: Long? = null,
         /** The confirmed official owner, if the host is on the verified list. */
         val officialOwner: String? = null,
+        /** The short link this report's destination was reached from, and each redirect step. */
+        val shortFrom: ParsedLink? = null,
+        val shortHops: List<String> = emptyList(),
     )
 
+    /**
+     * A known short link is followed to where it really goes (its service is asked for the redirect, the
+     * destination is never contacted) and the destination is checked in its place. If it can't be
+     * followed, the short link itself is checked, with its "hides the destination" sign.
+     */
     fun check(link: ParsedLink, inspectRequested: Boolean = false): Report {
+        val expanded = shortLinks?.expand(link) ?: return checkOne(link, inspectRequested)
+        val dest = (UrlInput.parse(expanded.finalUrl) as? LinkInput.Ok)?.link ?: return checkOne(link, inspectRequested)
+        val r = checkOne(dest, inspectRequested)
+        val note = Evidence("structure", "info", "short_link_expanded", "ลิงก์ย่อนี้พาไปที่ ${dest.displayHost}",
+            "ระบบตามลิงก์ย่อ ${link.displayHost} ไปจนถึงปลายทางจริง แล้วตรวจที่ปลายทาง (${expanded.hops.size} ขั้น)", 0)
+        return r.copy(evidence = listOf(note) + r.evidence, shortFrom = link, shortHops = expanded.hops)
+    }
+
+    private fun checkOne(link: ParsedLink, inspectRequested: Boolean): Report {
         val ev = ArrayList<Evidence>()
 
         // ---- layer 1: structure (the app's rules, as when a link is checked by itself)
@@ -86,6 +105,10 @@ class UrlRiskService(
         link.sharedPlatform?.let { p ->
             ev += Evidence("structure", "info", "shared_platform", "อยู่บนบริการที่ใครก็สร้างเว็บได้ ($p)",
                 "ชื่อ $p เป็นของผู้ให้บริการ แต่เว็บ ${link.registrableDomain ?: link.asciiHost} สร้างโดยผู้ใช้คนใดก็ได้", 0)
+        }
+        gamblingWord(link)?.let { (w, inHost) ->
+            ev += Evidence("structure", "risk", "gambling_name", "ชื่อเว็บหรือลิงก์เกี่ยวกับการพนัน ($w)",
+                "เว็บพนันออนไลน์ผิดกฎหมายในไทย และมักโกงเงินหรือขโมยข้อมูลบัญชี", if (inHost) 30 else 20)
         }
         val off = if (link.ipLiteral || link.sharedPlatform != null) null else official.find(link.asciiHost)
         if (off != null) {
@@ -180,6 +203,23 @@ class UrlRiskService(
     }
 
     companion object {
+        /**
+         * Online-gambling words in a site's name or path (whole parts of the name, so "alphabet" is not
+         * "bet"). Brands and game names seen in Thai gambling spam; the app's message rule has the Thai words.
+         */
+        private val GAMBLING = Regex(
+            "(?<![a-z])(slots?|pgslot|superslot|casino|baccarat|bacarat|sagame|sexygame|sbobet|ufabet|ufa\\d+|betflik|betflix|" +
+                "jili|joker\\d*|lotto|huay|gclub|fun88|w88|dafabet|m88|bk8|lsm99|kingkong\\d*|" +
+                "bet\\d+|\\d+bet|bet)(?![a-z])"
+        )
+
+        fun gamblingWord(link: ParsedLink): Pair<String, Boolean>? {
+            val name = link.asciiHost.substringBeforeLast('.').lowercase()
+            GAMBLING.find(name)?.let { return it.value to true }
+            val path = link.rest.substringBefore('?').lowercase()
+            return GAMBLING.find(path)?.let { it.value to false }
+        }
+
         /** Younger than this: a risk signal strong enough on its own for "suspicious". */
         const val NEW_DOMAIN_DAYS = 30L
         const val OLD_DOMAIN_DAYS = 365L
@@ -260,6 +300,14 @@ fun UrlRiskService.Report.toJson(engine: String): JsonElement = buildJsonObject 
         put("ageDays", ageDays)
     }
     officialOwner?.let { put("officialOwner", it) }
+    shortFrom?.let { s ->
+        putJsonObject("shortLink") {
+            put("from", "${s.displayHost}${s.rest.substringBefore('?').substringBefore('#')}")
+            put("steps", shortHops.size)
+        }
+        // What to open when the visitor asks to see the page: the destination, not the short link.
+        put("scanUrl", "${link.scheme}://${link.asciiHost}${link.port?.let { ":$it" } ?: ""}${link.rest.substringBefore('#').ifEmpty { "/" }}")
+    }
     putJsonObject("checks") { checks.forEach { (k, v) -> put(k, v) } }
     if (checks["destination"] == "disabled") put("destinationNote", UrlRiskService.DESTINATION_DISABLED)
     putJsonArray("evidence") {

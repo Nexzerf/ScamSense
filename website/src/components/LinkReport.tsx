@@ -29,6 +29,9 @@ export type LinkResult = {
   feeds: { name: string; state: string; snapshot: string | null }[];
   domain?: { registered: string; ageDays: number | null };
   officialOwner?: string;
+  /** A short link that was followed: where it came from; scanUrl is the destination to open. */
+  shortLink?: { from: string; steps: number };
+  scanUrl?: string;
 };
 
 /** Cloudflare's answer about one scan, as check-api passes it on. */
@@ -44,6 +47,7 @@ type Scan = {
   errors?: string[];
   reused?: boolean;
   submittedUrl?: string | null;
+  gambling?: boolean;
 };
 
 type ScanState =
@@ -135,7 +139,7 @@ const HEAD: Record<LinkVerdict, { bg: string; ink: string }> = {
 };
 
 /** Findings that are evidence in themselves; everything else is a warning sign, shown after them. */
-const STRONG = new Set(["feed_malware", "feed_phishing", "apk", "brand_lookalike", "mixed_scripts", "page_malicious"]);
+const STRONG = new Set(["feed_malware", "feed_phishing", "apk", "brand_lookalike", "mixed_scripts", "page_malicious", "page_gambling", "gambling_name"]);
 
 type Rp = ReturnType<typeof useI18n>["t"]["check"]["report"];
 
@@ -165,14 +169,17 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
   const c = t.check;
   const rp = c.report;
   const available = r.checks.destination === "available";
-  const scan = useScan(url, available, r.verdict === "suspicious" || r.verdict === "unknown");
+  // Opened automatically unless the link is already settled (listed as dangerous) or a confirmed
+  // official site: a gambling site on an old, unlisted domain otherwise looks "no risk found".
+  const scan = useScan(r.scanUrl ?? url, available, r.verdict !== "dangerous" && !r.officialOwner);
   const st = scan.st;
   const [checkedAt] = useState(() => new Date());
   const [copied, setCopied] = useState(false);
 
   // The page itself, as the scanner's browser saw it, settles a doubtful link.
   const page = st.k === "done" ? st.scan : null;
-  const pageBad = !!page && page.status === "done" && (page.malicious === true || (page.phishing?.length ?? 0) > 0);
+  const pageGambling = !!page && page.status === "done" && page.gambling === true;
+  const pageBad = !!page && page.status === "done" && (page.malicious === true || (page.phishing?.length ?? 0) > 0 || pageGambling);
   const verdict: LinkVerdict = pageBad ? "dangerous" : r.verdict;
   const head = HEAD[verdict];
   const risky = verdict === "dangerous" || verdict === "suspicious";
@@ -181,7 +188,8 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
 
   // ---- why to be careful: evidence first, then warning signs
   const reasons: Evidence[] = [
-    ...(pageBad ? [{ source: "page", kind: "risk" as const, code: "page_malicious", title: rp.reasonPage,
+    ...(pageGambling ? [{ source: "page", kind: "risk" as const, code: "page_gambling", title: rp.reasonGambling, detail: rp.reasonGamblingDetail }] : []),
+    ...(pageBad && !pageGambling ? [{ source: "page", kind: "risk" as const, code: "page_malicious", title: rp.reasonPage,
       detail: (page?.phishing?.length ? fmt(rp.reasonPageBrand, { brand: page.phishing.join(", ") }) + " " : "") + rp.reasonPageDetail }] : []),
     ...r.evidence.filter((e) => e.kind === "risk"),
   ].sort((a, b) => Number(STRONG.has(b.code)) - Number(STRONG.has(a.code)));
@@ -222,7 +230,7 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
     rows.push({
       icon: <IconEye className="size-5" />, label: rp.tiles.page,
       value: st.k === "running" ? rp.scanning : st.k === "idle" ? rp.notOpened
-        : st.k === "error" || page?.status === "failed" ? rp.unavailable : pageBad ? rp.pageBad : page?.malicious === false ? rp.pageClean : rp.noVerdict,
+        : st.k === "error" || page?.status === "failed" ? rp.unavailable : pageGambling ? rp.pageGambling : pageBad ? rp.pageBad : page?.malicious === false ? rp.pageClean : rp.noVerdict,
       tone: st.k === "running" ? "busy" : pageBad ? "bad" : page?.malicious === false ? "good" : "muted",
     });
   }
@@ -245,12 +253,12 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
                 {rp.verdict[verdict]}
               </h2>
             </div>
-            <p className={`mt-1 text-[15px] leading-relaxed ${head.ink}`}>{pageBad && r.verdict !== "dangerous" ? rp.byPage : rp.sub[verdict]}</p>
+            <p className={`mt-1 text-[15px] leading-relaxed ${head.ink}`}>{pageGambling ? rp.byGambling : pageBad && r.verdict !== "dangerous" ? rp.byPage : rp.sub[verdict]}</p>
           </div>
 
           <div className="mt-4 flex items-start gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] text-muted">{rp.website}</p>
+              <p className="text-[13px] text-muted">{r.shortLink ? <>{rp.destOf} <span dir="ltr" className="break-all">{r.shortLink.from}</span></> : rp.website}</p>
               {/* The real site, as text: never a link to open. Shown in full, so a look-alike can't hide. */}
               <p dir="ltr" className="mt-0.5 break-all text-[17px] font-semibold leading-snug text-ink">{r.displayHost}</p>
             </div>
@@ -323,6 +331,7 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
           <Section id="rep-facts" title={rp.factsTitle}>
             <dl className="mt-2 divide-y divide-line">
               <Row k={rp.website} v={<span dir="ltr">{r.displayHost}</span>} />
+              {r.shortLink && <Row k={rp.shortFrom} v={<span dir="ltr">{r.shortLink.from}</span>} />}
               {r.domain?.registered && (
                 <Row k={rp.registeredOn} v={`${new Date(r.domain.registered).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}${r.domain.ageDays != null ? ` (${ageText(r.domain.ageDays, rp)})` : ""}`} />
               )}
@@ -435,7 +444,7 @@ function PagePreview({ st, pageBad, onStart, onRetry, when }: { st: ScanState; p
       )}
       <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className={`text-[14px] font-semibold ${pageBad ? "text-[#9B1C1C]" : s?.malicious === false ? "text-[#0A5636]" : "text-muted"}`}>
-          {pageBad ? rp.pageIsBad : s?.malicious === false ? rp.pageIsClean : rp.pageNoVerdict}
+          {s?.gambling ? rp.pageIsGambling : pageBad ? rp.pageIsBad : s?.malicious === false ? rp.pageIsClean : rp.pageNoVerdict}
         </p>
         <p className="text-[13px] text-muted">
           {scanned && fmt(s?.reused ? rp.latestAt : rp.scannedAt, { when: scanned })}

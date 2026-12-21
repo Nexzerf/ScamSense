@@ -621,6 +621,13 @@
     "scoreNote": "A score from the rules and the AI, not a probability · 30+ suspicious · 60+ dangerous",
     "report": {
       "byPage": "The page was opened and turned out to be a fake",
+      "byGambling": "This page is an online gambling site",
+      "reasonGambling": "This page is an online gambling site",
+      "reasonGamblingDetail": "Online gambling is illegal in Thailand, and these sites often cheat people or steal account details.",
+      "pageGambling": "Gambling site",
+      "pageIsGambling": "This page is an online gambling site",
+      "destOf": "Real destination of the short link",
+      "shortFrom": "Short link checked",
       "checksTitle": "Each check",
       "factsTitle": "About the site",
       "tiles": {

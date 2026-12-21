@@ -117,9 +117,13 @@ class UrlScanner(
         val errors = (r["errors"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content?.lowercase() }
         if (errors.none { "recently scanned" in it || "too many scans" in it }) return r
         val sent = r.str("submittedUrl") ?: return r
-        val host = runCatching { URI(sent).host }.getOrNull()
+        val uri = runCatching { URI(sent) }.getOrNull()
+        val host = uri?.host
+        // Another scan of the same host stands in only for a site's front page: for any other path (a
+        // short link, a page among many) it would be a different page.
+        val frontPage = uri != null && (uri.path.isNullOrEmpty() || uri.path == "/")
         val candidates = (search("task.url:\"${sent.replace("\"", "")}\"", 5) +
-            (host?.let { search("page.domain:\"${it.replace("\"", "")}\"", 5) } ?: emptyList()))
+            (if (frontPage && host != null) search("page.domain:\"${host.replace("\"", "")}\"", 5) else emptyList()))
             .distinct().filter { it != scanId }.take(MAX_REUSE_TRIES)
         for (c in candidates) {
             val old = report(c) ?: continue
@@ -144,6 +148,12 @@ class UrlScanner(
         val phishing = (o.obj("meta")?.obj("processors")?.obj("phishing")?.get("data") as? JsonArray)
             ?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
         val categories = (overall?.get("categories") as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
+        val processors = o.obj("meta")?.obj("processors")
+        val siteCategories = listOf("domainCategories", "urlCategories").flatMap { k ->
+            (processors?.obj(k)?.get("data") as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("name") }
+        }.distinct()
+        val title = page?.str("title")
+        val gambling = (categories + siteCategories).any { "gambl" in it.lowercase() } || (title != null && GAMBLING_TITLE.containsMatchIn(title))
         if (success == false) {
             // Field names only (no link, no values): enough to see what Cloudflare sent for a failed scan.
             println("check-api: scan failed; keys=${o.keys.sorted()} task=${task?.keys?.sorted()} page=${page?.keys?.size ?: 0}")
@@ -159,6 +169,8 @@ class UrlScanner(
             put("country", page?.str("country"))
             put("malicious", overall?.get("malicious")?.let { (it as? JsonPrimitive)?.booleanOrNull })
             putJsonArray("categories") { categories.take(10).forEach { add(JsonPrimitive(it)) } }
+            putJsonArray("siteCategories") { siteCategories.take(10).forEach { add(JsonPrimitive(it)) } }
+            put("gambling", gambling)
             putJsonArray("phishing") { phishing.take(10).forEach { add(JsonPrimitive(it)) } }
             put("scannedAt", task?.str("time"))
             put("screenshot", if (success == false) null else "/check/url/scan/$scanId/screenshot.png")
@@ -200,6 +212,11 @@ class UrlScanner(
         const val MAX_BYTES = 5 * 1024 * 1024
         /** Earlier scans looked at when Cloudflare refuses to rescan a site. */
         const val MAX_REUSE_TRIES = 3
+        /** Words in a page title that mark an online-gambling site (Thai and the usual English ones). */
+        private val GAMBLING_TITLE = Regex(
+            "สล็อต|บาคาร่า|คาสิโน|แทงบอล|เว็บตรง|เครดิตฟรี|ฝากถอน|ฝาก-ถอน|หวยออนไลน์|แทงหวย|ยิงปลา|เดิมพัน|" +
+                "(?i)\\b(casino|slots?|baccarat|sbobet|ufabet|pgslot|betflik)\\b"
+        )
         private val ID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
         private val json = Json { ignoreUnknownKeys = true }
 
