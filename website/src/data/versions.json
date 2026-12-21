@@ -1,5 +1,26 @@
 [
   {
+    "version": "1.48.0",
+    "date": "2026-12-21",
+    "file": "/downloads/ontummai-v1.48.0.apk",
+    "bytes": 22704818,
+    "sha256": "0ef22a2a744289c336ef866f112ef5a3b539018559b2c738b2e760bc0160e327",
+    "notes": {
+      "th": [
+        "เวอร์ชันนี้เซ็นด้วยกุญแจชุดใหม่ ติดตั้งทับเวอร์ชันเก่าไม่ได้ ให้ถอนแอปเดิมก่อน แล้วติดตั้งไฟล์นี้ และตั้งค่าผู้ดูแลอีกครั้ง",
+        "อ่านข้อความบนหน้าจอแชท (เลือกเปิด): ตรวจข้อความใน LINE, Messenger, Telegram, WhatsApp และแอปแชทอื่นแม้ไม่มีการแจ้งเตือน เช่น เปิดห้องแชทค้างไว้ อ่านเฉพาะแอปแชท ตรวจในเครื่อง ไม่เก็บข้อความ",
+        "ตรวจลิงก์ออนไลน์ (ปิดได้): ส่งเฉพาะลิงก์ไปตรวจกับรายการเว็บอันตรายและอายุโดเมน ไม่ส่งข้อความ ลิงก์ที่อยู่ในรายการทำให้ข้อความเป็นอันตราย",
+        "ตรวจการแจ้งเตือนจาก Facebook, Instagram, TikTok, Viber, WeChat, Signal, Discord และ KakaoTalk เพิ่ม และมีวิธีตั้ง LINE กับ Telegram ให้เปิดลิงก์ผ่านการตรวจลิงก์"
+      ],
+      "en": [
+        "This version is signed with a new key and cannot install over older versions: uninstall the old app first, install this file, then set up the caregiver again",
+        "Chat screen reading (opt-in): checks messages in LINE, Messenger, Telegram, WhatsApp and other chat apps even without a notification, for example while a chat is open. Chat apps only, checked on the phone, nothing kept",
+        "Online link check (can be turned off): only the link is sent, to check it against dangerous-site lists and the domain's age; never the message. A listed link makes the message dangerous",
+        "Notifications from Facebook, Instagram, TikTok, Viber, WeChat, Signal, Discord and KakaoTalk are checked too, and settings show how to make LINE and Telegram open links through link checking"
+      ]
+    }
+  },
+  {
     "version": "1.47.0",
     "date": "2026-12-17",
     "file": "/downloads/ontummai-v1.47.0.apk",
