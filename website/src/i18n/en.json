@@ -508,6 +508,7 @@
     "submit": "Check message",
     "checking": "Checking…",
     "waking": "Still working on it. This can take a moment, so please keep this page open.",
+    "wakingStart": "The checker is starting up. The first check after a quiet spell can take 1–2 minutes. Please keep this page open.",
     "tooLong": "Longer than {max} characters: only the first part is checked",
     "examples": "Try an example",
     "exampleItems": [

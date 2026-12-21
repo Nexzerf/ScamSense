@@ -19,7 +19,8 @@ const API = checkApi.url.replace(/\/$/, "");
 /** The app's input cap (TextNormalizer.MAX_INPUT_CHARS): longer text is cut there too. */
 const MAX = 5000;
 /** A sleeping server can take this long to start; keep retrying until then. */
-const WAKE_MS = 100_000;
+/** The free host sleeps when idle; waking it (container + model) can take over a minute. */
+const WAKE_MS = 150_000;
 const ease = [0.22, 1, 0.36, 1] as const;
 /** The engine's thresholds (ScamAnalyzer.SUSPICIOUS_THRESHOLD / DANGEROUS_THRESHOLD), marked on the score bar. */
 const SUSPICIOUS_AT = 30;
@@ -43,7 +44,7 @@ type Auto =
   | { kind: "phone" | "message"; result: Result & { links?: LinkResult[]; phoneChecks?: PhoneCheck[] } };
 type State =
   | { k: "idle" }
-  | { k: "checking"; slow: boolean }
+  | { k: "checking"; slow: boolean; waking?: boolean }
   | { k: "done"; r: Auto; input: string }
   | { k: "error"; msg: "network" | "rate" | "busy" | "empty"; serverMsg?: string };
 
@@ -109,7 +110,8 @@ export function CheckView() {
   useEffect(() => {
     setCanPaste(typeof navigator !== "undefined" && !!navigator.clipboard?.readText);
     // Wake the server while the visitor is still pasting, so the check itself is quick.
-    fetch(`${API}/health`, { cache: "no-store" }).catch(() => {});
+    // no-cors: while the host is still starting, its holding page has no CORS headers; the answer is not needed.
+    fetch(`${API}/health`, { cache: "no-store", mode: "no-cors" }).catch(() => {});
     return () => abort.current?.abort();
   }, []);
 
@@ -145,7 +147,8 @@ export function CheckView() {
           return;
         } catch (e) {
           if (!(e instanceof Retry) || Date.now() > deadline) throw e;
-          setState({ k: "checking", slow: true });
+          // No answer yet: the server is starting. Say so, and keep trying until the deadline.
+          setState({ k: "checking", slow: true, waking: true });
           await new Promise((r) => setTimeout(r, 4000));
           if (ctl.signal.aborted) return;
         }
@@ -294,7 +297,7 @@ export function CheckView() {
 
           {/* Status: read out by screen readers as it changes */}
           <div aria-live="polite" className="empty:hidden">
-            {checking && <Checking slow={state.slow} />}
+            {checking && <Checking slow={state.slow} waking={!!state.waking} />}
             {errorText && (
               <div id="msg-error" role="alert" className="mt-6 rounded-2xl bg-amber-soft p-5 text-amber-ink ring-1 ring-amber/40">
                 <p className="font-semibold">{errorText}</p>
@@ -376,7 +379,7 @@ export function CheckView() {
 }
 
 /** What is really happening: the message is with the checker; if that takes long, say so plainly. */
-function Checking({ slow }: { slow: boolean }) {
+function Checking({ slow, waking }: { slow: boolean; waking: boolean }) {
   const { t } = useI18n();
   return (
     <div className="mt-6 overflow-hidden rounded-2xl bg-accent-soft">
@@ -384,7 +387,7 @@ function Checking({ slow }: { slow: boolean }) {
         <Spinner />
         {t.check.loading}
       </p>
-      {slow && <p className="-mt-1 px-5 pb-4 pl-[3.25rem] text-accent-ink/80">{t.check.waking}</p>}
+      {slow && <p className="-mt-1 px-5 pb-4 pl-[3.25rem] text-accent-ink/80">{waking ? t.check.wakingStart : t.check.waking}</p>}
       <span aria-hidden="true" className="block h-1 overflow-hidden bg-accent/15">
         <span className="anim-scan block h-full w-1/4 bg-accent motion-reduce:hidden" />
       </span>

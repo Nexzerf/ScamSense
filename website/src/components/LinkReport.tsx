@@ -80,6 +80,11 @@ function useScan(url: string, available: boolean, auto: boolean) {
         }
         setSt({ k: "error", code: String(o.error ?? "scan_failed") });
       } catch {
+        // No answer: the server may be waking up. Try again a few times before giving up.
+        if (attempt < 4 && !gone.current) {
+          await new Promise((r) => setTimeout(r, 6000));
+          return submit(attempt + 1);
+        }
         setSt({ k: "error", code: "network" });
       }
     };
