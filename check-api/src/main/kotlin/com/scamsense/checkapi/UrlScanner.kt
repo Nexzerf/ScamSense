@@ -212,7 +212,12 @@ class UrlScanner(
 
     /** The rendered DOM (plain text from Cloudflare), at most [MAX_DOM] characters, or null. */
     private fun dom(scanId: String): String? {
-        val (status, bytes) = runCatching { http.send("GET", URI.create("$base/dom/$scanId"), token, null) }.getOrNull() ?: return null
+        val got = runCatching { http.send("GET", URI.create("$base/dom/$scanId"), token, null) }
+        val (status, bytes) = got.getOrNull() ?: run {
+            println("check-api: dom fetch error ${got.exceptionOrNull()?.javaClass?.simpleName}"); return null
+        }
+        // Status and size only (never the page): enough to see why a DOM was not read.
+        if (status != 200) println("check-api: dom status=$status bytes=${bytes.size}")
         return if (status == 200) bytes.decodeToString().take(MAX_DOM) else null
     }
 
