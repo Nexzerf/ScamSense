@@ -536,7 +536,7 @@
         "text": "แม่ วันนี้กลับบ้านช้านะ ไม่ต้องรอกินข้าว"
       }
     ],
-    "privacy": "Messages aren't stored · Never paste an OTP or a password · Suspicious links are opened by Cloudflare for you (public scan)",
+    "privacy": "Messages aren't stored · Never paste an OTP or a password · Suspicious links are opened for checking; results are public",
     "result": {
       "dangerous": {
         "title": "Dangerous",
@@ -622,10 +622,10 @@
     "scoreNote": "A score from the rules and the AI, not a probability · 30+ suspicious · 60+ dangerous",
     "report": {
       "kicker": "Link report",
-      "byPage": "Cloudflare opened this page and found it dangerous",
+      "byPage": "This page is a fake",
       "checksTitle": "What was checked",
       "factsTitle": "About the site",
-      "pageTitleH": "The page itself (opened by Cloudflare)",
+      "pageTitleH": "The page itself",
       "tiles": {
         "structure": "Link structure",
         "feeds": "Threat lists",
@@ -655,11 +655,40 @@
       "registeredOn": "Domain registered",
       "owner": "Official owner",
       "pageTitle": "Page title",
-      "listsAt": "Threat lists as of",
-      "autoNote": "This link isn't clear-cut, so Cloudflare is opening it for you automatically (the scan is public; the part after a ? is cut first).",
-      "noScreenshot": "Cloudflare has no screenshot of this page.",
-      "scannedAt": "Scanned {when}",
-      "footnote": "The link was never opened on your device. This is evidence to weigh, not a promise that the site is 100% safe."
+      "noScreenshot": "No screenshot of this page.",
+      "scannedAt": "Checked {when}",
+      "verdict": {
+        "dangerous": "Dangerous",
+        "suspicious": "Suspicious",
+        "no_known_risk": "No risk found",
+        "unknown": "Can't tell yet"
+      },
+      "sub": {
+        "dangerous": "Don't open it, and don't enter anything",
+        "suspicious": "Check with the organisation before opening",
+        "no_known_risk": "Not a guarantee that it is 100% safe",
+        "unknown": "Not enough to go on: don't enter anything yet"
+      },
+      "open": "Open the page",
+      "publicShort": "Page checks are public",
+      "opening": "Opening the page…",
+      "failed": "Could not open the page. Try again later.",
+      "pageIsBad": "This page is dangerous",
+      "pageIsClean": "No threat found on the page",
+      "pageNoVerdict": "No verdict yet",
+      "posesAs": "Poses as",
+      "latestAt": "Latest result, {when}",
+      "endedAt": "Ends up at",
+      "errors": {
+        "scan_busy": "Busy right now. Try again.",
+        "scan_quota": "Today's page checks are used up.",
+        "scan_off": "Page checks are off for now.",
+        "scan_failed": "Could not open the page.",
+        "invalid_url": "This link can't be opened for checking.",
+        "rate_limited": "Too many checks. Wait a moment.",
+        "network": "Can't connect. Try again.",
+        "timeout": "Took too long. Try again."
+      }
     },
     "scan": {
       "title": "Open the page for me (screenshot)",
@@ -679,7 +708,7 @@
       "noVerdict": "Cloudflare has no verdict for this page yet.",
       "endedAt": "The link ended up at",
       "pageTitle": "Page title:",
-      "screenshotAlt": "Screenshot of the page Cloudflare opened",
+      "screenshotAlt": "Screenshot of the page",
       "screenshotCaption": "What Cloudflare saw. If it looks like a bank or agency but the site name isn't theirs, it's a fake.",
       "disclaimer": "Some scam sites show scanners an ordinary page, so this is one piece of evidence, not a promise that the site is safe.",
       "report": "Full report on Cloudflare",

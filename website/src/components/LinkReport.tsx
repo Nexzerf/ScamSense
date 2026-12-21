@@ -164,8 +164,6 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
   const feedHit = r.evidence.find((e) => e.source === "feed");
   const official = r.evidence.find((e) => e.source === "official");
   const risks = r.evidence.filter((e) => e.kind === "risk");
-  const notes = r.evidence.filter((e) => e.kind === "info" && e.source !== "official" && e.source !== "registry");
-  const freshest = r.feeds.map((f) => f.snapshot).filter(Boolean).sort().pop();
   const dateFmt = (iso: string) =>
     new Date(iso).toLocaleDateString(lang === "th" ? "th-TH" : "en-GB", { day: "numeric", month: "short", year: "numeric" });
 
@@ -222,9 +220,9 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
             </span>
             <div className="min-w-0">
               <h2 ref={headRef} tabIndex={-1} className={`scroll-mt-44 text-2xl font-bold leading-tight focus:outline-none sm:text-[1.7rem] ${head.ink}`}>
-                {l.verdict[verdict]}
+                {rp.verdict[verdict]}
               </h2>
-              <p className={`mt-1 font-semibold ${head.ink}`}>{pageBad && r.verdict !== "dangerous" ? rp.byPage : l.verdictSub[verdict]}</p>
+              <p className={`mt-1 font-semibold ${head.ink}`}>{pageBad && r.verdict !== "dangerous" ? rp.byPage : rp.sub[verdict]}</p>
             </div>
           </div>
           {/* The real site, shown like an address bar, as text: never a link to open. */}
@@ -268,8 +266,13 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
               <ul lang="th" className="mt-3 grid gap-2.5">
                 {risks.map((e, i) => (
                   <li key={`${e.code}-${i}`} className={`rounded-xl border-l-4 bg-canvas px-4 py-3 ${verdict === "dangerous" ? "border-[#C81E1E]" : "border-amber"}`}>
-                    <p className="font-semibold">{e.title}</p>
-                    <p className="mt-0.5 text-[0.95rem] text-muted">{e.detail}</p>
+                    <details className="group">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold [&::-webkit-details-marker]:hidden">
+                        {e.title}
+                        <span aria-hidden="true" className="shrink-0 text-muted transition-transform group-open:rotate-90">›</span>
+                      </summary>
+                      <p className="mt-1 text-[0.95rem] text-muted">{e.detail}</p>
+                    </details>
                   </li>
                 ))}
               </ul>
@@ -282,20 +285,14 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
             <dl className="mt-3 divide-y divide-line overflow-hidden rounded-xl ring-1 ring-line">
               <Row k={l.host} v={<span dir="ltr" className="break-all font-[family-name:var(--font-en)]">{r.displayHost}</span>} />
               {r.asciiHost !== r.displayHost && <Row k={l.ascii} v={<span dir="ltr" className="break-all">{r.asciiHost}</span>} />}
-              {r.registrableDomain && <Row k={l.registrable} v={<span dir="ltr" className="break-all">{r.registrableDomain}</span>} />}
+              {r.registrableDomain && r.registrableDomain !== r.displayHost && <Row k={l.registrable} v={<span dir="ltr" className="break-all">{r.registrableDomain}</span>} />}
               {r.domain?.registered && <Row k={rp.registeredOn} v={`${dateFmt(r.domain.registered)}${r.domain.ageDays != null ? ` (${ageText(r.domain.ageDays, rp)})` : ""}`} />}
               {r.officialOwner && <Row k={rp.owner} v={r.officialOwner} />}
-              {st.k === "done" && st.scan.status === "done" && st.scan.finalUrl && <Row k={sc.endedAt} v={<span dir="ltr" className="break-all [overflow-wrap:anywhere]">{st.scan.finalUrl}</span>} />}
+              {st.k === "done" && st.scan.status === "done" && st.scan.finalUrl && <Row k={rp.endedAt} v={<span dir="ltr" className="break-all [overflow-wrap:anywhere]">{st.scan.finalUrl}</span>} />}
               {st.k === "done" && st.scan.title && <Row k={rp.pageTitle} v={st.scan.title} />}
-              {freshest && r.checks.feeds !== "unavailable" && <Row k={rp.listsAt} v={<span dir="ltr">{freshest.slice(0, 16).replace("T", " ")} UTC</span>} />}
+
             </dl>
-            {notes.length > 0 && (
-              <ul lang="th" className="mt-3 grid gap-1.5 text-[0.95rem] text-muted">
-                {notes.map((e, i) => (
-                  <li key={`${e.code}-${i}`} className="flex gap-2"><IconInfo className="mt-0.5 size-4 shrink-0" /><span><b className="font-semibold text-ink">{e.title}</b> · {e.detail}</span></li>
-                ))}
-              </ul>
-            )}
+
           </section>
 
           {/* ---- what to do */}
@@ -323,7 +320,6 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
               </a>
             )}
           </div>
-          <p className="text-center text-sm text-muted">{rp.footnote}</p>
         </div>
       </article>
     </m.div>
@@ -371,9 +367,8 @@ function PagePreview({ st, host, onStart, onRetry }: { st: ScanState; host: stri
           {st.k === "idle" && (
             <div className="grid place-items-center gap-3 px-5 py-8 text-center">
               <IconEye className="size-8 text-muted" />
-              <p className="max-w-md text-[0.95rem] text-muted">{sc.what}</p>
-              <p className="max-w-md text-sm font-semibold text-amber-ink">{sc.publicWarning}</p>
-              <button type="button" onClick={onStart} className="btn btn-primary !rounded-xl !shadow-none">{sc.button}</button>
+              <button type="button" onClick={onStart} className="btn btn-primary !rounded-xl !shadow-none">{rp.open}</button>
+              <p className="text-sm text-muted">{rp.publicShort}</p>
             </div>
           )}
           {st.k === "running" && (
@@ -381,20 +376,18 @@ function PagePreview({ st, host, onStart, onRetry }: { st: ScanState; host: stri
               <div className="h-40 animate-pulse rounded-lg bg-canvas" />
               <div className="h-3 w-2/3 animate-pulse rounded bg-canvas" />
               <div className="h-3 w-1/2 animate-pulse rounded bg-canvas" />
-              <p className="text-[0.95rem]">{sc.waiting} <span className="tabular-nums text-muted">({Math.round((now - st.since) / 1000)} {sc.seconds})</span></p>
-              <p className="text-sm text-muted">{rp.autoNote}</p>
+              <p className="text-[0.95rem]">{rp.opening} <span className="tabular-nums text-muted">{Math.round((now - st.since) / 1000)} {sc.seconds}</span></p>
             </div>
           )}
           {st.k === "error" && (
             <div className="grid place-items-center gap-3 px-5 py-8 text-center">
-              <p className="text-[0.95rem]">{(sc.errors as Record<string, string>)[st.code] ?? sc.errors.scan_failed}</p>
+              <p className="text-[0.95rem]">{(rp.errors as Record<string, string>)[st.code] ?? rp.errors.scan_failed}</p>
               <button type="button" onClick={onRetry} className="btn btn-ghost !rounded-xl">{sc.retry}</button>
             </div>
           )}
           {s?.status === "failed" && (
             <div className="grid place-items-center gap-2 px-5 py-8 text-center">
-              <p className="text-[0.95rem]">{sc.failed}</p>
-              {(s.errors?.length ?? 0) > 0 && <p className="text-sm text-muted">{sc.cfError} <span dir="ltr" lang="en" className="[overflow-wrap:anywhere]">{s.errors!.join(" · ")}</span></p>}
+              <p className="text-[0.95rem]">{rp.failed}</p>
             </div>
           )}
           {s?.status === "done" && (
@@ -410,12 +403,11 @@ function PagePreview({ st, host, onStart, onRetry }: { st: ScanState; host: stri
         </div>
         {s?.status === "done" && (
           <div className="grid gap-2 border-t border-line px-4 py-3">
-            <Pill s={bad ? "bad" : s.malicious === false ? "good" : "neutral"}>{bad ? sc.malicious : s.malicious === false ? sc.notMalicious : sc.noVerdict}</Pill>
-            {bad && (s.phishing?.length ?? 0) > 0 && <p className="text-sm font-semibold text-[#9B1C1C]">{sc.posesAs} {s.phishing!.join(", ")}</p>}
-            {s.reused && <p className="text-sm text-amber-ink">{fmt(sc.reused, { when })}</p>}
-            {!s.reused && when && <p className="text-sm text-muted">{fmt(rp.scannedAt, { when })}</p>}
-            <p className="text-sm text-muted">{sc.screenshotCaption} {sc.disclaimer}</p>
-            {s.reportUrl && <a href={s.reportUrl} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-accent-ink underline">{sc.report}</a>}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Pill s={bad ? "bad" : s.malicious === false ? "good" : "neutral"}>{bad ? rp.pageIsBad : s.malicious === false ? rp.pageIsClean : rp.pageNoVerdict}</Pill>
+              {when && <span className="text-sm text-muted">{fmt(s.reused ? rp.latestAt : rp.scannedAt, { when })}</span>}
+            </div>
+            {bad && (s.phishing?.length ?? 0) > 0 && <p className="text-sm font-semibold text-[#9B1C1C]">{rp.posesAs} {s.phishing!.join(", ")}</p>}
           </div>
         )}
       </div>
