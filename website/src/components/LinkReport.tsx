@@ -48,6 +48,8 @@ type Scan = {
   reused?: boolean;
   submittedUrl?: string | null;
   gambling?: boolean;
+  /** "empty": the rendered page had (almost) nothing to judge, e.g. a loading screen. */
+  content?: "ok" | "empty" | "unknown";
 };
 
 type ScanState =
@@ -171,7 +173,8 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
   const available = r.checks.destination === "available";
   // Opened automatically unless the link is already settled (listed as dangerous) or a confirmed
   // official site: a gambling site on an old, unlisted domain otherwise looks "no risk found".
-  const scan = useScan(r.scanUrl ?? url, available, r.verdict !== "dangerous" && !r.officialOwner);
+  const autoScan = available && r.verdict !== "dangerous" && !r.officialOwner;
+  const scan = useScan(r.scanUrl ?? url, available, autoScan);
   const st = scan.st;
   const [checkedAt] = useState(() => new Date());
   const [copied, setCopied] = useState(false);
@@ -180,7 +183,11 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
   const page = st.k === "done" ? st.scan : null;
   const pageGambling = !!page && page.status === "done" && page.gambling === true;
   const pageBad = !!page && page.status === "done" && (page.malicious === true || (page.phishing?.length ?? 0) > 0 || pageGambling);
-  const verdict: LinkVerdict = pageBad ? "dangerous" : r.verdict;
+  // A loading screen or blank page was all there was to see: nothing on it can vouch for the site.
+  const pageEmpty = !!page && page.status === "done" && !pageBad && page.content === "empty";
+  // The page is being opened: no verdict yet, so the answer doesn't flip from "no risk" to "dangerous".
+  const pending = autoScan && (st.k === "idle" || st.k === "running");
+  const verdict: LinkVerdict = pageBad ? "dangerous" : pageEmpty && r.verdict === "no_known_risk" ? "unknown" : r.verdict;
   const head = HEAD[verdict];
   const risky = verdict === "dangerous" || verdict === "suspicious";
   const locale = lang === "th" ? "th-TH" : "en-GB";
@@ -192,6 +199,7 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
     ...(pageBad && !pageGambling ? [{ source: "page", kind: "risk" as const, code: "page_malicious", title: rp.reasonPage,
       detail: (page?.phishing?.length ? fmt(rp.reasonPageBrand, { brand: page.phishing.join(", ") }) + " " : "") + rp.reasonPageDetail }] : []),
     ...r.evidence.filter((e) => e.kind === "risk"),
+    ...(pageEmpty ? [{ source: "page", kind: "risk" as const, code: "page_empty", title: rp.reasonEmpty, detail: rp.reasonEmptyDetail }] : []),
   ].sort((a, b) => Number(STRONG.has(b.code)) - Number(STRONG.has(a.code)));
   const anyStrong = reasons.some((e) => STRONG.has(e.code));
 
@@ -230,8 +238,8 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
     rows.push({
       icon: <IconEye className="size-5" />, label: rp.tiles.page,
       value: st.k === "running" ? rp.scanning : st.k === "idle" ? rp.notOpened
-        : st.k === "error" || page?.status === "failed" ? rp.unavailable : pageGambling ? rp.pageGambling : pageBad ? rp.pageBad : page?.malicious === false ? rp.pageClean : rp.noVerdict,
-      tone: st.k === "running" ? "busy" : pageBad ? "bad" : page?.malicious === false ? "good" : "muted",
+        : st.k === "error" || page?.status === "failed" ? rp.unavailable : pageGambling ? rp.pageGambling : pageBad ? rp.pageBad : pageEmpty ? rp.pageEmpty : page?.malicious === false ? rp.pageClean : rp.noVerdict,
+      tone: st.k === "running" || pending ? "busy" : pageBad ? "bad" : pageEmpty ? "warn" : page?.malicious === false ? "good" : "muted",
     });
   }
 
@@ -246,6 +254,15 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
       <article className="rounded-xl bg-white px-4 ring-1 ring-line sm:px-6">
         {/* 1. verdict and site */}
         <header className="pb-6 pt-5">
+          {pending ? (
+            <div role="status" className="rounded-lg bg-canvas px-4 py-3.5">
+              <div className="flex items-center gap-2.5">
+                <span aria-hidden="true" className="inline-block size-6 shrink-0 animate-spin rounded-full border-[2.5px] border-accent border-r-transparent motion-reduce:animate-none" />
+                <h2 ref={headRef} tabIndex={-1} className="scroll-mt-44 text-[26px] font-bold leading-tight text-ink focus:outline-none sm:text-[28px]">{rp.pendingTitle}</h2>
+              </div>
+              <p className="mt-1 text-[15px] leading-relaxed text-muted">{rp.pendingSub}</p>
+            </div>
+          ) : (
           <div className={`rounded-lg px-4 py-3.5 ${head.bg}`}>
             <div className="flex items-center gap-2.5">
               {risky ? <IconShieldAlert className={`size-7 shrink-0 ${head.ink}`} /> : verdict === "no_known_risk" ? <IconShieldCheck className={`size-7 shrink-0 ${head.ink}`} /> : <IconInfo className={`size-7 shrink-0 ${head.ink}`} />}
@@ -253,8 +270,9 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
                 {rp.verdict[verdict]}
               </h2>
             </div>
-            <p className={`mt-1 text-[15px] leading-relaxed ${head.ink}`}>{pageGambling ? rp.byGambling : pageBad && r.verdict !== "dangerous" ? rp.byPage : rp.sub[verdict]}</p>
+            <p className={`mt-1 text-[15px] leading-relaxed ${head.ink}`}>{pageGambling ? rp.byGambling : pageBad && r.verdict !== "dangerous" ? rp.byPage : pageEmpty && r.verdict === "no_known_risk" ? rp.byEmpty : rp.sub[verdict]}</p>
           </div>
+          )}
 
           <div className="mt-4 flex items-start gap-3">
             <div className="min-w-0 flex-1">
@@ -275,7 +293,7 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
 
         <div className="divide-y divide-line border-t border-line">
           {/* 2. why to be careful */}
-          {reasons.length > 0 && (
+          {!pending && reasons.length > 0 && (
             <Section id="rep-why" title={rp.reasonsTitle}
               note={!anyStrong ? <p className="mt-1 text-[14px] leading-relaxed text-muted">{rp.signalsNote}</p> : undefined}>
               <ul lang="th" className="mt-2 divide-y divide-line">
@@ -296,6 +314,7 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
           )}
 
           {/* 3. what to do */}
+          {!pending && (
           <Section id="rep-do" title={rp.adviceTitle}>
             <ul lang="th" className="mt-3 grid gap-2.5">
               {rp.advice[verdict].map((a) => (
@@ -306,6 +325,7 @@ export function LinkReport({ r, url, headRef, onAgain }: { r: LinkResult; url: s
               ))}
             </ul>
           </Section>
+          )}
 
           {/* 4. each check */}
           <Section id="rep-checks" title={rp.checksTitle}>
@@ -443,8 +463,8 @@ function PagePreview({ st, pageBad, onStart, onRetry, when }: { st: ScanState; p
         <p className="text-[14px] text-muted">{rp.noScreenshot}</p>
       )}
       <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <p className={`text-[14px] font-semibold ${pageBad ? "text-[#9B1C1C]" : s?.malicious === false ? "text-[#0A5636]" : "text-muted"}`}>
-          {s?.gambling ? rp.pageIsGambling : pageBad ? rp.pageIsBad : s?.malicious === false ? rp.pageIsClean : rp.pageNoVerdict}
+        <p className={`text-[14px] font-semibold ${pageBad ? "text-[#9B1C1C]" : s?.content === "empty" ? "text-amber-ink" : s?.malicious === false ? "text-[#0A5636]" : "text-muted"}`}>
+          {s?.gambling ? rp.pageIsGambling : pageBad ? rp.pageIsBad : s?.content === "empty" ? rp.pageIsEmpty : s?.malicious === false ? rp.pageIsClean : rp.pageNoVerdict}
         </p>
         <p className="text-[13px] text-muted">
           {scanned && fmt(s?.reused ? rp.latestAt : rp.scannedAt, { when: scanned })}

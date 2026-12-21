@@ -621,6 +621,13 @@
     "scoreNote": "A score from the rules and the AI, not a probability · 30+ suspicious · 60+ dangerous",
     "report": {
       "byPage": "The page was opened and turned out to be a fake",
+      "pendingTitle": "Checking",
+      "pendingSub": "Opening the real page to confirm the result. This takes about 20–60 seconds.",
+      "byEmpty": "The page didn't load fully, so this can't be confirmed",
+      "reasonEmpty": "The page didn't load fully; its content couldn't be checked",
+      "reasonEmptyDetail": "The first page was blank or a loading screen. Some gambling and scam sites do this to avoid checks, so the site can't be confirmed as risk-free.",
+      "pageEmpty": "Didn't load fully",
+      "pageIsEmpty": "The page didn't load fully; content couldn't be checked",
       "byGambling": "This page is an online gambling site",
       "reasonGambling": "This page is an online gambling site",
       "reasonGamblingDetail": "Online gambling is illegal in Thailand, and these sites often cheat people or steal account details.",

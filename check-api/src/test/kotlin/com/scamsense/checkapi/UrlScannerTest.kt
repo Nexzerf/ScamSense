@@ -141,6 +141,30 @@ class UrlScannerTest {
         }
     }
 
+    @Test fun aLoadingScreenIsNotCleanAndTheRenderedPageIsRead() {
+        val result = """{"task":{"uuid":"$id","success":true},"page":{"title":"","domain":"x.example"},"lists":{"domains":["x.example","cdn.example"]},"verdicts":{"overall":{"malicious":false}}}"""
+        fun run(dom: String): kotlinx.serialization.json.JsonObject {
+            val f = Fake().apply { answers = { _, u -> if ("/dom/" in u.toString()) 200 to dom.toByteArray() else 200 to result.toByteArray() } }
+            return UrlScanner("acc", "tok", f).result(id)!!
+        }
+        // A blank loading page: not "clean", "content: empty".
+        val blank = run("""<html><head><script>var a=1</script></head><body><div class="loader"></div></body></html>""")
+        assertEquals("empty", blank["content"]!!.jsonPrimitive.content)
+        assertFalse(blank["gambling"]!!.jsonPrimitive.boolean)
+        // The same page whose meta tags and text are about gambling: marked, even with an empty title.
+        val seo = run("""<html><head><meta name="description" content="สล็อตเว็บตรง บาคาร่า คาสิโนออนไลน์ ฝากถอนไม่มีขั้นต่ำ"></head><body><div>Loading...</div></body></html>""")
+        assertTrue(seo["gambling"]!!.jsonPrimitive.boolean)
+        assertEquals("ok", seo["content"]!!.jsonPrimitive.content)
+    }
+
+    @Test fun gamblingSignsFromHostsAndTheFinalDomain() {
+        assertTrue(UrlScanner.gamblingSigns(null, null, listOf("api.pgsoft-games.example", "static.jiligames.example"), emptyList(), emptyList()).isNotEmpty())
+        assertTrue(UrlScanner.gamblingSigns(null, null, emptyList(), emptyList(), emptyList(), finalHost = "ufabet168.example").isNotEmpty())
+        // One mention is not enough; ordinary hosts are not gambling.
+        assertTrue(UrlScanner.gamblingSigns(null, null, listOf("news.example", "cdn.example"), listOf("https://news.example/slot-machine-history"), emptyList()).isEmpty())
+        assertTrue(UrlScanner.gamblingSigns("ข่าวเศรษฐกิจวันนี้", "<p>ราคาทองวันนี้</p>", listOf("www.pea.co.th"), emptyList(), emptyList()).isEmpty())
+    }
+
     @Test fun anotherPageOfTheSameSiteIsNotReused() {
         val refused = """{"task":{"uuid":"$id","url":"https://bit.ly/abc","success":false,"errors":[{"message":"Refusing to scan: hostname was recently scanned"}]}}"""
         val f = Fake().apply { answers = { _, u -> if ("/result/" in u.toString()) 200 to refused.toByteArray() else 200 to """{"results":[]}""".toByteArray() } }

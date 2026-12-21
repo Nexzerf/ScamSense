@@ -153,7 +153,20 @@ class UrlScanner(
             (processors?.obj(k)?.get("data") as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("name") }
         }.distinct()
         val title = page?.str("title")
-        val gambling = (categories + siteCategories).any { "gambl" in it.lowercase() } || (title != null && GAMBLING_TITLE.containsMatchIn(title))
+        val done = success != false
+        // The page as Chrome rendered it, once the scan is done: a loading screen or a blank page says
+        // little in its title, but its text, meta tags and the links and hosts it loads still do.
+        val dom = if (done) dom(scanId) else null
+        val lists = o.obj("lists")
+        val hosts = listOf("domains", "linkDomains").flatMap { k -> (lists?.get(k) as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content } } +
+            listOfNotNull(page?.str("domain"))
+        val linkTexts = (o.obj("data")?.get("links") as? JsonArray).orEmpty()
+            .mapNotNull { (it as? JsonObject)?.let { l -> "${l.str("href") ?: ""} ${l.str("text") ?: ""}" } }
+        val g = gamblingSigns(title, dom, hosts, linkTexts, categories + siteCategories, finalHost = page?.str("domain"))
+        val gambling = g.isNotEmpty()
+        val visible = dom?.let(::visibleText)
+        // Nothing to judge: no title and (almost) no text once rendered. Not "clean".
+        val empty = done && dom != null && (visible?.length ?: 0) < MIN_TEXT && title.isNullOrBlank() && !gambling
         if (success == false) {
             // Field names only (no link, no values): enough to see what Cloudflare sent for a failed scan.
             println("check-api: scan failed; keys=${o.keys.sorted()} task=${task?.keys?.sorted()} page=${page?.keys?.size ?: 0}")
@@ -171,6 +184,8 @@ class UrlScanner(
             putJsonArray("categories") { categories.take(10).forEach { add(JsonPrimitive(it)) } }
             putJsonArray("siteCategories") { siteCategories.take(10).forEach { add(JsonPrimitive(it)) } }
             put("gambling", gambling)
+            putJsonArray("gamblingSigns") { g.take(5).forEach { add(JsonPrimitive(it)) } }
+            put("content", when { !done || dom == null -> "unknown"; empty -> "empty"; else -> "ok" })
             putJsonArray("phishing") { phishing.take(10).forEach { add(JsonPrimitive(it)) } }
             put("scannedAt", task?.str("time"))
             put("screenshot", if (success == false) null else "/check/url/scan/$scanId/screenshot.png")
@@ -195,6 +210,12 @@ class UrlScanner(
         return null
     }
 
+    /** The rendered DOM (plain text from Cloudflare), at most [MAX_DOM] characters, or null. */
+    private fun dom(scanId: String): String? {
+        val (status, bytes) = runCatching { http.send("GET", URI.create("$base/dom/$scanId"), token, null) }.getOrNull() ?: return null
+        return if (status == 200) bytes.decodeToString().take(MAX_DOM) else null
+    }
+
     /** Cloudflare's own words for why a scan failed (task.errors: strings or objects with a message). */
     private fun errorTexts(task: JsonObject?): List<String> =
         (task?.get("errors") as? JsonArray).orEmpty().mapNotNull { e ->
@@ -212,6 +233,50 @@ class UrlScanner(
         const val MAX_BYTES = 5 * 1024 * 1024
         /** Earlier scans looked at when Cloudflare refuses to rescan a site. */
         const val MAX_REUSE_TRIES = 3
+        const val MAX_DOM = 600_000
+        /** Fewer visible characters than this, with no title: the page did not show anything to judge. */
+        const val MIN_TEXT = 40
+
+        /** Gambling words in a page's text (Thai and English); three different ones mark a gambling page. */
+        private val GAMBLING_WORDS = Regex(
+            "สล็อต|บาคาร่า|คาสิโน|แทงบอล|เว็บตรง|เครดิตฟรี|ฝากถอน|ฝาก-ถอน|หวยออนไลน์|แทงหวย|ยิงปลา|เดิมพัน|ค่ายเกม|สปินฟรี|" +
+                "แตกง่าย|ไม่ผ่านเอเย่นต์|เว็บพนัน|รูเล็ต|ไฮโล|" +
+                "(?i)\\b(casino|slots?|baccarat|sbobet|ufabet|pgslot|pg slot|betflik|jackpot|roulette|sportsbook|togel|jili|joker gaming)\\b"
+        )
+        /** Hosts a page loads or links to that belong to gambling games or brands. */
+        private val GAMBLING_HOST = Regex(
+            "(?<![a-z])(pgsoft|pg-soft|pgslot|jili|jiligames|joker\\d*|slotxo|pragmaticplay|spadegaming|askmebet|ambbet|sagaming|" +
+                "sexybcrt|wmcasino|sbobet|ufabet|ufa\\d+|betflik|betflix|gclub|lsm99|casino|baccarat|slots?|lotto|huay)(?![a-z])"
+        )
+        private val TAGS = Regex("(?is)<script.*?</script>|<style.*?</style>|<[^>]+>")
+        private val META_TEXT = Regex("(?i)<meta[^>]+(?:name|property)\\s*=\\s*[\"'](?:description|keywords|og:title|og:description)[\"'][^>]*content\\s*=\\s*[\"']([^\"']*)")
+
+        fun visibleText(dom: String): String = TAGS.replace(dom, " ").replace(Regex("\\s+"), " ").trim()
+
+        /**
+         * Why a page looks like online gambling, or an empty list. Any one of: the scanner's category, a
+         * gambling word in the title, three different gambling words in the page's text and meta tags,
+         * or two different gambling hosts among those it loads or links to.
+         */
+        fun gamblingSigns(
+            title: String?, dom: String?, hosts: List<String>, links: List<String>, categories: List<String>, finalHost: String? = null,
+        ): List<String> {
+            val out = ArrayList<String>()
+            // Where the page ended up (after redirects, including ones made by the page's own script).
+            finalHost?.lowercase()?.let { h -> GAMBLING_HOST.find(h.substringBeforeLast('.'))?.let { out += "final:$h" } }
+            categories.firstOrNull { "gambl" in it.lowercase() }?.let { out += "category:$it" }
+            if (title != null) GAMBLING_TITLE.find(title)?.let { out += "title:${it.value}" }
+            if (dom != null) {
+                val text = visibleText(dom) + " " + META_TEXT.findAll(dom).joinToString(" ") { it.groupValues[1] }
+                val words = GAMBLING_WORDS.findAll(text).map { it.value.lowercase() }.toSet()
+                if (words.size >= 3) out += "text:" + words.take(4).joinToString(",")
+            }
+            val gHosts = (hosts + links).map { it.lowercase() }.filter { GAMBLING_HOST.containsMatchIn(it) }
+                .map { h -> h.substringAfter("://").substringBefore('/').ifEmpty { h } }.toSet()
+            if (gHosts.size >= 2) out += "hosts:" + gHosts.take(3).joinToString(",")
+            return out
+        }
+
         /** Words in a page title that mark an online-gambling site (Thai and the usual English ones). */
         private val GAMBLING_TITLE = Regex(
             "สล็อต|บาคาร่า|คาสิโน|แทงบอล|เว็บตรง|เครดิตฟรี|ฝากถอน|ฝาก-ถอน|หวยออนไลน์|แทงหวย|ยิงปลา|เดิมพัน|" +
