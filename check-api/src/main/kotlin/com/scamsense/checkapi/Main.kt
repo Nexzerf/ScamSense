@@ -82,7 +82,9 @@ fun main() {
     }
     // Known short links are followed to their destination (only the short-link service is asked). SHORTLINKS=off turns it off.
     val shortLinks = if (env["SHORTLINKS"]?.trim()?.lowercase() == "off") null else ShortLinks()
-    val api = CheckApi(model, feeds, RateLimiter(RATE_PER_MINUTE), domainAge, scanner, shortLinks)
+    // Google Safe Browsing (hash prefixes only): when SAFE_BROWSING_KEY is set.
+    val safeBrowsing = env["SAFE_BROWSING_KEY"]?.trim()?.takeIf { it.isNotEmpty() }?.let { SafeBrowsing(it) }
+    val api = CheckApi(model, feeds, RateLimiter(RATE_PER_MINUTE), domainAge, scanner, shortLinks, safeBrowsing)
 
     val server = HttpServer.create(InetSocketAddress(PORT), 64)
     server.executor = Executors.newFixedThreadPool(8)
@@ -104,7 +106,7 @@ fun main() {
         ex.close()
     }
     server.start()
-    println("check-api: listening on :$PORT, origins=$ALLOWED_ORIGINS, model=${if (model != null) modelFile.length().toString() + " bytes" else "missing"}, feeds=${feeds.coverage()}, scan=${if (scanner != null) "ready" else "off"}")
+    println("check-api: listening on :$PORT, origins=$ALLOWED_ORIGINS, model=${if (model != null) modelFile.length().toString() + " bytes" else "missing"}, feeds=${feeds.coverage()}, scan=${if (scanner != null) "ready" else "off"}, safeBrowsing=${if (safeBrowsing != null) "ready" else "off"}")
 }
 
 /** Everything but the socket: routes, limits and answers, so it can be tested without a server. */
@@ -115,6 +117,7 @@ class CheckApi(
     domainAge: DomainAge? = null,
     private val scanner: UrlScanner? = null,
     shortLinks: ShortLinks? = null,
+    private val safeBrowsing: SafeBrowsing? = null,
 ) {
 
     /** A JSON answer, or [bytes] of [contentType] (the scan screenshot). */
@@ -122,7 +125,7 @@ class CheckApi(
 
     private val recording = model?.let(::RecordingModel)
     private val analyzer = ScamAnalyzer(messageModel = { recording })
-    private val urls = UrlRiskService(feeds, domainAge = domainAge, scanAvailable = scanner != null, shortLinks = shortLinks)
+    private val urls = UrlRiskService(feeds, domainAge = domainAge, scanAvailable = scanner != null, shortLinks = shortLinks, safeBrowsing = safeBrowsing)
     /** Polling a scan's result: a few requests a minute per visitor, kept apart from the check limit. */
     private val pollLimiter = RateLimiter(40)
     /** Two inferences at a time: the free host has 2 vCPUs. Links and numbers do not wait for it. */
@@ -142,6 +145,7 @@ class CheckApi(
             put("model", if (modelReady) "ready" else "missing")
             put("feeds", feeds.coverage())
             put("scan", if (scanner != null) "ready" else "off")
+            put("safeBrowsing", if (safeBrowsing != null) "ready" else "off")
             put("about", "Checker for https://ontummai.pncs.space/check/. POST /check/message, /check/url, /check/phone (and /check)")
         })
         if (path.startsWith("/check/url/scan")) return scan(method, path, body, ip)

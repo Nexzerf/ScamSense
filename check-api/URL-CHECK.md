@@ -136,6 +136,8 @@ https://developers.cloudflare.com/radar/investigate/url-scanner/ และ https
   * อาจได้ "hostname was recently scanned" หรือ 429 เมื่อถี่เกิน
 * **ทางที่เลือก (ผู้ดูแลเลือก 2026-12-18): บัญชีฟรี สแกนแบบสาธารณะ เฉพาะเมื่อผู้ใช้กดเอง**
 
+`SafeBrowsing.kt` เปิดใช้เมื่อตั้ง `SAFE_BROWSING_KEY` บน Render (API key ของ Google Cloud ที่จำกัดให้ใช้ได้เฉพาะ Safe Browsing API, Application restrictions = None เพราะเรียกจากเซิร์ฟเวอร์) ใช้ Safe Browsing v5 `hashes:search`: ระบบแปลงลิงก์เป็นรูปมาตรฐาน แยกเป็นชุด host/path ตามกติกาของ Safe Browsing (ไม่เกิน 30 ชุด) แฮชด้วย SHA-256 แล้วส่งไปเฉพาะ 4 ไบต์แรกของแต่ละแฮช **ไม่ส่งลิงก์** Google ตอบแฮชเต็มทั้งหมดที่ขึ้นต้นด้วย prefix นั้น ระบบเทียบเองในเครื่อง และเก็บคำตอบไว้ตามเวลาที่ Google กำหนด (1 นาทีถึง 6 ชั่วโมง) ถ้าพบ: SOCIAL_ENGINEERING เป็น `feed_phishing`, MALWARE/UNWANTED_SOFTWARE/POTENTIALLY_HARMFUL_APPLICATION เป็น `feed_malware` ผลเป็น "อันตราย" เหมือนพบใน URLhaus ถ้าตรวจได้ (ไม่พบ) นับว่าได้ตรวจรายการแล้ว แม้รายการ URLhaus จะโหลดไม่ได้ ถ้า Google ตอบผิดพลาดจะไม่นับว่าตรวจแล้ว คีย์ฟรีใช้ได้เฉพาะงานไม่แสวงหากำไร ถ้าจะใช้เชิงพาณิชย์ต้องเปลี่ยนเป็น Web Risk API
+
 `UrlScanner.kt` เปิดใช้เมื่อตั้งทั้ง `CF_ACCOUNT_ID` และ `CF_URLSCAN_TOKEN` บน Render (ไม่มีก็ปิด และหน้าเว็บไม่แสดงปุ่ม)
 
 * `POST /check/url/scan {"url"}` ส่งให้ Cloudflare สแกน ได้ `{"scan": id, "sentUrl", "visibility": "public"}`

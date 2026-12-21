@@ -29,6 +29,8 @@ class UrlRiskService(
     private val scanAvailable: Boolean = false,
     /** Follows known short links to their destination; null = not followed. */
     private val shortLinks: ShortLinks? = null,
+    /** Google Safe Browsing by hash prefix; null = not asked. */
+    private val safeBrowsing: SafeBrowsing? = null,
 ) {
 
     data class Evidence(val source: String, val kind: String, val code: String, val title: String, val detail: String, val weight: Int)
@@ -131,6 +133,19 @@ class UrlRiskService(
                 "พบตรงกันทั้งลิงก์ในรายการ ${h.source} (ข้อมูล ณ ${h.snapshotTime})", 100)
         }
 
+        // Google Safe Browsing: only 4-byte hash prefixes of the link's expressions are sent.
+        val sb = safeBrowsing?.check(link.asciiHost, link.rest)
+        val sbThreats = (sb as? SafeBrowsing.Result.Checked)?.threats.orEmpty()
+        if (SafeBrowsing.Threat.SOCIAL_ENGINEERING in sbThreats) {
+            ev += Evidence("feed", "risk", "feed_phishing", "ลิงก์นี้อยู่ในรายการเว็บหลอกลวง",
+                "พบในรายการเว็บหลอกขโมยข้อมูลของ Google Safe Browsing", 100)
+        }
+        if ((sbThreats - SafeBrowsing.Threat.SOCIAL_ENGINEERING).isNotEmpty()) {
+            ev += Evidence("feed", "risk", "feed_malware", "ลิงก์นี้อยู่ในรายการเว็บแจกโปรแกรมอันตราย",
+                "พบในรายการเว็บมัลแวร์หรือโปรแกรมไม่พึงประสงค์ของ Google Safe Browsing", 100)
+        }
+        val listsChecked = feedCoverage == "completed" || sb is SafeBrowsing.Result.Checked
+
         // ---- domain age (registry's RDAP): only for a domain someone registered for this site. Not for an IP,
         // a site on a shared platform (the platform's own age says nothing about it) or a confirmed official domain.
         val reg = link.registrableDomain
@@ -165,20 +180,20 @@ class UrlRiskService(
 
         val risk = ev.filter { it.kind == "risk" }
         val structureScore = risk.filter { it.source == "structure" || it.source == "registry" }.sumOf { it.weight }
-        val dangerous = hits.isNotEmpty() || appBlock || confusable
+        val dangerous = hits.isNotEmpty() || sbThreats.isNotEmpty() || appBlock || confusable
         val verdict = when {
             dangerous -> "dangerous"
             structureScore >= 30 -> "suspicious"
             risk.isNotEmpty() -> "unknown"
             off != null && off.kind != "user-content" -> "no_known_risk"
-            feedCoverage == "completed" -> "no_known_risk"
+            listsChecked -> "no_known_risk"
             // Lists unavailable, but the domain has been registered for over a year and nothing else is wrong.
             (ageDays ?: 0) >= OLD_DOMAIN_DAYS -> "no_known_risk"
             else -> "unknown"
         }
         val checks = linkedMapOf(
             "structure" to "completed",
-            "feeds" to feedCoverage,
+            "feeds" to if (listsChecked) "completed" else feedCoverage,
             "domainAge" to ageCheck,
             "destination" to when { scanAvailable -> "available"; inspectRequested -> "disabled"; else -> "not_requested" },
         )
