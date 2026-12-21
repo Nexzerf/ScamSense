@@ -621,11 +621,9 @@
     "scoreLabel": "Risk score",
     "scoreNote": "A score from the rules and the AI, not a probability · 30+ suspicious · 60+ dangerous",
     "report": {
-      "kicker": "Link report",
-      "byPage": "This page is a fake",
-      "checksTitle": "What was checked",
+      "byPage": "The page was opened and turned out to be a fake",
+      "checksTitle": "Each check",
       "factsTitle": "About the site",
-      "pageTitleH": "The page itself",
       "tiles": {
         "structure": "Link structure",
         "feeds": "Threat lists",
@@ -633,18 +631,14 @@
         "official": "Official domain",
         "page": "Page opened"
       },
-      "foundN": "{n} risk sign(s)",
-      "noneFound": "No risk signs",
       "listed": "Listed",
       "notListed": "Not listed",
-      "notChecked": "Not checked yet",
       "unregistered": "Not registered",
       "notNeeded": "Not needed",
       "yes": "Yes",
       "notOnList": "Not on the list",
-      "scanning": "Opening…",
+      "scanning": "Checking…",
       "notOpened": "Not opened",
-      "couldNotOpen": "Could not open",
       "pageBad": "Threat found",
       "pageClean": "No threat found",
       "years": "{n} years",
@@ -676,7 +670,6 @@
       "pageIsBad": "This page is dangerous",
       "pageIsClean": "No threat found on the page",
       "pageNoVerdict": "No verdict yet",
-      "posesAs": "Poses as",
       "latestAt": "Latest result, {when}",
       "endedAt": "Ends up at",
       "errors": {
@@ -688,7 +681,47 @@
         "rate_limited": "Too many checks. Wait a moment.",
         "network": "Can't connect. Try again.",
         "timeout": "Took too long. Try again."
-      }
+      },
+      "website": "Website",
+      "copy": "Copy",
+      "copied": "Copied",
+      "checkedAt": "Checked {when}",
+      "reasonsTitle": "Why to be careful",
+      "signalsNote": "These are common signs of scam sites, not proof on their own.",
+      "reasonPage": "This page was identified as a fake",
+      "reasonPageBrand": "Poses as {brand}.",
+      "reasonPageDetail": "The page was opened and shows the marks of a phishing site.",
+      "adviceTitle": "What to do",
+      "advice": {
+        "dangerous": [
+          "Don't open this link, and don't enter an OTP, password or card details",
+          "If you already did, call your bank on the number on your card now",
+          "Report it to the 1441 hotline"
+        ],
+        "suspicious": [
+          "Don't tap the link or enter anything yet",
+          "Check with the organisation through its official number or app"
+        ],
+        "unknown": [
+          "Don't enter codes or send money through this link",
+          "Check with the organisation through official channels first"
+        ],
+        "no_known_risk": [
+          "If someone is rushing you to enter a code or send money through it, stop",
+          "If unsure, type the site name yourself or use the official app"
+        ]
+      },
+      "previewTitle": "Page preview",
+      "structureOk": "Nothing unusual",
+      "structureN": "{n} found",
+      "unavailable": "Couldn't check",
+      "ageValue": "Registered {age} ago",
+      "noVerdict": "No result yet",
+      "techTitle": "Technical details",
+      "checkedLink": "Link checked",
+      "enlarge": "View full image",
+      "tapToEnlarge": "Tap to enlarge",
+      "close": "Close"
     },
     "scan": {
       "title": "Open the page for me (screenshot)",
