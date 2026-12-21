@@ -76,3 +76,21 @@ export const IconShieldCheck = (p: SVGProps<SVGSVGElement>) => (
 export const IconLink = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><path d="M10.2 13.8a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.3 1.3" /><path d="M13.8 10.2a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.3-1.3" /></Icon>
 );
+export const IconCalendar = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><rect x="4" y="5.5" width="16" height="14" rx="2" /><path d="M8 3.5v4M16 3.5v4M4 10h16" /></Icon>
+);
+export const IconList = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M9 6.5h11M9 12h11M9 17.5h11" /><circle cx="4.8" cy="6.5" r=".9" /><circle cx="4.8" cy="12" r=".9" /><circle cx="4.8" cy="17.5" r=".9" /></Icon>
+);
+export const IconBuilding = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M4 20h16M5.5 20V9.5L12 5l6.5 4.5V20" /><path d="M9 20v-5h6v5M9 11.5h.01M12 11.5h.01M15 11.5h.01" /></Icon>
+);
+export const IconEye = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3" /></Icon>
+);
+export const IconAlert = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M12 4 2.8 19.5h18.4L12 4Z" /><path d="M12 10v4.5M12 17.2h.01" /></Icon>
+);
+export const IconStructure = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M9.5 14.5 14.5 9.5" /><path d="M11 7.5 12.8 5.7a3.5 3.5 0 0 1 5 5L16 12.5M13 16.5l-1.8 1.8a3.5 3.5 0 0 1-5-5L8 11.5" /></Icon>
+);

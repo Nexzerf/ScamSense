@@ -536,7 +536,7 @@
         "text": "แม่ วันนี้กลับบ้านช้านะ ไม่ต้องรอกินข้าว"
       }
     ],
-    "privacy": "Messages aren't stored · Never paste an OTP or a password",
+    "privacy": "Messages aren't stored · Never paste an OTP or a password · Suspicious links are opened by Cloudflare for you (public scan)",
     "result": {
       "dangerous": {
         "title": "Dangerous",
@@ -620,6 +620,47 @@
     },
     "scoreLabel": "Risk score",
     "scoreNote": "A score from the rules and the AI, not a probability · 30+ suspicious · 60+ dangerous",
+    "report": {
+      "kicker": "Link report",
+      "byPage": "Cloudflare opened this page and found it dangerous",
+      "checksTitle": "What was checked",
+      "factsTitle": "About the site",
+      "pageTitleH": "The page itself (opened by Cloudflare)",
+      "tiles": {
+        "structure": "Link structure",
+        "feeds": "Threat lists",
+        "age": "Domain age",
+        "official": "Official domain",
+        "page": "Page opened"
+      },
+      "foundN": "{n} risk sign(s)",
+      "noneFound": "No risk signs",
+      "listed": "Listed",
+      "notListed": "Not listed",
+      "notChecked": "Not checked yet",
+      "unregistered": "Not registered",
+      "notNeeded": "Not needed",
+      "yes": "Yes",
+      "notOnList": "Not on the list",
+      "scanning": "Opening…",
+      "notOpened": "Not opened",
+      "couldNotOpen": "Could not open",
+      "pageBad": "Threat found",
+      "pageClean": "No threat found",
+      "years": "{n} years",
+      "months": "{n} months",
+      "days": "{n} days",
+      "today": "Registered today",
+      "noHttps": "This link is not encrypted (http): anything typed into it could be read on the way.",
+      "registeredOn": "Domain registered",
+      "owner": "Official owner",
+      "pageTitle": "Page title",
+      "listsAt": "Threat lists as of",
+      "autoNote": "This link isn't clear-cut, so Cloudflare is opening it for you automatically (the scan is public; the part after a ? is cut first).",
+      "noScreenshot": "Cloudflare has no screenshot of this page.",
+      "scannedAt": "Scanned {when}",
+      "footnote": "The link was never opened on your device. This is evidence to weigh, not a promise that the site is 100% safe."
+    },
     "scan": {
       "title": "Open the page for me (screenshot)",
       "what": "Cloudflare URL Scanner opens this page in Cloudflare's own browser and sends back a screenshot, where the link really ends up, and Cloudflare's verdict. Your device never opens the link.",

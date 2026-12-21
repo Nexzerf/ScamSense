@@ -38,6 +38,11 @@ class UrlRiskService(
         val evidence: List<Evidence>,
         val advice: List<String>,
         val feedStatus: List<FeedStore.Status>,
+        /** When the registrable domain was registered (RDAP), if asked and known. */
+        val registered: java.time.Instant? = null,
+        val ageDays: Long? = null,
+        /** The confirmed official owner, if the host is on the verified list. */
+        val officialOwner: String? = null,
     )
 
     fun check(link: ParsedLink, inspectRequested: Boolean = false): Report {
@@ -107,6 +112,7 @@ class UrlRiskService(
         // a site on a shared platform (the platform's own age says nothing about it) or a confirmed official domain.
         val reg = link.registrableDomain
         var ageDays: Long? = null
+        var registered: java.time.Instant? = null
         val ageCheck = when {
             domainAge == null -> "not_requested"
             link.ipLiteral || link.sharedPlatform != null || off != null || reg == null -> "not_applicable"
@@ -114,6 +120,7 @@ class UrlRiskService(
                 is DomainAge.Result.Registered -> {
                     val days = java.time.Duration.between(r.created, clock()).toDays().coerceAtLeast(0)
                     ageDays = days
+                    registered = r.created
                     val since = r.created.toString().take(10)
                     if (days < NEW_DOMAIN_DAYS) {
                         ev += Evidence("registry", "risk", "domain_new", if (days == 0L) "โดเมนเพิ่งจดทะเบียนวันนี้" else "โดเมนเพิ่งจดทะเบียนเมื่อ $days วันก่อน",
@@ -152,7 +159,7 @@ class UrlRiskService(
             "domainAge" to ageCheck,
             "destination" to when { scanAvailable -> "available"; inspectRequested -> "disabled"; else -> "not_requested" },
         )
-        return Report(verdict, link, checks, ev, advice(verdict), feeds.status())
+        return Report(verdict, link, checks, ev, advice(verdict), feeds.status(), registered, ageDays, off?.owner)
     }
 
     private fun advice(verdict: String): List<String> = when (verdict) {
@@ -246,6 +253,13 @@ fun UrlRiskService.Report.toJson(engine: String): JsonElement = buildJsonObject 
     put("registrableDomain", link.registrableDomain?.let(::JsonPrimitive) ?: JsonNull)
     put("sharedPlatform", link.sharedPlatform?.let(::JsonPrimitive) ?: JsonNull)
     put("schemeAssumed", link.schemeAssumed)
+    put("scheme", link.scheme)
+    put("path", link.rest.substringBefore('#').take(300))
+    if (registered != null) putJsonObject("domain") {
+        put("registered", registered.toString().take(10))
+        put("ageDays", ageDays)
+    }
+    officialOwner?.let { put("officialOwner", it) }
     putJsonObject("checks") { checks.forEach { (k, v) -> put(k, v) } }
     if (checks["destination"] == "disabled") put("destinationNote", UrlRiskService.DESTINATION_DISABLED)
     putJsonArray("evidence") {
