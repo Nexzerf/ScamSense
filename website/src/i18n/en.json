@@ -594,11 +594,11 @@
         },
         {
           "q": "Can I check whether a link is fake?",
-          "a": "Yes. Paste just the link, or the whole message with the link in it: the checker sorts it out and checks every link on its own, without opening it. It shows the site the link really goes to and looks for short links that hide where they go, site names posing as a bank or agency, look-alike letters, app download links (.apk), confirmed official domains, a list of malware links (URLhaus) and the domain's age from its registry (domains under 30 days old are often scam sites), and it says which checks were done. “No risk signs found” does not mean 100% safe."
+          "a": "Yes. Paste just the link or the whole message. The checker looks at the real site name, short links, names posing as a bank or agency, the domain's age and threat lists, and opens the page for you when a link looks suspicious. “No risk found” does not mean 100% safe."
         },
         {
           "q": "Does this site keep the message I paste?",
-          "a": "No. The message is sent to the server, checked, and the result comes straight back. The text is not stored. For a link, only its domain name (e.g. example.com) is sent to the domain registry to ask its age, never the message or the full link. Still, never paste an OTP code or a password."
+          "a": "No. The message is checked and the result comes straight back. Suspicious links are opened for checking (the part after a ? is cut) and those page checks are public. Never paste an OTP code or a password."
         },
         {
           "q": "How far can I trust the result?",
@@ -737,10 +737,8 @@
     "limits": {
       "title": "What it cannot do",
       "items": [
-        "It checks only the text or link you paste; it does not open the website behind a link and does not see images or audio",
-        "On 235 real Thai scam SMS it warned on 214 (91%), and it still flags 23 of 193 normal messages (12%)",
-        "“No danger signs found” is not a guarantee. If a message asks for money or details, check with the sender yourself",
-        "The text is checked on a server and not stored. Do not paste OTP codes or passwords"
+        "“No risk found” is not a guarantee. If anyone asks for money or personal details, check with the organisation directly.",
+        "Never paste an OTP code or a password."
       ]
     },
     "related": "Read more",
