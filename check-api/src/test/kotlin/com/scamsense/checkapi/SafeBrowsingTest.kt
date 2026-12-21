@@ -42,6 +42,7 @@ class SafeBrowsingTest {
         val r = sb.check("evil.example", "/login?user=somchai")
         assertEquals(SafeBrowsing.Result.Checked(setOf(SafeBrowsing.Threat.SOCIAL_ENGINEERING)), r)
         val q = sent.single().rawQuery
+        assertTrue("alt=json" in q)
         assertFalse("evil" in q); assertFalse("somchai" in q)
         val prefixes = q.split('&').filter { it.startsWith("hashPrefixes=") }.map { Base64.getDecoder().decode(URLDecoder.decode(it.substringAfter('='), Charsets.UTF_8)) }
         assertTrue(prefixes.all { it.size == 4 })

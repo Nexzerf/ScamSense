@@ -66,8 +66,10 @@ class SafeBrowsing(
         val missing = prefixes.filter { p -> cache[p]?.let { it.until.isAfter(now) } != true }
         if (missing.isNotEmpty()) {
             val q = missing.joinToString("&") { "hashPrefixes=" + URLEncoder.encode(it, Charsets.UTF_8) }
-            val uri = URI.create("$BASE?$q&key=${URLEncoder.encode(key, Charsets.UTF_8)}")
+            // Without alt=json the answer is protobuf.
+            val uri = URI.create("$BASE?$q&alt=json&key=${URLEncoder.encode(key, Charsets.UTF_8)}")
             val (status, body) = runCatching { http.get(uri) }.getOrElse {
+                println("check-api: safe browsing error ${it.javaClass.simpleName}")
                 return Result.Unavailable(it.javaClass.simpleName)
             }
             if (status != 200) {
@@ -75,7 +77,7 @@ class SafeBrowsing(
                 return Result.Unavailable("status $status")
             }
             val o = runCatching { json.parseToJsonElement(body.decodeToString()) as JsonObject }.getOrNull()
-                ?: return Result.Unavailable("unreadable answer")
+                ?: run { println("check-api: safe browsing answer unreadable (${body.size} bytes)"); return Result.Unavailable("unreadable answer") }
             val found = HashMap<String, Set<Threat>>()
             for (fh in (o["fullHashes"] as? JsonArray).orEmpty()) {
                 val e = fh as? JsonObject ?: continue
