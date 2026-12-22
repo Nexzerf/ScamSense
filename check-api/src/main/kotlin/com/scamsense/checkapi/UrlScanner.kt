@@ -233,7 +233,11 @@ class UrlScanner(
     }
 
     /** The rendered DOM (plain text from Cloudflare), at most [MAX_DOM] characters, or null. */
+    /** The plan does not include page content ("DOM not available to account"): stop asking after the first refusal. */
+    @Volatile private var domRefused = false
+
     private fun dom(scanId: String): String? {
+        if (domRefused) return null
         val got = runCatching { http.send("GET", URI.create("$base/dom/$scanId"), token, null) }
         val (status, bytes) = got.getOrNull() ?: run {
             println("check-api: dom fetch error ${got.exceptionOrNull()?.javaClass?.simpleName}"); return null
@@ -243,6 +247,7 @@ class UrlScanner(
             // Cloudflare's own error title/detail (its words, no page content): why the DOM was refused.
             val why = parse(bytes)?.let { o -> (o["errors"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let { e -> "${e.str("title")}: ${e.str("detail")}" } } }
             println("check-api: dom status=$status ${why?.joinToString("; ")?.take(300) ?: ""}")
+            if (status == 400 && why.orEmpty().any { "not available to account" in it.lowercase() }) domRefused = true
         }
         return if (status == 200) bytes.decodeToString().take(MAX_DOM) else null
     }

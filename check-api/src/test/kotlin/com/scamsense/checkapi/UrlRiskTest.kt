@@ -81,4 +81,45 @@ class UrlRiskTest {
         assertEquals("no_known_risk", report("https://plain-unknown-site.example/", feeds).verdict)
         assertEquals("dangerous", report("http://malware.example/x.exe", feeds).verdict)
     }
+
+    // Shapes seen in the OpenPhish feed (see eval/LINK-ACCURACY.md), with made-up names.
+    @Test fun aBrandOnSomeoneElsesDomainIsSuspicious() {
+        for (u in listOf("https://www.roblox.com.et/users/1/profile", "https://binance-psi-example.vercel.app/", "http://www.whatsapp.blogspot.com/")) {
+            val r = report(u)
+            assertTrue("$u ${codes(r)}", "brand_elsewhere" in codes(r)); assertEquals(u, "suspicious", r.verdict)
+        }
+        // The brand's own domains, and its country domains, are not.
+        for (u in listOf("https://www.roblox.com/", "https://www.amazon.co.jp/", "https://www.google.co.th/", "https://sites.google.com/view/x",
+                "https://apps.apple.com/th/app/x/id1", "https://www.facebook.com/x", "https://www.metachart.example/")) {
+            assertTrue("$u ${codes(report(u))}", "brand_elsewhere" !in codes(report(u)))
+        }
+    }
+
+    @Test fun aMachineMadeNameOnAFreeHostIsSuspicious() {
+        for (u in listOf("https://kgdrfrps1-oanoeoj-7423287-x1xodxq7.pages.dev/", "http://jdsyvz34z-13557584-z0it21l.pages.dev/")) {
+            val r = report(u)
+            assertTrue("$u ${codes(r)}", "random_name" in codes(r)); assertEquals("suspicious", r.verdict)
+        }
+        for (u in listOf("https://my-family-recipes.pages.dev/", "http://rickspringfieldandus.blogspot.com/", "https://docs-site-v2.vercel.app/")) {
+            assertTrue("$u ${codes(report(u))}", "random_name" !in codes(report(u)))
+        }
+    }
+
+    @Test fun aLureWordOnAFreeHostIsSuspicious() {
+        val r = report("https://www.verification-compliance-center.vercel.app/")
+        assertTrue("lure_word" in codes(r)); assertEquals("suspicious", r.verdict)
+        // Not on the site's own domain, and not a word inside another word.
+        assertTrue("lure_word" !in codes(report("https://account.example.co.th/")))
+        assertTrue("lure_word" !in codes(report("https://supportive-friends.pages.dev/")))
+    }
+
+    @Test fun aSiteOnAFreeHostIsNeverNoKnownRisk() {
+        val dir = Files.createTempDirectory("feeds").toFile()
+        File(dir, "phishtank.csv").writeText("phish_id,url\n1,https://phish.example/login\n")
+        File(dir, "urlhaus.csv").writeText("# test fixture\n1,2026-12-17,\"http://malware.example/x.exe\",online,,malware_download,,,\n")
+        val feeds = FeedStore(dir).also { it.reload() }
+        assertEquals("completed", feeds.coverage())
+        assertEquals("unknown", report("https://my-family-recipes.pages.dev/", feeds).verdict)
+        assertEquals("no_known_risk", report("https://plain-unknown-site.example/", feeds).verdict)
+    }
 }

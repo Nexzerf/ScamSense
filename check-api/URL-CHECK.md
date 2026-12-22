@@ -116,6 +116,14 @@ GET  /health         {"ok":true,"model":"ready|missing","feeds":"completed|parti
   * ไม่พบในทะเบียน: ข้อมูลประกอบ `domain_unregistered`
   * ถามไม่ได้ (เช่น .xyz ตอบ 403, เครือข่ายล้ม): `checks.domainAge = unavailable` ไม่นับเป็นหลักฐานใด
 * ปิดได้ด้วย `DOMAIN_AGE=off`
+
+### ชื่อเว็บที่เว็บหลอกใช้บ่อย (วัดกับลิงก์จริงแล้ว ดู [eval/LINK-ACCURACY.md](eval/LINK-ACCURACY.md))
+
+* `brand_elsewhere` (น้ำหนัก 40): ชื่อแบรนด์ดัง (Roblox, Binance, PayPal, Apple, Microsoft, WhatsApp, DHL ฯลฯ) เป็นส่วนหนึ่งของชื่อเว็บ แต่โดเมนไม่ใช่ของแบรนด์นั้น แบรนด์ที่มีโดเมนหลายประเทศ (Amazon, Google, Shopee, Lazada ฯลฯ) นับโดเมนประเทศของตัวเองเป็นของจริง แต่ไม่นับเว็บบนแพลตฟอร์มฟรี
+* `random_name` (30): ชื่อสุ่มที่สร้างอัตโนมัติบนแพลตฟอร์มฟรี (สามส่วนขึ้นไปที่มีตัวเลขสองส่วน หรือชื่อยาวที่มีตัวเลขและพยัญชนะติดกันยาว)
+* `lure_word` (30): คำล่ออย่าง verify, login, account, wallet, appeal ในชื่อเว็บบนแพลตฟอร์มฟรี
+* เว็บบนแพลตฟอร์มฟรีที่ไม่มีหลักฐานอื่นได้ `unknown` ไม่ใช่ `no_known_risk` เพราะการไม่อยู่ในรายการบอกอะไรได้น้อย และอายุโดเมนเป็นของแพลตฟอร์ม
+* แพลตฟอร์มฟรีมาจาก Public Suffix List (ส่วน private) และรายการเพิ่มใน `UrlRisk.EXTRA_FREE_HOSTS`
 * **วัดจริง 2026-12-18** (jar จริง ปิดรายการ URLhaus เพื่อดูผลของอายุอย่างเดียว):
   * เว็บไทยที่ใช้ทั่วไป 10 เว็บ (sanook, pantip, thairath, kapook, wongnai, agoda, bitkub, set.or.th, matichon, lineman.co.th): 9 ได้ `no_known_risk` (จดมาแล้ว 10–30 ปี) ส่วน lineman.co.th ไม่พบในทะเบียนจริง
   * โดเมนจากรายการ URLhaus 40 โดเมน: 16 โดเมนจดไม่ถึง 30 วัน ได้ `suspicious` โดยไม่ต้องพึ่งรายการ

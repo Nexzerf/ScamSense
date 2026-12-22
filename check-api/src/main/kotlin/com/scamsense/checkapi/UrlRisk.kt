@@ -108,6 +108,19 @@ class UrlRiskService(
             ev += Evidence("structure", "info", "shared_platform", "อยู่บนบริการที่ใครก็สร้างเว็บได้ ($p)",
                 "ชื่อ $p เป็นของผู้ให้บริการ แต่เว็บ ${link.registrableDomain ?: link.asciiHost} สร้างโดยผู้ใช้คนใดก็ได้", 0)
         }
+        val freeHost = link.sharedPlatform ?: extraFreeHost(link.asciiHost)
+        brandElsewhere(link)?.let { b ->
+            ev += Evidence("structure", "risk", "brand_elsewhere", "ใช้ชื่อ $b แต่ไม่ใช่เว็บของ $b",
+                "ชื่อ $b อยู่ในชื่อเว็บ แต่เว็บนี้ (${link.registrableDomain ?: link.asciiHost}) ไม่ใช่โดเมนของ $b เว็บหลอกมักใส่ชื่อแบรนด์ดังเพื่อให้ดูน่าเชื่อ", 40)
+        }
+        if (freeHost != null && randomName(link.asciiHost, freeHost)) {
+            ev += Evidence("structure", "risk", "random_name", "ชื่อเว็บเป็นตัวอักษรสุ่มบนบริการสร้างเว็บฟรี ($freeHost)",
+                "เว็บหลอกจำนวนมากสร้างอัตโนมัติด้วยชื่อสุ่มแบบนี้ แล้วเปลี่ยนชื่อใหม่ทุกวัน เว็บจริงของธนาคารและหน่วยงานไม่ใช้ชื่อแบบนี้", 30)
+        }
+        if (freeHost != null) lureWord(link.asciiHost, freeHost)?.let { w ->
+            ev += Evidence("structure", "risk", "lure_word", "ชื่อเว็บมีคำล่อ \"$w\" บนบริการสร้างเว็บฟรี",
+                "คำอย่าง verify, login, account, wallet บนเว็บที่ใครก็สร้างได้ มักเป็นหน้าหลอกให้กรอกรหัส", 30)
+        }
         gamblingWord(link)?.let { (w, inHost) ->
             ev += Evidence("structure", "risk", "gambling_name", "ชื่อเว็บหรือลิงก์เกี่ยวกับการพนัน ($w)",
                 "เว็บพนันออนไลน์ผิดกฎหมายในไทย และมักโกงเงินหรือขโมยข้อมูลบัญชี", if (inHost) 30 else 20)
@@ -186,6 +199,9 @@ class UrlRiskService(
             structureScore >= 30 -> "suspicious"
             risk.isNotEmpty() -> "unknown"
             off != null && off.kind != "user-content" -> "no_known_risk"
+            // A site anyone can make on a free host: not being on a list yet says little (its domain age
+            // is the host's), so it stays "not enough information" and its page is opened.
+            freeHost != null -> "unknown"
             listsChecked -> "no_known_risk"
             // Lists unavailable, but the domain has been registered for over a year and nothing else is wrong.
             (ageDays ?: 0) >= OLD_DOMAIN_DAYS -> "no_known_risk"
@@ -233,6 +249,79 @@ class UrlRiskService(
             GAMBLING.find(name)?.let { return it.value to true }
             val path = link.rest.substringBefore('?').lowercase()
             return GAMBLING.find(path)?.let { it.value to false }
+        }
+
+        /**
+         * Brands phishing pages borrow (OpenPhish and research sets), with the domains they really use.
+         * "*" = the brand's own name under any country domain (amazon.co.jp, google.co.th). Short
+         * words that are also ordinary names (ups, att, meta) are left out: they matched real sites.
+         */
+        private val BRANDS: Map<String, Set<String>> = mapOf(
+            "roblox" to setOf("roblox.com"), "binance" to setOf("binance.com"), "paypal" to setOf("paypal.com", "paypal.me"),
+            "apple" to setOf("apple.com"), "icloud" to setOf("icloud.com"), "microsoft" to setOf("microsoft.com"),
+            "office365" to emptySet(), "outlook" to setOf("outlook.com", "live.com"), "netflix" to setOf("netflix.com"),
+            "amazon" to setOf("*"), "facebook" to setOf("facebook.com", "fb.com"), "instagram" to setOf("instagram.com"),
+            "whatsapp" to setOf("whatsapp.com", "whatsapp.net"), "google" to setOf("*"), "metamask" to setOf("metamask.io"),
+            "coinbase" to setOf("coinbase.com"), "steam" to setOf("steampowered.com", "steamcommunity.com"), "adobe" to setOf("adobe.com"),
+            "dhl" to setOf("*"), "fedex" to setOf("fedex.com"), "usps" to setOf("usps.com"), "docusign" to setOf("docusign.com", "docusign.net"),
+            "dropbox" to setOf("dropbox.com"), "linkedin" to setOf("linkedin.com"), "telegram" to setOf("telegram.org"),
+            "tiktok" to setOf("tiktok.com"), "shopee" to setOf("*"), "lazada" to setOf("*"), "chase" to setOf("chase.com"),
+            "wellsfargo" to setOf("wellsfargo.com"), "onedrive" to emptySet(), "sharepoint" to setOf("sharepoint.com"),
+            "ebay" to setOf("*"), "spotify" to setOf("spotify.com"), "yahoo" to setOf("*"), "trezor" to setOf("trezor.io"),
+            "opensea" to setOf("opensea.io"), "uniswap" to setOf("uniswap.org"), "walmart" to setOf("*"), "xfinity" to setOf("xfinity.com"),
+            "comcast" to setOf("comcast.com", "comcast.net"), "kucoin" to setOf("kucoin.com"), "okx" to setOf("okx.com"),
+            "bybit" to setOf("bybit.com"), "bitget" to setOf("bitget.com"), "blockchain" to setOf("blockchain.com"), "gmail" to emptySet(),
+            "zoom" to setOf("zoom.us", "zoom.com"), "discord" to setOf("discord.com", "discord.gg", "discordapp.com"), "webmail" to emptySet(),
+            "mygov" to emptySet(), "royalmail" to setOf("royalmail.com"), "evri" to setOf("evri.com"), "hsbc" to setOf("*"),
+            "santander" to setOf("*"), "barclays" to setOf("*"), "stripe" to setOf("stripe.com"),
+        )
+
+        /** A brand's name as a whole part of the host on a domain that is not the brand's. */
+        fun brandElsewhere(link: ParsedLink): String? {
+            if (link.ipLiteral) return null
+            val host = link.asciiHost.lowercase()
+            val reg = link.registrableDomain?.lowercase() ?: return null
+            for (t in host.split('.', '-')) {
+                val own = BRANDS[t] ?: continue
+                if (reg in own) continue
+                // Any country domain of a "*" brand, but not a site someone made on a free host.
+                if ("*" in own && link.sharedPlatform == null && reg.substringBefore('.') == t) continue
+                if (host == "sites.google.com" || host.endsWith(".sites.google.com")) continue
+                return t
+            }
+            return null
+        }
+
+        /** Free hosting not marked as such in the Public Suffix List, seen serving phishing pages. */
+        private val EXTRA_FREE_HOSTS = listOf("freehosting.dev", "craftum.io", "backblazeb2.com", "000webhostapp.com", "azurefd.net",
+            "weebly.com", "wixsite.com", "wordpress.com", "godaddysites.com", "square.site", "jimdosite.com", "mystrikingly.com")
+
+        fun extraFreeHost(host: String): String? = EXTRA_FREE_HOSTS.firstOrNull { host == it || host.endsWith(".$it") }
+
+        /** The user's own part of a free-host name: "abc-123" of "abc-123.pages.dev". */
+        private fun ownLabel(host: String, freeHost: String): String =
+            if (host.length > freeHost.length + 1) host.dropLast(freeHost.length + 1).substringAfterLast('.') else ""
+
+        /** A machine-made name: three or more parts with digits in two, or a long run of letters and digits. */
+        fun randomName(host: String, freeHost: String): Boolean {
+            val sub = ownLabel(host.lowercase(), freeHost)
+            val parts = sub.split('-')
+            val withDigits = parts.count { p -> p.any(Char::isDigit) }
+            val consonants = parts.any { CONSONANT_RUN.containsMatchIn(it) }
+            return (parts.size >= 3 && withDigits >= 2) || (sub.length >= 16 && sub.count(Char::isDigit) >= 3 && consonants)
+        }
+        private val CONSONANT_RUN = Regex("[bcdfghjklmnpqrstvwxz]{5,}")
+
+        /** Words that lure people into typing a password, in the user's part of a free-host name. */
+        private val LURE = setOf("verify", "verification", "verified", "secure", "security", "login", "signin", "logon", "account",
+            "accounts", "update", "confirm", "appeal", "appeals", "recovery", "recover", "wallet", "unlock", "suspended", "suspend",
+            "compliance", "billing", "refund", "claim", "reward", "rewards", "airdrop", "giveaway", "helpdesk", "restore", "validate",
+            "validation", "support", "service", "webmail", "invoice", "payment", "password", "reactivate", "alert", "notice")
+
+        fun lureWord(host: String, freeHost: String): String? {
+            val h = host.lowercase()
+            if (h.length <= freeHost.length + 1) return null
+            return h.dropLast(freeHost.length + 1).split('.', '-').filter { it in LURE }.minOrNull()
         }
 
         /** Younger than this: a risk signal strong enough on its own for "suspicious". */
