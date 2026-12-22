@@ -180,6 +180,7 @@ class UrlScannerTest {
     @Test fun gamblingSignsFromHostsAndTheFinalDomain() {
         assertTrue(UrlScanner.gamblingSigns(null, null, listOf("api.pgsoft-games.example", "static.jiligames.example"), emptyList(), emptyList()).isNotEmpty())
         assertTrue(UrlScanner.gamblingSigns(null, null, emptyList(), emptyList(), emptyList(), finalHost = "ufabet168.example").isNotEmpty())
+        assertTrue(UrlScanner.gamblingSigns("bet365 login", null, emptyList(), emptyList(), emptyList()).isNotEmpty())
         // One mention is not enough; ordinary hosts are not gambling.
         assertTrue(UrlScanner.gamblingSigns(null, null, listOf("news.example", "cdn.example"), listOf("https://news.example/slot-machine-history"), emptyList()).isEmpty())
         assertTrue(UrlScanner.gamblingSigns("ข่าวเศรษฐกิจวันนี้", "<p>ราคาทองวันนี้</p>", listOf("www.pea.co.th"), emptyList(), emptyList()).isEmpty())

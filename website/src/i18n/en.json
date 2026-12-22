@@ -629,6 +629,8 @@
       "reasonEmptyDetail": "The first page was blank or a loading screen. Some gambling and scam sites do this to avoid checks, so the site can't be confirmed as risk-free.",
       "pageEmpty": "Didn't load fully",
       "pageIsEmpty": "The page didn't load fully; content couldn't be checked",
+      "pageBlocked": "Blocked by a bot check",
+      "pageIsBlocked": "This site showed a bot check, so the real page was not seen",
       "byGambling": "This page is an online gambling site",
       "reasonGambling": "This page is an online gambling site",
       "reasonGamblingDetail": "Online gambling is illegal in Thailand, and these sites often cheat people or steal account details.",

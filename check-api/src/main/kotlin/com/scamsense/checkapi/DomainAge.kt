@@ -49,7 +49,14 @@ class DomainAge(
         val now = clock()
         synchronized(cache) { cache[d]?.takeIf { it.until.isAfter(now) }?.let { return it.result } }
         val result = fetch(d)
-        val ttl = if (result is Result.Unavailable) FAILURE_TTL else SUCCESS_TTL
+        // Which TLD and why, never the domain: a registry that limits us shows up here. Not retried at
+        // once: .th refused 37 lookups in a row after a burst of ours, and asking again only extends that.
+        if (result is Result.Unavailable && result.reason != "no_rdap_server") println("check-api: rdap .${d.substringAfterLast('.')} ${result.reason}")
+        val ttl = when (result) {
+            is Result.Registered -> REGISTERED_TTL
+            is Result.Unavailable -> FAILURE_TTL
+            Result.NotRegistered -> SUCCESS_TTL
+        }
         synchronized(cache) { cache[d] = Cached(result, now.plus(ttl)) }
         return result
     }
@@ -82,6 +89,8 @@ class DomainAge(
     companion object {
         const val BOOTSTRAP_URL = "https://data.iana.org/rdap/dns.json"
         private const val CACHE_SIZE = 5000
+        /** A registration date does not change; asking less often keeps clear of the registries' limits. */
+        private val REGISTERED_TTL: Duration = Duration.ofDays(7)
         private val SUCCESS_TTL: Duration = Duration.ofHours(24)
         private val FAILURE_TTL: Duration = Duration.ofMinutes(10)
         private val json = Json { ignoreUnknownKeys = true }

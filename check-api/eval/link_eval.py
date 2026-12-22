@@ -145,7 +145,9 @@ def scan(out, n, n_normal=None):
                     time.sleep(8)
                 if res:
                     rec.update(scanStatus=res.get("status"), malicious=res.get("malicious"), gambling=res.get("gambling"),
-                               content=res.get("content"), phishing=bool(res.get("phishing")), reused=bool(res.get("reused")),
+                               content=res.get("content"), phishing=bool(res.get("phishing")),
+                               scan=sid, title=res.get("title"), finalUrl=res.get("finalUrl"), impersonates=res.get("impersonates"),
+                               takenDown=res.get("takenDown"), reused=bool(res.get("reused")),
                                categories=res.get("siteCategories", [])[:5], errors=res.get("errors", [])[:2])
             f.write(json.dumps(rec, ensure_ascii=False) + "\n"); f.flush()
             print(r["group"], status, rec.get("scanStatus"), rec.get("malicious"), rec.get("gambling"), rec.get("content"), flush=True)

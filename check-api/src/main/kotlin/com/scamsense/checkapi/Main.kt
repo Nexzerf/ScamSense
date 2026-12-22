@@ -78,7 +78,7 @@ fun main() {
     domainAge?.let { d -> feedTasks.scheduleWithFixedDelay({ d.refreshBootstrap() }, 1, 24 * 60, TimeUnit.MINUTES) }
     // Cloudflare URL Scanner: only when both are set (free account: every scan is public, see UrlScanner).
     val scanner = env["CF_ACCOUNT_ID"]?.trim()?.takeIf { it.isNotEmpty() }?.let { acc ->
-        env["CF_URLSCAN_TOKEN"]?.trim()?.takeIf { it.isNotEmpty() }?.let { tok -> UrlScanner(acc, tok) }
+        env["CF_URLSCAN_TOKEN"]?.trim()?.takeIf { it.isNotEmpty() }?.let { tok -> UrlScanner(acc, tok, domainAge = domainAge) }
     }
     // Known short links are followed to their destination (only the short-link service is asked). SHORTLINKS=off turns it off.
     val shortLinks = if (env["SHORTLINKS"]?.trim()?.lowercase() == "off") null else ShortLinks()

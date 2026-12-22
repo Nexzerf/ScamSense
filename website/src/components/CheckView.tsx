@@ -442,7 +442,7 @@ function ResultCard({ r, input, from, headRef, onAgain }: { r: Result & { links?
   // makes a "safe" message one to be careful with).
   const toOpen = r.type === "message" ? linkToOpen(r.links) : null;
   const scan = useScan(toOpen?.url ?? "", !!toOpen, !!toOpen, from);
-  const { pageGambling, pageBad, pageEmpty } = pageFindings(scan.st);
+  const { page, pageGambling, pageBad, pageEmpty } = pageFindings(scan.st);
   const pending = !!toOpen && r.level !== "dangerous" && (scan.st.k === "idle" || scan.st.k === "running");
   const level: Level = pageBad ? "dangerous" : pageEmpty && r.level === "safe" ? "suspicious" : r.level;
   const byPage = level !== r.level;
@@ -456,7 +456,7 @@ function ResultCard({ r, input, from, headRef, onAgain }: { r: Result & { links?
   // say so first, so the reasons and the score bar do not seem to contradict the verdict.
   const listed: Signal[] = r.listedLink ? [{ category: "link", title: c.listed.reason, detail: c.listed.detail, evidence: null, weight: 100 }] : [];
   const fromPage: Signal[] = pageGambling ? [{ category: "link", title: rp.reasonGambling, detail: rp.reasonGamblingDetail, evidence: null, weight: 100 }]
-    : pageBad ? [{ category: "link", title: rp.reasonPage, detail: rp.reasonPageDetail, evidence: null, weight: 100 }]
+    : pageBad ? [{ category: "link", title: rp.reasonPage, detail: (page?.phishing?.length ? fmt(rp.reasonPageBrand, { brand: page.phishing.join(", ") }) + " " : "") + rp.reasonPageDetail, evidence: null, weight: 100 }]
     : pageEmpty ? [{ category: "link", title: rp.reasonEmpty, detail: rp.reasonEmptyDetail, evidence: null, weight: 60 }] : [];
   const reasons = [...fromPage, ...listed, ...(found.length ? found : r.signals)];
   const shown = all ? reasons : reasons.slice(0, TOP);

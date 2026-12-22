@@ -38,6 +38,8 @@ class UrlScanner(
     private val accountId: String,
     private val token: String,
     private val http: Http = Http.Real,
+    /** Asked for a page's domain only when its title names a brand ([PageClaims]). */
+    private val domainAge: DomainAge? = null,
     private val clock: () -> Instant = Instant::now,
 ) {
     interface Http {
@@ -157,6 +159,10 @@ class UrlScanner(
         return r
     }
 
+    private fun ageDays(registrable: String): Long? =
+        (domainAge?.lookup(java.net.IDN.toASCII(registrable)) as? DomainAge.Result.Registered)
+            ?.let { Duration.between(it.created, clock()).toDays().coerceAtLeast(0) }
+
     private fun report(scanId: String): JsonObject? {
         if (!validId(scanId)) return null
         val (status, bytes) = runCatching { http.send("GET", URI.create("$base/result/$scanId"), token, null) }.getOrNull() ?: return null
@@ -189,6 +195,10 @@ class UrlScanner(
         // Without a DOM: no title and not one link with words on it.
         val empty = done && title.isNullOrBlank() && !gambling &&
             (if (dom != null) (visible?.length ?: 0) < MIN_TEXT else wordsOfLinks.none { it.isNotBlank() })
+        // The page's own claim to be a bank, an agency or a brand it is not.
+        val poses = if (done) PageClaims.impersonates(title, page?.str("url"), ::ageDays) else null
+        val takenDown = PageClaims.isTakenDown(title)
+        val botCheck = PageClaims.isBotCheck(title)
         if (success == false) {
             // Field names only (no link, no values): enough to see what Cloudflare sent for a failed scan.
             println("check-api: scan failed; keys=${o.keys.sorted()} task=${task?.keys?.sorted()} page=${page?.keys?.size ?: 0}")
@@ -202,20 +212,22 @@ class UrlScanner(
             put("finalDomain", page?.str("domain"))
             put("title", page?.str("title")?.take(200))
             put("country", page?.str("country"))
-            put("malicious", overall?.get("malicious")?.let { (it as? JsonPrimitive)?.booleanOrNull })
+            put("malicious", if (takenDown) true else overall?.get("malicious")?.let { (it as? JsonPrimitive)?.booleanOrNull })
             putJsonArray("categories") { categories.take(10).forEach { add(JsonPrimitive(it)) } }
             putJsonArray("siteCategories") { siteCategories.take(10).forEach { add(JsonPrimitive(it)) } }
             put("gambling", gambling)
             putJsonArray("gamblingSigns") { g.take(5).forEach { add(JsonPrimitive(it)) } }
-            put("content", when { !done -> "unknown"; empty -> "empty"; dom == null && wordsOfLinks.isEmpty() && title.isNullOrBlank() -> "unknown"; else -> "ok" })
-            putJsonArray("phishing") { phishing.take(10).forEach { add(JsonPrimitive(it)) } }
+            put("content", when { !done -> "unknown"; botCheck -> "blocked"; empty -> "empty"; dom == null && wordsOfLinks.isEmpty() && title.isNullOrBlank() -> "unknown"; else -> "ok" })
+            // Brands the page poses as: the scanner's list, then our own reading of the title.
+            putJsonArray("phishing") { (phishing + listOfNotNull(poses)).distinct().take(10).forEach { add(JsonPrimitive(it)) } }
+            put("impersonates", poses)
+            put("takenDown", takenDown)
             put("scannedAt", task?.str("time"))
             put("screenshot", if (success == false) null else "/check/url/scan/$scanId/screenshot.png")
             put("reportUrl", "https://radar.cloudflare.com/scan/$scanId")
         }
     }
 
-    /** The phone-sized screenshot (PNG), or null. */
     /**
      * The screenshot (PNG), or null: phone-sized first; a scan made by someone else (reused when Cloudflare
      * refused a rescan) may only have the desktop one, Cloudflare's default.
@@ -333,7 +345,7 @@ class UrlScanner(
         /** Words in a page title that mark an online-gambling site (Thai and the usual English ones). */
         private val GAMBLING_TITLE = Regex(
             "สล็อต|บาคาร่า|คาสิโน|แทงบอล|เว็บตรง|เครดิตฟรี|ฝากถอน|ฝาก-ถอน|หวยออนไลน์|แทงหวย|ยิงปลา|เดิมพัน|" +
-                "(?i)\\b(casino|slots?|baccarat|sbobet|ufabet|pgslot|betflik)\\b"
+                "(?i)\\b(casino|slots?|baccarat|sbobet|ufabet|pgslot|betflik|bet\\d{2,})\\b"
         )
         private val ID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
         private val json = Json { ignoreUnknownKeys = true }

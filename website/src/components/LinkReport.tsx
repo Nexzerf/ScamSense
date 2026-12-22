@@ -48,8 +48,8 @@ export type Scan = {
   reused?: boolean;
   submittedUrl?: string | null;
   gambling?: boolean;
-  /** "empty": the rendered page had (almost) nothing to judge, e.g. a loading screen. */
-  content?: "ok" | "empty" | "unknown";
+  /** "empty": the rendered page had (almost) nothing to judge, e.g. a loading screen. "blocked": only a bot check was shown. */
+  content?: "ok" | "empty" | "blocked" | "unknown";
 };
 
 export type ScanState =
@@ -136,7 +136,9 @@ export function pageFindings(st: ScanState) {
   const pageGambling = !!page && page.status === "done" && page.gambling === true;
   const pageBad = !!page && page.status === "done" && (page.malicious === true || (page.phishing?.length ?? 0) > 0 || pageGambling);
   const pageEmpty = !!page && page.status === "done" && !pageBad && page.content === "empty";
-  return { page, pageGambling, pageBad, pageEmpty };
+  // Ordinary sites use bot checks too: no warning sign, but the page was not seen, so it is not "clean".
+  const pageBlocked = !!page && page.status === "done" && !pageBad && page.content === "blocked";
+  return { page, pageGambling, pageBad, pageEmpty, pageBlocked };
 }
 
 type Tone = "good" | "bad" | "warn" | "muted" | "busy";
@@ -198,7 +200,7 @@ export function LinkReport({ r, url, from = "line", headRef, onAgain }: { r: Lin
   const [copied, setCopied] = useState(false);
 
   // The page itself, as the scanner's browser saw it, settles a doubtful link.
-  const { page, pageGambling, pageBad, pageEmpty } = pageFindings(st);
+  const { page, pageGambling, pageBad, pageEmpty, pageBlocked } = pageFindings(st);
   // The page is being opened: no verdict yet, so the answer doesn't flip from "no risk" to "dangerous".
   const pending = autoScan && (st.k === "idle" || st.k === "running");
   const verdict: LinkVerdict = pageBad ? "dangerous" : pageEmpty && r.verdict === "no_known_risk" ? "unknown" : r.verdict;
@@ -252,8 +254,8 @@ export function LinkReport({ r, url, from = "line", headRef, onAgain }: { r: Lin
     rows.push({
       icon: <IconEye className="size-5" />, label: rp.tiles.page,
       value: st.k === "running" ? rp.scanning : st.k === "idle" ? rp.notOpened
-        : st.k === "error" || page?.status === "failed" ? rp.unavailable : pageGambling ? rp.pageGambling : pageBad ? rp.pageBad : pageEmpty ? rp.pageEmpty : page?.malicious === false ? rp.pageClean : rp.noVerdict,
-      tone: st.k === "running" || pending ? "busy" : pageBad ? "bad" : pageEmpty ? "warn" : page?.malicious === false ? "good" : "muted",
+        : st.k === "error" || page?.status === "failed" ? rp.unavailable : pageGambling ? rp.pageGambling : pageBad ? rp.pageBad : pageEmpty ? rp.pageEmpty : pageBlocked ? rp.pageBlocked : page?.malicious === false ? rp.pageClean : rp.noVerdict,
+      tone: st.k === "running" || pending ? "busy" : pageBad ? "bad" : pageEmpty ? "warn" : page?.malicious === false && !pageBlocked ? "good" : "muted",
     });
   }
 
@@ -480,8 +482,8 @@ export function PagePreview({ st, pageBad, onStart, onRetry, when }: { st: ScanS
         <p className="text-[14px] text-muted">{rp.noScreenshot}</p>
       )}
       <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <p className={`text-[14px] font-semibold ${pageBad ? "text-[#9B1C1C]" : s?.content === "empty" ? "text-amber-ink" : s?.malicious === false ? "text-[#0A5636]" : "text-muted"}`}>
-          {s?.gambling ? rp.pageIsGambling : pageBad ? rp.pageIsBad : s?.content === "empty" ? rp.pageIsEmpty : s?.malicious === false ? rp.pageIsClean : rp.pageNoVerdict}
+        <p className={`text-[14px] font-semibold ${pageBad ? "text-[#9B1C1C]" : s?.content === "empty" ? "text-amber-ink" : s?.malicious === false && s.content !== "blocked" ? "text-[#0A5636]" : "text-muted"}`}>
+          {s?.gambling ? rp.pageIsGambling : pageBad ? rp.pageIsBad : s?.content === "empty" ? rp.pageIsEmpty : s?.content === "blocked" ? rp.pageIsBlocked : s?.malicious === false ? rp.pageIsClean : rp.pageNoVerdict}
         </p>
         <p className="text-[13px] text-muted">
           {scanned && fmt(s?.reused ? rp.latestAt : rp.scannedAt, { when: scanned })}
